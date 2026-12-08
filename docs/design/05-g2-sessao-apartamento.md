@@ -7,6 +7,7 @@
 | Depende de | [02 G3](02-g3-persistencia.md) (state persistido), [01 Spike](01-spike-confirmacao.md) (acesso ao state pelo `ToolContext`) |
 | Habilita | todas as tools de reservas e visitantes em [06](06-g1-confirmacao.md) |
 | Passos do avaliador | 3, 4, 5, 10, 15 |
+| Feature Design Doc | [fdd/01-isolamento-apartamento.md](fdd/01-isolamento-apartamento.md): dono dos contratos, fluxos, erros e observabilidade desta feature |
 
 ## Requisitos (EARS)
 

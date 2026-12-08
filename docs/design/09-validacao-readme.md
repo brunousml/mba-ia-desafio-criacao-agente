@@ -65,7 +65,7 @@ Fluxos que dependem do modelo pedir algo antes (por exemplo, o assistente pergun
 
 3. **Como rodar:** pré-requisitos (Python 3.12+, `uv`, chave do AI Studio), variáveis do `.env`, `uv sync`, `uv run aurora-restaurar`, `uv run aurora-api`, como rodar o script, e o uso opcional do Ollama.
 
-O plano (`docs/plano-desafio-6.md`) e estes design docs continuam em `docs/`.
+O plano (`docs/design/plano-desafio-6.md`), estes design docs e os planos de teste continuam em `docs/design/`.
 
 ## Tarefas
 

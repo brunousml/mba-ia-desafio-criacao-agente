@@ -7,6 +7,7 @@
 | Depende de | [02 G3](02-g3-persistencia.md) (esquema e conexão) |
 | Habilita | tool `reservar_area` em [06](06-g1-confirmacao.md) |
 | Passos do avaliador | 14 (disputa), 15 (exclusividade no instante da gravação) |
+| Feature Design Doc | [fdd/02-reserva-exclusiva.md](fdd/02-reserva-exclusiva.md): dono dos contratos, fluxos, erros e observabilidade desta feature |
 
 ## Requisitos (EARS)
 

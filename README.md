@@ -282,3 +282,32 @@ O README tem três seções. Arquitetura descreve cada agente, sua responsabilid
 A armadilha mais cara deste desafio é silenciosa: a rota de confirmações aceita a resposta, nenhum erro aparece e a ação não executa. A retomada só funciona quando a resposta chega ao agente que pediu a confirmação, e quem escolhe esse agente é o Runner. Nos nossos testes, nas versões 2.2.0 e 2.9.1, essa escolha mudou conforme a topologia dos agentes, os bloqueios de transferência, a configuração de retomada do App e o serviço de sessão, e uma combinação que funcionava em memória falhou com a sessão persistida. A página de confirmação de ações da documentação oficial diz que alguns serviços de sessão não são suportados, mas, nesses mesmos testes, a confirmação funcionou com sessão persistida em SQLite quando a resposta chegou ao agente certo. Por isso, teste a aprovação com a sessão persistida e depois de reiniciar a API, não só no adk web.
 
 Enquanto desenvolve, o adk web continua sendo o melhor lugar para ver transferências, chamadas de tool e pedidos de confirmação acontecendo. E a filosofia do desafio cabe numa frase: o modelo decide o caminho, o código decide o que é permitido.
+
+## Dev Container
+
+O projeto conta com um ambiente padronizado em `.devcontainer/` (Python 3.12, `uv`, `sqlite3` e `jq`), com as portas `8000` (API) e `8001` (ADK Web) expostas e acesso ao host via `host.docker.internal` (útil caso utilize Ollama localmente em `http://host.docker.internal:11434`).
+
+### Pelo editor (VS Code / JetBrains)
+
+Abra o repositório no editor com a extensão de Dev Containers instalada e selecione **Reopen in Container**.
+
+### Pelo terminal (via scripts)
+
+Pré-requisito: Docker em execução.
+
+```bash
+# Sobe o Dev Container (constrói a imagem se necessário e roda `uv sync` quando houver `pyproject.toml`)
+./scripts/devcontainer-up.sh
+
+# Reconstruir a imagem do zero e recriar o container
+./scripts/devcontainer-up.sh --rebuild
+
+# Abrir um shell interativo dentro do container
+./scripts/devcontainer-shell.sh
+
+# Executar um comando diretamente dentro do container
+./scripts/devcontainer-shell.sh uv run aurora-api
+
+# Parar e remover o container (mantém os arquivos do repositório intactos)
+./scripts/devcontainer-down.sh
+```

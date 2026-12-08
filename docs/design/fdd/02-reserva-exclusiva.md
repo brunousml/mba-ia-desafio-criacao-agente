@@ -1,0 +1,288 @@
+# FDD 02 — Reserva exclusiva (Garantia 5)
+
+| | |
+| --- | --- |
+| Status | Rascunho (08/12/2026). Itens **[spike]** dependem da Onda 0 |
+| Garantia | G5 — dois moradores, uma reserva; regras de negócio 1 e 5 |
+| Requisitos EARS e tarefas | [design/03](../03-g5-exclusividade.md) (G5-01 a G5-05) |
+| HLD | §4.4 Disputa pela mesma data, §5 Banco do condomínio, §8 ameaça A6 |
+| Passos do avaliador | 13 (códigos distintos), 14 (disputa), 15 (exclusividade na gravação) |
+| Depende de | [FDD 01](01-isolamento-apartamento.md) (apartamento vem da sessão) |
+| Usada por | [FDD 03](03-confirmacao-acoes.md) (gravação depois da aprovação) |
+
+---
+
+## 1. Contexto e motivação técnica
+
+O padrão "conferir e depois gravar" (*check-then-act*) tem uma janela de corrida: entre a conferência e a gravação, outra requisição pode gravar. No passo 14 essa janela é enorme: as duas sessões conferem a agenda no **pedido**, ganham uma confirmação pendente cada, e só gravam na **aprovação**, que chega ao mesmo tempo.
+
+Por isso a regra "uma reserva ativa por área e data" precisa morar no ponto onde a gravação acontece: no banco. O SQLite oferece isso com um **índice único parcial** (um índice único que só considera as linhas que atendem a um `WHERE`).
+
+Dois detalhes do SQLite que mudam o desenho:
+
+- **Lock de escrita.** O SQLite tem um escritor por vez por arquivo. Uma transação comum (`BEGIN`, chamada *deferred*) começa como leitora e tenta virar escritora no primeiro `INSERT`. Se outra conexão já escreve, essa promoção pode falhar na hora com `SQLITE_BUSY`, sem respeitar o tempo de espera, para evitar deadlock. `BEGIN IMMEDIATE` pega o lock de escrita **no início**, e aí o `busy_timeout` funciona: a segunda transação espera a primeira terminar.
+- **Dois arquivos.** As duas aprovações também gravam eventos ao mesmo tempo no `sessoes.db` (do ADK). Um `database is locked` ali vira erro 500, mesmo com o banco do condomínio perfeito.
+
+## 2. Objetivos técnicos
+
+| # | Objetivo | Medida |
+| --- | --- | --- |
+| O1 | **Invariante no armazenamento** | Em nenhum instante existem duas linhas `status = 'ativa'` com a mesma `(area, data)`, nem por inserção manual |
+| O2 | **Perder a disputa é resultado normal** | As duas aprovações respondem `200`; a perdedora recebe "Data indisponível para esta área." |
+| O3 | **Só a violação esperada vira "indisponível"** | Qualquer outra violação de integridade sobe como erro (é bug) |
+| O4 | **Código nunca se repete** | Nenhum código novo repete outro já emitido, inclusive de reserva cancelada ou apagada pela restauração |
+| O5 | **Espera limitada** | Uma gravação espera no máximo 5 s pelo lock antes de desistir |
+| O6 | **Cancelar libera a data sem apagar a linha** | Depois de cancelar, a mesma área e data podem ser reservadas de novo |
+
+## 3. Escopo e exclusões
+
+**Entra**
+
+- Índice `ux_reserva_ativa` e tabela `codigos_emitidos` no esquema.
+- Funções do repositório: `criar_reserva`, `cancelar_reserva`, `area_livre`, `listar_reservas`, `_emitir_codigo`.
+- `transacao(immediate=True)` em `db/conexao.py`.
+- Conversão da violação do índice em resultado de negócio.
+- WAL e tempo de espera também no `sessoes.db`.
+
+**Fica de fora**
+
+- **Bloquear a data durante a pendência** (pré-reserva). Não reservamos nada no pedido: a primeira aprovação vence. Bloquear exigiria expirar pendências abandonadas, o que o enunciado não pede.
+- Lock distribuído e vários processos da API. O índice continua valendo entre processos (o lock do SQLite é de arquivo), mas as travas por sessão da API não ([FDD 04](04-api-http.md)).
+- Postgres. O mesmo índice parcial existe lá (`CREATE UNIQUE INDEX ... WHERE status = 'ativa'`) e seria a troca em produção.
+- Regras de antecedência, datas passadas e horário (fora do escopo do enunciado).
+
+## 4. Fluxos detalhados e diagramas
+
+### 4.1 Disputa no passo 14
+
+```mermaid
+sequenceDiagram
+    participant A1 as Aprovação S3 (101)
+    participant A2 as Aprovação S4 (201)
+    participant DB as condominio.db
+
+    par
+        A1->>DB: BEGIN IMMEDIATE (pega o lock)
+    and
+        A2->>DB: BEGIN IMMEDIATE (espera, até 5 s)
+    end
+    A1->>DB: INSERT codigos_emitidos (RSV-7KQ2MX)
+    A1->>DB: INSERT reservas (101, salao, 2030-05-11, ativa)
+    A1->>DB: COMMIT (libera o lock)
+    Note over A2: entra agora
+    A2->>DB: INSERT codigos_emitidos (RSV-P3H8ZA)
+    A2->>DB: INSERT reservas (201, salao, 2030-05-11, ativa)
+    DB-->>A2: IntegrityError: UNIQUE reservas.area, reservas.data
+    A2->>DB: ROLLBACK (o código RSV-P3H8ZA também volta)
+    Note over A2: repositório devolve Indisponivel<br/>→ tool devolve DATA_INDISPONIVEL → 200
+```
+
+### 4.2 Onde as transações rodam (e por que isso ajuda)
+
+As funções do repositório são **síncronas** e fazem a transação inteira (`BEGIN IMMEDIATE` → `COMMIT`) numa chamada só, sem `await` no meio. Daí:
+
+- Se o ADK executa tools síncronas **no loop de eventos**, duas transações do mesmo processo nunca se intercalam: uma termina antes da outra começar. O índice e o `BEGIN IMMEDIATE` continuam lá para o caso de outro processo (por exemplo, `aurora-restaurar` rodando junto).
+- Se o ADK executa tools síncronas **numa thread separada**, as transações podem disputar o lock de verdade, e o `BEGIN IMMEDIATE` com `busy_timeout` resolve.
+
+O desenho é correto nos dois casos; qual deles acontece é **[spike]**. O teste T-G5-03 usa threads de propósito, para exercitar o pior caso.
+
+Já o `sessoes.db` é acessado de forma assíncrona (`aiosqlite`), então as duas aprovações gravam eventos de forma realmente concorrente. É ali que WAL e tempo de espera são indispensáveis.
+
+### 4.3 Criação de uma reserva
+
+```mermaid
+flowchart TD
+    A["criar_reserva(apartamento, area, data)"] --> B["BEGIN IMMEDIATE<br/>(espera até 5 s)"]
+    B -->|timeout| T["OperationalError: database is locked<br/>→ sobe como TemporariamenteIndisponivel"]
+    B --> C["_emitir_codigo(cx)"]
+    C -->|5 colisões seguidas| U["RuntimeError (bug ou alfabeto pequeno)"]
+    C --> D["INSERT INTO reservas"]
+    D -->|ok| E["COMMIT → Reserva(codigo, area, data)"]
+    D -->|IntegrityError| F{"SQLITE_CONSTRAINT_UNIQUE<br/>em reservas.area, reservas.data?"}
+    F -->|sim| G["ROLLBACK → Indisponivel()"]
+    F -->|não| H["ROLLBACK → re-raise (bug)"]
+```
+
+### 4.4 Ciclo de vida de uma reserva
+
+```mermaid
+stateDiagram-v2
+    [*] --> ativa: criar_reserva
+    ativa --> cancelada: cancelar_reserva (só o apartamento dono)
+    cancelada --> [*]: restauração (DELETE)
+    ativa --> [*]: restauração (DELETE)
+```
+
+O código emitido continua em `codigos_emitidos` mesmo depois que a linha some na restauração.
+
+## 5. Contratos públicos
+
+Esta feature não expõe rota HTTP própria. Os contratos são o **esquema**, as **funções do repositório** (usadas pelas tools e pelas rotas de verificação) e o **resultado das tools** que gravam.
+
+### 5.1 Esquema (trecho de `db/esquema.py`)
+
+```sql
+CREATE TABLE IF NOT EXISTS reservas (
+  codigo       TEXT PRIMARY KEY,
+  apartamento  TEXT NOT NULL REFERENCES apartamentos(numero),
+  area         TEXT NOT NULL REFERENCES areas(id),
+  data         TEXT NOT NULL,                 -- AAAA-MM-DD
+  status       TEXT NOT NULL DEFAULT 'ativa' CHECK (status IN ('ativa', 'cancelada')),
+  criada_em    TEXT NOT NULL DEFAULT (datetime('now')),
+  cancelada_em TEXT
+);
+
+-- G5: no máximo uma reserva ATIVA por área e data
+CREATE UNIQUE INDEX IF NOT EXISTS ux_reserva_ativa
+  ON reservas(area, data) WHERE status = 'ativa';
+
+-- Regra 5: códigos nunca se repetem, nem após restauração
+CREATE TABLE IF NOT EXISTS codigos_emitidos (
+  codigo TEXT PRIMARY KEY
+);
+```
+
+Esquema completo em [design/02](../02-g3-persistencia.md).
+
+### 5.2 Repositório (`src/aurora/db/repositorio.py`)
+
+```python
+@dataclass(frozen=True)
+class Reserva:
+    codigo: str
+    area: str
+    data: str
+
+@dataclass(frozen=True)
+class Indisponivel:
+    """A área já tem reserva ativa nessa data. Não diz de quem."""
+
+class TemporariamenteIndisponivel(Exception):
+    """O lock do banco não saiu dentro do busy_timeout."""
+
+def criar_reserva(apartamento: str, area: str, data: str) -> Reserva | Indisponivel: ...
+def cancelar_reserva(apartamento: str, area: str, data: str) -> bool: ...   # True se cancelou
+def area_livre(area: str, data: str) -> bool: ...                           # leitura, sem lock de escrita
+def listar_reservas(apartamento: str) -> list[Reserva]: ...                 # só ativas, ordem (data, codigo)
+```
+
+Regras do contrato:
+
+- `apartamento` sempre vem de `apartamento_da_sessao` ([FDD 01](01-isolamento-apartamento.md)) ou do caminho da rota de verificação. Nunca do modelo.
+- `Indisponivel` não carrega código, apartamento nem morador da reserva existente.
+- `area_livre` é só uma pré-checagem para não incomodar o morador; ela **não** garante nada.
+
+### 5.3 Formato do código
+
+`RSV-` + 6 caracteres de `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (31 símbolos, sem `0`, `O`, `1`, `I`, `L`), gerados com `secrets.choice`. São cerca de 887 milhões de combinações; a unicidade não depende disso, e sim da chave primária de `codigos_emitidos`.
+
+Os códigos da semente (`RSV-1377`, `RSV-4821`, `RSV-2950`) entram em `codigos_emitidos` na carga.
+
+### 5.4 Resultado para o modelo
+
+| Retorno do repositório | Resultado da tool `reservar_area` |
+| --- | --- |
+| `Reserva` | `{"status": "criada", "codigo": "RSV-7KQ2MX", "area": "salao-de-festas", "data": "2030-05-11"}` |
+| `Indisponivel` | `{"status": "indisponivel", "area": "salao-de-festas", "data": "2030-05-11", "mensagem": "Data indisponível para esta área."}` |
+| `TemporariamenteIndisponivel` | `{"status": "erro_temporario", "mensagem": "Não consegui concluir agora. Tente de novo em instantes."}` |
+
+## 6. Configurações e opções
+
+| Opção | Onde | Valor | Por quê |
+| --- | --- | --- | --- |
+| `CONDOMINIO_DB` | `.env` | `var/condominio.db` | Caminho do arquivo |
+| `SESSOES_DB` | `.env` | `var/sessoes.db` | Caminho do arquivo do ADK |
+| Abertura da conexão | `db/conexao.py` | `sqlite3.connect(path, isolation_level=None, timeout=5.0)` | `isolation_level=None` desliga o `BEGIN` implícito do módulo `sqlite3`, para o código emitir `BEGIN IMMEDIATE` explicitamente; `timeout` define o `busy_timeout` |
+| `PRAGMA journal_mode` | nos dois bancos | `WAL` | Leitores não bloqueiam o escritor. Fica gravado no arquivo |
+| `PRAGMA busy_timeout` | nos dois bancos | `5000` | Espera o lock em vez de falhar na hora |
+| `PRAGMA foreign_keys` | `condominio.db` | `ON` | Desligado por padrão no SQLite |
+| Tamanho do código | `repositorio.py` | 6 | — |
+| Tentativas de código | `repositorio.py` | 5 | Colisão é quase impossível; o limite evita laço infinito |
+
+`sessoes.db`: o WAL é ligado antes de o ADK abrir o arquivo (o modo fica gravado nele). O tempo de espera por conexão precisa chegar ao engine do SQLAlchemy usado pelo `DatabaseSessionService` (`connect_args={"timeout": 5}`) **[spike: se o serviço repassa argumentos ao engine na versão fixada]**.
+
+Validação recomendada: na subida, conferir que `PRAGMA journal_mode` devolve `wal` nos dois arquivos e logar `WARNING` se não (por exemplo, banco num sistema de arquivos de rede, onde o WAL não funciona).
+
+## 7. Erros, exceções e fallbacks
+
+| Situação | Onde é tratada | Resultado | HTTP |
+| --- | --- | --- | --- |
+| Perdeu a disputa (índice recusou) | Repositório | `Indisponivel` → `DATA_INDISPONIVEL` | `200` |
+| Data ocupada já no pedido | Pré-checagem `area_livre` na tool | `indisponivel`, sem confirmação ([FDD 03](03-confirmacao-acoes.md)) | `200` |
+| Lock não saiu em 5 s (`database is locked`) | Repositório → tool | `erro_temporario` ao modelo; log `WARNING` | `200` |
+| Outra `IntegrityError` (chave estrangeira, `CHECK`) | Repositório re-lança | Bug: sobe | `500` |
+| 5 colisões de código seguidas | Repositório | `RuntimeError` | `500` |
+| `database is locked` no `sessoes.db` | Não tratado no código: evitado pela configuração (WAL + espera) | Se acontecer, é falha de configuração | `500` |
+| Cancelar reserva inexistente ou de outro apartamento | Repositório devolve `False` | `NAO_ENCONTREI_RESERVA` ([FDD 01](01-isolamento-apartamento.md)) | `200` |
+
+Como reconhecer a violação esperada sem depender só do texto da mensagem (Python 3.11+ expõe o código de erro do SQLite):
+
+```python
+def _e_violacao_reserva_ativa(e: sqlite3.IntegrityError) -> bool:
+    return (e.sqlite_errorname == "SQLITE_CONSTRAINT_UNIQUE"
+            and "reservas.area, reservas.data" in str(e))
+```
+
+**Atomicidade:** a emissão do código e a inserção da reserva estão na mesma transação. Se a reserva é recusada, o código também volta (não fica "emitido" sem reserva). Cancelar é um `UPDATE` único, sem transação longa.
+
+**Fallback:** não há retry automático da gravação. Quem perdeu a disputa perdeu de verdade; tentar de novo daria o mesmo resultado.
+
+## 8. Observabilidade
+
+**Logs:**
+
+| Evento | Campos | Nível |
+| --- | --- | --- |
+| `reserva.criada` | `codigo`, `area`, `data`, `apartamento`, `espera_lock_ms` | INFO |
+| `reserva.disputa_perdida` | `area`, `data`, `apartamento`, `espera_lock_ms` | INFO |
+| `reserva.cancelada` | `area`, `data`, `apartamento` | INFO |
+| `db.lock_timeout` | `banco`, `operacao` | WARNING |
+| `db.integridade_inesperada` | `banco`, `erro` (sem valores das colunas) | ERROR |
+| `db.wal_inativo` | `banco`, `journal_mode` | WARNING |
+
+`espera_lock_ms` mede o tempo entre pedir o `BEGIN IMMEDIATE` e obter o lock. No passo 14 ele deve aparecer maior que zero numa das duas aprovações, se as transações rodarem em threads.
+
+**Métricas** (proposta para produção): `aurora_reserva_disputa_perdida_total`, `aurora_db_lock_timeout_total{banco}`, histograma `aurora_db_espera_lock_ms`. Alerta para qualquer `db.integridade_inesperada`: indica bug, não disputa.
+
+**Tracing:** span `aurora.db.criar_reserva` com atributos `aurora.area`, `aurora.data`, `aurora.resultado` (`criada` | `indisponivel`) e `aurora.espera_lock_ms`.
+
+**Dados sensíveis:** os logs não registram o nome do morador. Código, área, data e apartamento são dados operacionais.
+
+## 9. Dependências e compatibilidade
+
+| Dependência | Uso | Versão |
+| --- | --- | --- |
+| `sqlite3` (biblioteca padrão) | Banco do condomínio | Python 3.12+ (já traz `sqlite_errorname`, que entrou na 3.11) |
+| SQLite embutido no Python | Índice parcial (desde SQLite 3.8.0) e WAL | O que vem com o Python 3.12 atende |
+| `aiosqlite` + SQLAlchemy | `DatabaseSessionService` em SQLite | As exigidas pelo ADK fixado **[spike]** |
+| [FDD 01](01-isolamento-apartamento.md) | Apartamento da sessão | — |
+
+Compatibilidade: macOS e Linux, disco local. **Não usar** o banco em sistema de arquivos de rede (NFS, SMB, pastas sincronizadas): o WAL depende de memória compartilhada entre processos e não funciona nesses ambientes.
+
+## 10. Critérios de aceitação técnicos
+
+- [ ] Inserir à mão uma segunda reserva `ativa` para a mesma área e data no SQLite é recusado pelo índice.
+- [ ] Teste do repositório com **threads**: 2 (e depois 10) threads chamando `criar_reserva` para a mesma área e data → exatamente uma `Reserva`, o resto `Indisponivel`, uma linha ativa. Roda 100 vezes seguidas sem falha nem `database is locked`.
+- [ ] Cancelar e reservar de novo a mesma área e data funciona; a nova reserva tem código diferente.
+- [ ] Criar reserva, rodar `aurora-restaurar`, criar outra: o código novo não repete nenhum anterior.
+- [ ] Uma `IntegrityError` de chave estrangeira (apartamento inexistente passado direto ao repositório) **não** vira `Indisponivel`.
+- [ ] `PRAGMA journal_mode` devolve `wal` nos dois arquivos depois da subida.
+- [ ] Passo 14 pela API: duas aprovações com `asyncio.gather`, dois `200`, soma de reservas do salão em 2030-05-11 entre 101 e 201 igual a 1, sem erro no log.
+
+## 11. Riscos e mitigação
+
+| Risco | Impacto | Mitigação |
+| --- | --- | --- |
+| `database is locked` no `sessoes.db` durante a disputa | `500` no passo 14 | WAL + tempo de espera no engine do ADK; cenário S-8 do spike |
+| Texto da mensagem de `IntegrityError` muda entre versões do SQLite | Disputa vira `500` | Checagem pelo `sqlite_errorname` + teste que força a violação; o teste quebra se o texto mudar |
+| Tool síncrona esperando lock bloqueia o loop de eventos | Até 5 s de latência para todas as sessões | Só acontece com outro processo segurando o lock (restauração); README recomenda restaurar com a API parada |
+| Morador ganha pendência e perde a disputa na aprovação | Experiência ruim, mas correta | Mensagem clara; fora do escopo bloquear a data na pendência |
+| Banco em pasta sincronizada ou de rede | WAL inativo, locks imprevisíveis | Log `db.wal_inativo` na subida; README pede disco local |
+
+## 12. Anexos e referências
+
+- Enunciado (`README.md`): Requisito 6, regras de negócio 1 e 5, passos 13, 14 e 15.
+- [HLD](../hld.md) §4.4, §5 e ADR 002.
+- [design/03](../03-g5-exclusividade.md) (requisitos e tarefas) e [design/02](../02-g3-persistencia.md) (esquema completo, carga e restauração).
+- Documentação do SQLite: *Partial Indexes*, *Write-Ahead Logging*, *BEGIN TRANSACTION* (deferred × immediate) e `busy_timeout`.
+- Documentação do Python: módulo `sqlite3` (`isolation_level`, `timeout`, `sqlite_errorname`).

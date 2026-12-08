@@ -7,6 +7,7 @@
 | Depende de | [01 Spike](01-spike-confirmacao.md) (mecanismo), [05 G2](05-g2-sessao-apartamento.md) (contrato), [03 G5](03-g5-exclusividade.md) (gravação) |
 | Habilita | [07 Agentes](07-r1-agentes.md), rota de confirmações em [08](08-r7-api.md) |
 | Passos do avaliador | 5, 6, 7, 8, 9, 11 |
+| Feature Design Doc | [fdd/03-confirmacao-acoes.md](fdd/03-confirmacao-acoes.md): dono dos contratos, fluxos, erros e observabilidade desta feature |
 
 ## Requisitos (EARS)
 

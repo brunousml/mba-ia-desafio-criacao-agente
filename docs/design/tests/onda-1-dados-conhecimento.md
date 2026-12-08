@@ -1,0 +1,86 @@
+# Testes da Onda 1 — Dados e conhecimento
+
+| | |
+| --- | --- |
+| Design docs | [02 G3](../02-g3-persistencia.md), [03 G5](../03-g5-exclusividade.md) (esquema), [04 G4](../04-g4-regulamento.md) (índice e busca), [08 API](../08-r7-api.md) (verificação) |
+| FDDs | [02 Reserva exclusiva](../fdd/02-reserva-exclusiva.md), [04 API HTTP](../fdd/04-api-http.md) |
+| Camadas | Estático (C), Unidade (U), Integração (I), API (A), E2E (passo 1) |
+| Dublês | Nenhum: SQLite real em `tmp_path` e regulamento real |
+| Precisa de chave? | Não |
+| Portão | Passo 1 do avaliador passa; a busca devolve o Art. 22 para a pergunta da piscina; o índice único recusa a segunda reserva ativa |
+| Estratégia | [testes.md](testes.md) |
+
+## Estratégia nesta onda
+
+Tudo nesta onda é **determinístico e sem LLM**: banco, carga, busca do regulamento e rotas de leitura. Por isso é aqui que a base da pirâmide ganha volume.
+
+- **Busca do regulamento: unidade pura.** O parser e o ranking são funções sobre texto. A bateria de perguntas (U-03) é o teste mais importante da G4, porque decide o que entra nos eventos. Ela é escrita **antes** da busca: as perguntas e o capítulo esperado de cada uma são a especificação.
+- **Banco: integração com arquivo real.** Esquema, pragmas e restauração só se provam com SQLite em arquivo. Cada teste cria o próprio banco em `tmp_path` com a fixture `banco_tmp`.
+- **Rotas de verificação: API sem modelo.** O `TestClient` do FastAPI sobe o app sem `Runner`. É a primeira vez que a fixture `api(tmp_path)` aparece.
+- **E2E começa aqui.** O esqueleto de `scripts/avaliador.py` sobe a API como subprocesso, restaura e confere o passo 1. O mesmo esqueleto recebe os passos 2 a 14 na Onda 4.
+
+Fora do caminho crítico: U-02 a U-04 podem ser feitos em paralelo à Onda 0, porque não dependem do ADK.
+
+## Pré-condições
+
+- Onda 0 com go. C-01 a C-03 e U-01 passando.
+- `pytest` no grupo `dev` e fixtures `banco_tmp` e `api(tmp_path)` em `tests/conftest.py`.
+
+## Testes
+
+### Unidade — regulamento
+
+| ID | Verifica | Critério de passagem |
+| --- | --- | --- |
+| U-02 | Parser | 14 capítulos e 96 artigos; o Art. 22 está no Cap. IV; incisos e parágrafo único ficam dentro do artigo |
+| U-03 | Bateria de perguntas | Cada pergunta cai no capítulo esperado. Mínimo: 3 redações por capítulo e "Até que horas a piscina funciona aos domingos?" → Cap. IV, Art. 22, com "20h" no texto |
+| U-04 | Limites (G4-02, G4-03) | Para toda pergunta da bateria: no máximo 2 artigos, todos do mesmo capítulo. Pergunta sem relação ("qual a capital da França?") → nada encontrado, sem texto |
+
+A bateria de U-03 inclui perguntas perto das frases-isca (coleira cor de mostarda, Art. 54; plástico bolha lilás, Art. 65), para garantir que perguntas de piscina não puxem esses capítulos.
+
+### Integração — banco
+
+| ID | Verifica | Critério de passagem |
+| --- | --- | --- |
+| I-01 | Restauração idempotente (G3-01 a G3-03) | Restaurar duas vezes dá o mesmo conteúdo em `reservas` e `visitantes`; inicializar com banco existente não muda nenhuma linha; restaurar não toca em `SESSOES_DB` |
+| I-03 | Índice único parcial (G5-01) | `INSERT` de segunda reserva `ativa` na mesma área e data → `IntegrityError`; com a primeira `cancelada`, o `INSERT` passa |
+| I-11 | WAL | `PRAGMA journal_mode` devolve `wal` no `condominio.db` e, depois da configuração do serviço de sessão (T-G3-06), no `sessoes.db` |
+| C-08 | Índice presente | `ux_reserva_ativa` aparece em `sqlite_master` depois da subida |
+
+Complemento de G3-06 sem o repositório (que só chega na Onda 2): depois de restaurar, os códigos da carga estão em `codigos_emitidos`, e uma segunda restauração não apaga códigos já emitidos.
+
+### API — rotas de verificação
+
+| ID | Verifica | Critério de passagem |
+| --- | --- | --- |
+| A-11 | `GET /apartamentos/{n}/reservas` e `/visitantes` | Formato exato do enunciado; só reservas `ativa`, ordenadas por data; uma linha inserida direto no banco aparece sem reiniciar (leitura direta, R7-06) |
+
+### E2E — passo 1
+
+| Passo | Verifica | Critério de passagem |
+| --- | --- | --- |
+| E-01 | Restaurar, subir, ler | `GET /apartamentos/101/reservas` lista `RSV-1377`; `GET /apartamentos/302/visitantes` lista Marina Duarte |
+
+Ainda sem Gemini: o passo 1 não chama o modelo.
+
+## Regressão
+
+C-01 a C-03 e U-01 (Onda 0).
+
+## Como rodar
+
+```bash
+uv run pytest -m "estatico or unit or integracao"
+uv run pytest -m api -k verificacao
+uv run python scripts/avaliador.py --ate 1
+```
+
+## Evidência a registrar
+
+- Saída do `pytest` com a contagem por marcador.
+- Tabela da bateria de U-03: pergunta, capítulo esperado, capítulo obtido, artigos devolvidos.
+
+## Fica para depois
+
+- Gravação concorrente (I-04) e códigos depois de restaurar com reservas novas (I-02): precisam de `criar_reserva`, na Onda 2.
+- A tool `consultar_regulamento` (I-12): Onda 2.

@@ -7,6 +7,7 @@
 | Depende de | [02 G3](02-g3-persistencia.md) (verificação); [07](07-r1-agentes.md) e [06](06-g1-confirmacao.md) (conversa) |
 | Habilita | [09 Validação](09-validacao-readme.md) |
 | Passos do avaliador | 1 a 14 |
+| Feature Design Doc | [fdd/04-api-http.md](fdd/04-api-http.md): dono dos contratos, fluxos, erros e observabilidade desta feature |
 
 ## Requisitos (EARS)
 
