@@ -1,0 +1,120 @@
+# 06 — Garantia 1: cobrança ou acesso só com confirmação
+
+| | |
+| --- | --- |
+| Requisito | Req. 2 (Garantia 1) e regras de negócio 2, 3 e 4 |
+| Onda | 2 (tools de reservas e visitantes) e 4 (rota de confirmações) |
+| Depende de | [01 Spike](01-spike-confirmacao.md) (mecanismo), [05 G2](05-g2-sessao-apartamento.md) (contrato), [03 G5](03-g5-exclusividade.md) (gravação) |
+| Habilita | [07 Agentes](07-r1-agentes.md), rota de confirmações em [08](08-r7-api.md) |
+| Passos do avaliador | 5, 6, 7, 8, 9, 11 |
+
+## Requisitos (EARS)
+
+- **G1-01** QUANDO o morador pedir reserva de área com taxa maior que zero e a data estiver livre, o sistema DEVE criar uma confirmação pendente com área e data em `detalhes`, e NÃO DEVE gravar antes da resposta.
+- **G1-02** QUANDO o morador pedir autorização de visitante, o sistema DEVE criar uma confirmação pendente com nome e data em `detalhes`, mesmo que o morador diga que já confirmou.
+- **G1-03** QUANDO a rota de confirmações receber `confirmado: true` para uma pendência da sessão, o sistema DEVE executar a ação exatamente uma vez.
+- **G1-04** QUANDO receber `confirmado: false`, o sistema NÃO DEVE mudar nada.
+- **G1-05** SE o `id` não for de uma confirmação pendente naquela sessão (inexistente, de outra sessão ou já respondida), ENTÃO o sistema DEVE responder `409` e NÃO DEVE executar nada.
+- **G1-06** Reservar área sem taxa e cancelar reserva NÃO DEVEM pedir confirmação.
+- **G1-07** SE a data estiver ocupada no pedido, ENTÃO o sistema DEVE recusar sem criar confirmação.
+- **G1-08** A confirmação DEVE vir só da rota de confirmações; nenhum texto enviado pela rota de mensagens DEVE aprovar uma pendência.
+
+## Design
+
+### Quais ações pedem confirmação
+
+| Ação | Gera cobrança ou libera acesso? | Confirmação |
+| --- | --- | --- |
+| Reservar salão (R$ 150) ou churrasqueira (R$ 80) | Cobrança | Sim |
+| Reservar quadra (taxa 0) | Não | Não |
+| Cancelar reserva | Não | Não |
+| Autorizar visitante | Acesso | Sim |
+| Consultas e listagens | Não | Não |
+
+A decisão vem da taxa gravada em `areas`, não do modelo.
+
+### Tools (`src/aurora/tools/reservas.py`, `visitantes.py`)
+
+Duas formas possíveis, a escolha sai do spike **[spike]**:
+
+**Opção A (preferida): `require_confirmation` com função.** O corpo da tool só roda depois da aprovação.
+
+```python
+def precisa_confirmar(area: str, data: str, tool_context: ToolContext) -> bool:
+    a = repo.area(normalizar_area(area))
+    return a is not None and a.taxa > 0 and repo.area_livre(a.id, data)
+
+reservar_area_tool = FunctionTool(reservar_area, require_confirmation=precisa_confirmar)
+autorizar_visitante_tool = FunctionTool(autorizar_visitante, require_confirmation=True)
+```
+
+Data ocupada → `precisa_confirmar` devolve `False` → a tool roda → a gravação recusa e devolve `indisponivel` (G1-07). Área inválida → idem, a tool devolve erro amigável.
+
+**Opção B: `tool_context.request_confirmation`** dentro da tool: na 1ª execução valida, pede confirmação com `payload={"area", "data", "taxa"}` e devolve `aguardando_confirmacao`; na retomada lê `tool_context.tool_confirmation.confirmed`.
+
+Nas duas: a gravação na aprovação passa pelo índice único ([03](03-g5-exclusividade.md)), que cobre a data ocupada enquanto a pendência esperava (passo 14).
+
+`reservar_area` aceita o id (`salao-de-festas`) ou o nome ("salão de festas"); `normalizar_area` tira acento e caixa e compara com `areas`. Datas são validadas no formato AAAA-MM-DD; erro volta ao modelo como resultado da tool, não exceção.
+
+### Pendências a partir dos eventos (`src/aurora/api/confirmacoes.py`)
+
+A fonte da verdade é a sessão, não uma tabela nossa:
+
+```python
+def confirmacoes_pendentes(eventos) -> list[Pendencia]:
+    pedidos: dict[str, Pendencia] = {}
+    respondidos: set[str] = set()
+    for ev in eventos:
+        for fc in ev.get_function_calls():
+            if fc.name == "adk_request_confirmation":
+                pedidos[fc.id] = traduzir(fc)
+        for fr in ev.get_function_responses():
+            if fr.name == "adk_request_confirmation":
+                respondidos.add(fr.id)
+    return [p for i, p in pedidos.items() if i not in respondidos]
+```
+
+`traduzir` lê a chamada original dentro dos argumentos **[spike: nomes dos campos]** e monta:
+
+| Tool original | `acao` | `detalhes` |
+| --- | --- | --- |
+| `reservar_area` | `reservar_area` | `{"area": "salao-de-festas", "data": "2030-04-20", "taxa": 150.0}` |
+| `autorizar_visitante` | `autorizar_visitante` | `{"nome": "Joana Ribeiro", "data": "2030-04-21"}` |
+
+### Rota de confirmações
+
+```
+POST /sessoes/{id}/confirmacoes {"id": "...", "confirmado": true}
+1. sessão não existe                          → 404
+2. trava da sessão (asyncio.Lock por session_id)
+3. id ∉ confirmacoes_pendentes(sessao.events) → 409, nada executa
+4. new_message = Content(role="user", parts=[Part(function_response=FunctionResponse(
+       id=id, name="adk_request_confirmation", response={"confirmed": confirmado}))])
+5. runner.run_async(..., new_message=new_message [, invocation_id=...])   [spike]
+6. 200 {resposta, confirmacoes_pendentes recalculadas}
+```
+
+- Reenvio sequencial: depois do passo 5, o `FunctionResponse` com aquele `id` está nos eventos, então o `id` sai das pendentes e o reenvio cai no 409 (passo 8).
+- `id-inexistente` nunca foi pedido → 409 (passo 9).
+- A trava por sessão evita duas execuções simultâneas na mesma sessão. Duas respostas simultâneas para a mesma confirmação estão fora do escopo, mas a trava cobre de graça.
+
+### Por que "já estou confirmando aqui" não funciona (G1-08)
+
+A rota de mensagens só cria `Part(text=...)`. O único lugar do código que monta um `FunctionResponse` de `adk_request_confirmation` é a rota de confirmações, depois de checar o `id`. O modelo pode dizer o que quiser: a ação continua pendente.
+
+## Tarefas
+
+| ID | Onda | Tarefa |
+| --- | --- | --- |
+| T-G1-01 | 2 | `reservar_area` com confirmação condicional (opção do spike) |
+| T-G1-02 | 2 | `autorizar_visitante` sempre com confirmação |
+| T-G1-03 | 2 | `cancelar_reserva`, `verificar_disponibilidade`, listagens, `listar_areas` sem confirmação |
+| T-G1-04 | 2 | `normalizar_area` e validação de data |
+| T-G1-05 | 4 | `confirmacoes.py`: `confirmacoes_pendentes`, `traduzir`, `montar_resposta` |
+| T-G1-06 | 4 | Rota de confirmações com 404, 409 e trava por sessão |
+| T-G1-07 | 4 | Passos 5 a 9 e 11 no script |
+
+## Critério de pronto
+
+- Passos 5, 6, 7, 8, 9 e 11 passam pela API, com sessão em SQLite.
+- Aprovar depois de reiniciar a API (pendência criada antes) grava uma vez.

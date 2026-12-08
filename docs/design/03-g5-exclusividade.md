@@ -1,0 +1,89 @@
+# 03 — Garantia 5: dois moradores, uma reserva
+
+| | |
+| --- | --- |
+| Requisito | Req. 6 (Garantia 5) e regras de negócio 1 e 5 |
+| Onda | 1 (índice no esquema), 2 (gravação no repositório), 4 (disputa real pela API) |
+| Depende de | [02 G3](02-g3-persistencia.md) (esquema e conexão) |
+| Habilita | tool `reservar_area` em [06](06-g1-confirmacao.md) |
+| Passos do avaliador | 14 (disputa), 15 (exclusividade no instante da gravação) |
+
+## Requisitos (EARS)
+
+- **G5-01** O sistema NÃO DEVE permitir, em nenhum momento, duas reservas com status `ativa` para a mesma área e data. A regra DEVE valer no banco, no instante da gravação.
+- **G5-02** QUANDO duas aprovações simultâneas disputarem a mesma área e data, o sistema DEVE gravar exatamente uma e responder `200` nas duas.
+- **G5-03** QUANDO a gravação violar a exclusividade, a tool DEVE devolver um resultado normal de "data indisponível", sem código e sem apartamento da outra reserva.
+- **G5-04** QUANDO uma reserva for criada, o sistema DEVE gerar um código que nunca repita outro código emitido, inclusive de reserva cancelada.
+- **G5-05** Uma data liberada por cancelamento DEVE poder ser reservada de novo.
+
+## Design
+
+### Por que conferir antes não basta
+
+A tool confere a agenda antes de pedir confirmação (para recusar data ocupada sem incomodar o morador). Mas entre essa conferência e a aprovação passam segundos ou minutos: no passo 14, as duas sessões veem a data livre e as duas ganham pendência. Quem decide é a gravação.
+
+### A regra no banco
+
+```sql
+CREATE UNIQUE INDEX ux_reserva_ativa ON reservas(area, data) WHERE status = 'ativa';
+```
+
+- Índice **parcial**: reservas canceladas ficam fora dele, então cancelar libera a data (G5-05) sem apagar a linha.
+- O SQLite garante a unicidade dentro da transação de escrita, sem depender de ninguém conferir antes.
+
+### Gravação (`src/aurora/db/repositorio.py`)
+
+```python
+def criar_reserva(apartamento: str, area: str, data: str) -> Reserva | Indisponivel:
+    with transacao(immediate=True) as cx:          # BEGIN IMMEDIATE
+        codigo = _emitir_codigo(cx)                 # insere em codigos_emitidos, tenta de novo se colidir
+        try:
+            cx.execute(
+                "INSERT INTO reservas (codigo, apartamento, area, data) VALUES (?, ?, ?, ?)",
+                (codigo, apartamento, area, data),
+            )
+        except sqlite3.IntegrityError as e:
+            if "reservas.area, reservas.data" not in str(e):
+                raise                               # outra violação é bug, não disputa
+            cx.rollback()
+            return Indisponivel()
+    return Reserva(codigo, area, data)
+```
+
+- `BEGIN IMMEDIATE`: o lock de escrita é pego no início da transação. A segunda gravação espera (`busy_timeout`) em vez de receber `SQLITE_BUSY` ao tentar promover um lock de leitura. Quando entra, o índice recusa.
+- Só a violação do índice `(area, data)` vira `Indisponivel`; qualquer outra (chave estrangeira, por exemplo) é erro de programação e deve aparecer.
+- Código: `RSV-` + 6 caracteres aleatórios (`secrets`, alfabeto sem ambíguos). Inserir em `codigos_emitidos` (chave primária) garante G5-04; colisão gera outro, até 5 tentativas.
+
+### Do banco até o `200`
+
+| Camada | O que garante |
+| --- | --- |
+| Banco | Só uma linha ativa (G5-01) |
+| Repositório | Violação vira `Indisponivel`, não exceção (G5-03) |
+| Tool `reservar_area` | Devolve `{"status": "indisponivel", "mensagem": "Data indisponível para esta área."}` ao modelo |
+| SQLite de sessões | WAL + tempo de espera: as duas aprovações gravam eventos sem `database is locked` ([02](02-g3-persistencia.md)) |
+| API | Nenhuma exceção de negócio vira 500 ([08](08-r7-api.md)) |
+
+### Cancelamento
+
+```sql
+UPDATE reservas SET status = 'cancelada', cancelada_em = datetime('now')
+ WHERE apartamento = ? AND area = ? AND data = ? AND status = 'ativa';
+```
+
+O filtro por apartamento é a Garantia 2 ([05](05-g2-sessao-apartamento.md)); `rowcount = 0` vira "não encontrei reserva sua".
+
+## Tarefas
+
+| ID | Onda | Tarefa |
+| --- | --- | --- |
+| T-G5-01 | 1 | Índice único parcial no esquema (junto com T-G3-02) |
+| T-G5-02 | 2 | `criar_reserva`, `cancelar_reserva`, `area_livre`, `_emitir_codigo` no repositório |
+| T-G5-03 | 2 | Teste do repositório: duas threads gravando a mesma área e data → uma `Reserva`, uma `Indisponivel`, uma linha ativa |
+| T-G5-04 | 4 | Passo 14 no script: duas sessões, duas pendências, duas aprovações com `asyncio.gather`, dois `200`, soma = 1 |
+
+## Critério de pronto
+
+- T-G5-03 passa 100 vezes seguidas.
+- Passo 14 do avaliador passa pela API.
+- Inserir à mão uma segunda reserva ativa no SQLite é recusado pelo índice.

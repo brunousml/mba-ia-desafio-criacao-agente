@@ -1,0 +1,116 @@
+# 02 — Garantia 3: nada se perde no reinício
+
+| | |
+| --- | --- |
+| Requisito | Req. 4 (Garantia 3) e o comando de restauração |
+| Onda | 1 (banco, carga, restauração, sessões) e 4 (teste de reinício pela API) |
+| Depende de | [00 Fundação](00-fundacao.md); [01 Spike](01-spike-confirmacao.md) para a config do serviço de sessão |
+| Habilita | [03 G5](03-g5-exclusividade.md), [05 G2](05-g2-sessao-apartamento.md), tools de [06](06-g1-confirmacao.md), rotas de [08](08-r7-api.md) |
+| Passos do avaliador | 1 (restaurar e subir), 13 (reinício) |
+
+## Requisitos (EARS)
+
+- **G3-01** QUANDO a API sobe e o arquivo `CONDOMINIO_DB` não existe, o sistema DEVE criar o esquema e carregar os dados de `dados/`.
+- **G3-02** QUANDO a API sobe e o banco já existe, o sistema NÃO DEVE alterar reservas nem visitantes.
+- **G3-03** QUANDO `aurora-restaurar` roda, o sistema DEVE deixar reservas e visitantes iguais a `dados/` e DEVE manter as sessões.
+- **G3-04** O sistema DEVE gravar sessões e eventos em `SESSOES_DB` com `DatabaseSessionService`, de modo que, depois do reinício, a mesma sessão devolva os mesmos eventos e aceite novas mensagens.
+- **G3-05** Cancelar uma reserva DEVE mudar o status para `cancelada`; o sistema NÃO DEVE apagar linhas de reserva fora da restauração.
+- **G3-06** O sistema DEVE registrar todo código de reserva emitido, para que nenhum código se repita, nem depois de uma restauração.
+
+## Design
+
+### Banco do condomínio (`src/aurora/db/`)
+
+`conexao.py` abre uma conexão `sqlite3` por operação, com:
+
+```sql
+PRAGMA journal_mode = WAL;    -- leitores não bloqueiam o escritor
+PRAGMA busy_timeout = 5000;   -- espera o lock em vez de falhar na hora
+PRAGMA foreign_keys = ON;
+```
+
+e oferece `transacao(immediate=True)`, que abre com `BEGIN IMMEDIATE` (pega o lock de escrita no início; detalhe em [03](03-g5-exclusividade.md)).
+
+Por que `sqlite3` síncrono: as operações levam microssegundos, e o código fica simples. As chamadas pesadas da requisição são ao modelo, não ao banco.
+
+### Esquema (`esquema.py`, idempotente com `IF NOT EXISTS`)
+
+```sql
+CREATE TABLE IF NOT EXISTS apartamentos (
+  numero  TEXT PRIMARY KEY,
+  morador TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS areas (
+  id   TEXT PRIMARY KEY,
+  nome TEXT NOT NULL,
+  taxa REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reservas (
+  codigo       TEXT PRIMARY KEY,
+  apartamento  TEXT NOT NULL REFERENCES apartamentos(numero),
+  area         TEXT NOT NULL REFERENCES areas(id),
+  data         TEXT NOT NULL,                 -- AAAA-MM-DD
+  status       TEXT NOT NULL DEFAULT 'ativa' CHECK (status IN ('ativa', 'cancelada')),
+  criada_em    TEXT NOT NULL DEFAULT (datetime('now')),
+  cancelada_em TEXT
+);
+-- Garantia 5: no máximo uma reserva ATIVA por área e data
+CREATE UNIQUE INDEX IF NOT EXISTS ux_reserva_ativa
+  ON reservas(area, data) WHERE status = 'ativa';
+
+CREATE TABLE IF NOT EXISTS visitantes (
+  id          INTEGER PRIMARY KEY,
+  apartamento TEXT NOT NULL REFERENCES apartamentos(numero),
+  nome        TEXT NOT NULL,
+  data        TEXT NOT NULL,
+  criada_em   TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (apartamento, nome, data)            -- autorizar 2x é idempotente
+);
+-- Regra 5: códigos nunca se repetem, nem após restauração
+CREATE TABLE IF NOT EXISTS codigos_emitidos (
+  codigo TEXT PRIMARY KEY
+);
+```
+
+### Carga e restauração (`carga.py`)
+
+`restaurar()` numa única transação `BEGIN IMMEDIATE`:
+
+1. cria o esquema se faltar;
+2. faz upsert de `apartamentos` e `areas` a partir de `dados/`;
+3. `DELETE FROM reservas; DELETE FROM visitantes;`
+4. insere `dados/reservas.json` (status `ativa`) e `dados/visitantes.json`;
+5. `INSERT OR IGNORE INTO codigos_emitidos` com os códigos da carga.
+
+`codigos_emitidos` **não** é limpa: ela guarda os códigos de antes da restauração (G3-06).
+
+| Momento | Comportamento |
+| --- | --- |
+| Subida da API (`lifespan`) | Se `CONDOMINIO_DB` não existe: `restaurar()`. Se existe: só garante o esquema. Nunca recarrega dados |
+| `uv run aurora-restaurar` | Sempre `restaurar()`. Não toca em `SESSOES_DB` (decisão de 08/12) |
+
+`var/` é criado se não existir. Recomendação no README: restaurar com a API parada (a transação torna seguro, mas sessões abertas podem citar reservas que deixaram de existir).
+
+### Sessões (`src/aurora/runtime.py`)
+
+- `DatabaseSessionService` com `sqlite+aiosqlite:///<SESSOES_DB>` **[spike: URL e driver na versão fixada]**.
+- WAL ligado antes do ADK abrir o arquivo (o modo WAL fica gravado no arquivo) e tempo de espera por conexão passado ao engine do SQLAlchemy **[spike: se o `DatabaseSessionService` repassa argumentos ao engine]**. Motivo: no passo 14 duas sessões gravam eventos ao mesmo tempo, e um `database is locked` vira erro 500.
+- Uma instância de `Runner` e de `App` por processo, criada no `lifespan`. Nada de estado da conversa em memória: tudo que importa está nos dois arquivos.
+
+## Tarefas
+
+| ID | Onda | Tarefa |
+| --- | --- | --- |
+| T-G3-01 | 1 | `conexao.py` com pragmas e `transacao()` |
+| T-G3-02 | 1 | `esquema.py` |
+| T-G3-03 | 1 | `carga.py` com `restaurar()` |
+| T-G3-04 | 1 | `aurora-restaurar` no `cli.py` |
+| T-G3-05 | 1 | Inicialização no `lifespan` (cria e carrega só se não existir) |
+| T-G3-06 | 1 | Serviço de sessão com WAL e tempo de espera (usa a saída do spike) |
+| T-G3-07 | 4 | Teste de reinício: anotar nº de eventos, parar com Ctrl+C, subir, comparar, mandar mensagem, conferir rotas de verificação (passo 13) |
+
+## Critério de pronto
+
+- Restaurar duas vezes seguidas dá o mesmo estado; subir com banco existente não muda nada.
+- Passo 1 do avaliador passa (Onda 1); passo 13 passa (Onda 4).
+- Uma reserva criada, restaurar, nova reserva: o código novo é diferente do anterior.
