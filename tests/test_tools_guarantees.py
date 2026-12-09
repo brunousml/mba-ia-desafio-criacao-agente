@@ -544,3 +544,27 @@ def test_tool_logs_carry_session_id(tmp_db: Path, caplog: pytest.LogCaptureFixtu
         assert "tool=cancel_reservation status=erro session_id=sess-123" in caplog.text
     finally:
         repo.dispose()
+
+
+@pytest.mark.integracao
+@pytest.mark.parametrize("approval", [None, False])
+def test_g1_visitor_is_never_written_without_approved_confirmation(
+    tmp_path: Path, approval: bool | None
+) -> None:
+    repo = SqlAlchemyCondominiumRepository(tmp_path / "condominio.db")
+    try:
+        RestoreCondominiumData(repo, JsonSeedDataSource()).execute()
+        before = repo.list_visitors("101")
+        context = SimpleNamespace(
+            state={"apartamento": "101"},
+            tool_confirmation=None if approval is None else SimpleNamespace(confirmed=approval),
+        )
+
+        result = build_visitor_tools(repo).authorize_visitor.func(
+            name="Joana Ribeiro", date="2030-04-26", tool_context=context
+        )
+
+        assert result["status"] == "erro"
+        assert repo.list_visitors("101") == before
+    finally:
+        repo.dispose()

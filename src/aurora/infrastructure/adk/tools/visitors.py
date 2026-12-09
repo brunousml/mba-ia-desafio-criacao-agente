@@ -19,6 +19,7 @@ from aurora.infrastructure.adk.tools.context import (
 from aurora.infrastructure.adk.tools.messages import (
     INVALID_DATE_MSG,
     INVALID_VISITOR_NAME_MSG,
+    VISITOR_CONFIRMATION_REQUIRED_MSG,
 )
 
 
@@ -60,7 +61,16 @@ def build_visitor_tools(repository: CondominiumRepository) -> VisitorToolSet:
     ) -> dict[str, Any]:
         """Authorize a visitor entry on an ISO date (YYYY-MM-DD) for the session apartment."""
         apartment = get_session_apartment(tool_context)
-        outcome = authorize_visitor_uc.execute(apartment, name, date)
+        confirmation = tool_context.tool_confirmation
+        outcome = authorize_visitor_uc.execute(
+            apartment,
+            name,
+            date,
+            confirmed=confirmation is not None and bool(confirmation.confirmed),
+        )
+        if outcome.status == "confirmation_required":
+            log_tool("authorize_visitor", "erro", tool_context, apartment)
+            return {"status": "erro", "mensagem": VISITOR_CONFIRMATION_REQUIRED_MSG}
         if outcome.status == "invalid_name":
             log_tool("authorize_visitor", "erro", tool_context, apartment)
             return {"status": "erro", "mensagem": INVALID_VISITOR_NAME_MSG}

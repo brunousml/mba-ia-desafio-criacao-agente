@@ -10,3 +10,6 @@ TEMPORARY_ERROR_MSG = "Não consegui concluir agora. Tente de novo em instantes.
 INVALID_AREA_MSG = "Área desconhecida. Consulte as áreas disponíveis do condomínio."
 INVALID_DATE_MSG = "Data inválida. Informe a data no formato AAAA-MM-DD."
 INVALID_VISITOR_NAME_MSG = "Informe o nome do visitante."
+VISITOR_CONFIRMATION_REQUIRED_MSG = (
+    "A autorização de visitante precisa da sua confirmação no aplicativo."
+)

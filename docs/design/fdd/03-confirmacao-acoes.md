@@ -246,10 +246,10 @@ Confirmado no spike (ADK 2.2.0): os campos em `adk_request_confirmation.args` es
 
 | Opção | Onde | Valor | Observação |
 | --- | --- | --- | --- |
-| Mapa de ações confirmáveis | `confirmacoes.py` | `{"reservar_area": traduzir_reserva, "autorizar_visitante": traduzir_visitante}` | Uma pendência de tool fora do mapa é bug: log `ERROR`, aparece com `detalhes` vazio para não sumir |
+| Mapa de ações confirmáveis | `confirmations.py` | `{"reserve_area": traduzir_reserva, "authorize_visitor": traduzir_visitante}` | Uma pendência de tool fora do mapa é bug: log `ERROR`, aparece com `detalhes` vazio para não sumir |
 | Forma da pausa | `tools/*.py` | Opção A ou B | Saída do spike |
 | Retomada do `App` | `runtime.py` | `resumability_config=None` (desligada) | Decisão do spike (ADK 2.2.0): passa S-1 a S-8 sem warning experimental |
-| Bloqueios de transferência | `agentes/*.py` | `disallow_transfer_to_parent=False`, `disallow_transfer_to_peers=False` | Decisão do spike: com `True`, a confirmação falha silenciosamente em ADK 2.2.0 |
+| Bloqueios de transferência | `infrastructure/adk/agents/*.py` | `disallow_transfer_to_parent=False`, `disallow_transfer_to_peers=False` | Decisão do spike: com `True`, a confirmação falha silenciosamente em ADK 2.2.0 |
 | `hint` da confirmação | texto padrão do ADK (a Opção A não permite personalizar); desejado no desenho | "Reservar {nome da área} em {data} (taxa R$ {taxa})" / "Autorizar a entrada de {nome} em {data}" | Texto para humanos; a API não depende dele |
 
 Validações recomendadas no corpo da rota: `id` como string não vazia; `confirmado` como `StrictBool` (só `true` ou `false` em JSON; `"true"` ou `1` viram `422`, para não aprovar por coerção de tipo).

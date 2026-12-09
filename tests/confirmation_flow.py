@@ -1,4 +1,4 @@
-"""Run the paid-reservation confirmation flow through a real ADK Runner.
+"""Run the reservation and visitor confirmation flows through a real ADK Runner.
 
 Used by the integration test and to (re)record tests/fixtures/eventos:
 
@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,7 @@ from google.genai import types
 
 from aurora.application.use_cases.restore_data import RestoreCondominiumData
 from aurora.infrastructure.adk.session_service import create_session_service
-from aurora.infrastructure.adk.tools import build_reservation_tools
+from aurora.infrastructure.adk.tools import build_reservation_tools, build_visitor_tools
 from aurora.infrastructure.persistence.repository import SqlAlchemyCondominiumRepository
 from aurora.infrastructure.persistence.seed_loader import JsonSeedDataSource
 
@@ -29,24 +30,59 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures" / "eventos"
 CONFIRMATION_CALL = "adk_request_confirmation"
 
 
+@dataclass(frozen=True)
+class Action:
+    """One confirmable action: the specialist, the tool call and the resident's request."""
+
+    agent: str
+    tool: str
+    args: dict[str, str]
+    request: str
+
+
+RESERVATION = Action(
+    agent="reservas",
+    tool="reserve_area",
+    args={"area": "salao-de-festas", "date": "2030-04-20"},
+    request="Reserve o salão de festas para 2030-04-20.",
+)
+VISITOR = Action(
+    agent="visitantes",
+    tool="authorize_visitor",
+    args={"name": "Joana Ribeiro", "date": "2030-04-26"},
+    request="Autorize a entrada de Joana Ribeiro em 2030-04-26.",
+)
+
+
 async def run_confirmation_flow(
-    work_dir: Path, *, confirmed: bool
+    work_dir: Path, *, confirmed: bool, action: Action = RESERVATION
 ) -> tuple[list[dict[str, Any]], int]:
-    """Request a paid reservation, answer it, and return (events, rows created for 101)."""
+    """Request a confirmable action, answer it, and return (events, rows created for 101)."""
     repo = SqlAlchemyCondominiumRepository(work_dir / "condominio.db")
     try:
         RestoreCondominiumData(repo, JsonSeedDataSource()).execute()
-        before = len(repo.list_active_reservations("101"))
+
+        def rows() -> int:
+            if action.tool == VISITOR.tool:
+                return len(repo.list_visitors("101"))
+            return len(repo.list_active_reservations("101"))
+
+        before = rows()
+        tool = (
+            build_visitor_tools(repo).authorize_visitor
+            if action.tool == VISITOR.tool
+            else build_reservation_tools(repo).reserve_area
+        )
         model = ScriptedLlm(
             script=[
-                call("transfer_to_agent", agent_name="reservas"),
-                call("reserve_area", area="salao-de-festas", date="2030-04-20"),
+                call("transfer_to_agent", agent_name=action.agent),
+                call(action.tool, **action.args),
             ]
         )
         specialist = LlmAgent(
-            name="reservas",
+            name=action.agent,
             model=model,
-            tools=[build_reservation_tools(repo).reserve_area],
+            tools=[tool],
         )
         root = LlmAgent(name="aurora", model=model, sub_agents=[specialist])
         service = create_session_service(work_dir / "sessoes.db")
@@ -69,7 +105,7 @@ async def run_confirmation_flow(
             assert stored is not None
             return stored.events
 
-        await send(types.Part(text="Reserve o salão de festas para 2030-04-20."))
+        await send(types.Part(text=action.request))
         pending = [
             fc
             for event in await events()
@@ -77,7 +113,7 @@ async def run_confirmation_flow(
             if fc.name == CONFIRMATION_CALL
         ]
         assert len(pending) == 1
-        assert len(repo.list_active_reservations("101")) == before
+        assert rows() == before
 
         await send(
             types.Part(
@@ -92,7 +128,7 @@ async def run_confirmation_flow(
             event.model_dump(mode="json", by_alias=True, exclude_none=True)
             for event in await events()
         ]
-        return dumped, len(repo.list_active_reservations("101")) - before
+        return dumped, rows() - before
     finally:
         repo.dispose()
 

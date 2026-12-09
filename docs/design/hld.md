@@ -145,14 +145,14 @@ Estrutura de código proposta em [design/README.md](README.md#estrutura-de-códi
 
 | Componente | Módulo | Responsabilidade | Garantias que sustenta | Doc |
 | --- | --- | --- | --- | --- |
-| **Configuração** | `config.py`, `modelo.py` | Lê o `.env`, valida na subida, cria o modelo (Gemini ou Ollama). Nenhum agente conhece o provider | — | [00](00-fundacao.md) |
-| **API HTTP** | `api/main.py`, `api/rotas.py`, `api/schemas.py` | Implementa o contrato exato, traduz 404/409, serializa eventos, uma trava `asyncio.Lock` por sessão | G1 (rota de confirmação), G2 (criação da sessão) | [08](08-r7-api.md) |
+| **Configuração** | `infrastructure/config.py`, `infrastructure/llm/factory.py` | Lê o `.env`, valida na subida, cria o modelo (Gemini ou Ollama). Nenhum agente conhece o provider | — | [00](00-fundacao.md) |
+| **API HTTP** | `interfaces/http/app.py`, `routes.py`, `schemas.py` | Implementa o contrato exato, traduz 404/409, serializa eventos, uma trava `asyncio.Lock` por sessão | G1 (rota de confirmação), G2 (criação da sessão) | [08](08-r7-api.md) |
 | **Tradutor de confirmações** | `interfaces/http/confirmations.py` | Lista as pendências a partir dos eventos da sessão; monta a resposta do morador no formato que o ADK espera | G1 | [06](06-g1-confirmacao.md) |
-| **Runtime** | `runtime.py` | Cria `App` (`resumability_config=None`), `Runner` e `DatabaseSessionService` uma vez por processo (confirmado no spike) | G3 | [02](02-g3-persistencia.md), [07](07-r1-agentes.md) |
-| **Agente principal** (`aurora`) | `agentes/principal.py` | Conversa e encaminha. Sem tools de dados e sem o regulamento nas instruções | G4 | [07](07-r1-agentes.md) |
-| **Especialista `reservas`** | `agentes/reservas.py` | Disponibilidade, reservar, cancelar, listar as minhas, listar áreas | — (as garantias estão nas tools) | [07](07-r1-agentes.md) |
-| **Especialista `visitantes`** | `agentes/visitantes.py` | Autorizar e listar visitantes | — | [07](07-r1-agentes.md) |
-| **Especialista `regulamento`** | `agentes/regulamento.py` | Responde dúvidas só com os artigos devolvidos pela busca | G4 | [04](04-g4-regulamento.md) |
+| **Runtime** | `infrastructure/adk/runtime.py` | Cria `App` (`resumability_config=None`), `Runner` e `DatabaseSessionService` uma vez por processo (confirmado no spike) | G3 | [02](02-g3-persistencia.md), [07](07-r1-agentes.md) |
+| **Agente principal** (`aurora`) | `infrastructure/adk/agents/root.py` | Conversa e encaminha. Sem tools de dados e sem o regulamento nas instruções | G4 | [07](07-r1-agentes.md) |
+| **Especialista `reservas`** | `infrastructure/adk/agents/reservations.py` | Disponibilidade, reservar, cancelar, listar as minhas, listar áreas | — (as garantias estão nas tools) | [07](07-r1-agentes.md) |
+| **Especialista `visitantes`** | `infrastructure/adk/agents/visitors.py` | Autorizar e listar visitantes | — | [07](07-r1-agentes.md) |
+| **Especialista `regulamento`** | `infrastructure/adk/agents/regulation.py` | Responde dúvidas só com os artigos devolvidos pela busca | G4 | [04](04-g4-regulamento.md) |
 | **Contexto de sessão** | `infrastructure/adk/tools/context.py` | `apartamento_da_sessao()`: único lugar de onde as tools tiram o apartamento; falha fechada se faltar | G2 | [05](05-g2-sessao-apartamento.md) |
 | **Domínio e portas** | `domain/entities.py`, `domain/ports.py`, `domain/exceptions.py` | Entidades puras e contratos (`Protocol`) sem dependência de frameworks (Clean Architecture) | G1–G5 | [02](02-g3-persistencia.md), [03](03-g5-exclusividade.md), [04](04-g4-regulamento.md) |
 | **Casos de uso** | `application/use_cases/` | Regras de aplicação desacopladas de FastAPI, SQLAlchemy e ADK | G1–G5, R7 | [02](02-g3-persistencia.md), [05](05-g2-sessao-apartamento.md), [06](06-g1-confirmacao.md), [08](08-r7-api.md) |
@@ -450,9 +450,9 @@ Invariantes do contrato:
 
 | Interface | Quem expõe | Quem usa |
 | --- | --- | --- |
-| `criar_modelo(cfg)` | `modelo.py` | Todos os agentes |
+| `criar_modelo(cfg)` | `infrastructure/llm/factory.py` | Todos os agentes |
 | `apartamento_da_sessao(tool_context)` | `infrastructure/adk/tools/context.py` | Todas as tools de dados |
-| `criar_reserva`, `cancelar_reserva`, `area_livre`, `listar_reservas`, `autorizar_visitante`, `listar_visitantes` | `db/repositorio.py` | Tools e rotas de verificação |
+| `criar_reserva`, `cancelar_reserva`, `area_livre`, `listar_reservas`, `autorizar_visitante`, `listar_visitantes` | `infrastructure/persistence/repository.py` | Tools e rotas de verificação |
 | `restaurar()`, `garantir_esquema()` | `application/use_cases/restore_data.py` | `cli.py` e `lifespan` |
 | `buscar(pergunta) -> Capitulo + artigos` | `infrastructure/regulation/bm25_search.py` | Tool do regulamento e script do avaliador (detector de vazamento) |
 | `confirmacoes_pendentes(eventos)`, `montar_resposta(id, confirmado)` | `interfaces/http/confirmations.py` | Rotas de mensagens e confirmações |

@@ -13,7 +13,7 @@ from aurora.domain.ports import CondominiumRepository
 class AuthorizeVisitorOutcome:
     """Result of attempting to authorize a visitor for the session apartment."""
 
-    status: str  # "authorized" | "invalid_name" | "invalid_date"
+    status: str  # "authorized" | "invalid_name" | "invalid_date" | "confirmation_required"
     visitor: Visitor | None = None
 
 
@@ -23,7 +23,9 @@ class AuthorizeVisitor:
     def __init__(self, repository: CondominiumRepository) -> None:
         self._repository = repository
 
-    def execute(self, apartment: str, raw_name: str, raw_date: str) -> AuthorizeVisitorOutcome:
+    def execute(
+        self, apartment: str, raw_name: str, raw_date: str, *, confirmed: bool = False
+    ) -> AuthorizeVisitorOutcome:
         valid_name = validate_visitor_name(raw_name)
         if valid_name is None:
             return AuthorizeVisitorOutcome(status="invalid_name")
@@ -31,6 +33,10 @@ class AuthorizeVisitor:
         valid_date = validate_iso_date(raw_date)
         if valid_date is None:
             return AuthorizeVisitorOutcome(status="invalid_date")
+
+        # G1: granting physical access is never written without an approved confirmation.
+        if not confirmed:
+            return AuthorizeVisitorOutcome(status="confirmation_required")
 
         visitor = self._repository.authorize_visitor(apartment, valid_name, valid_date)
         return AuthorizeVisitorOutcome(status="authorized", visitor=visitor)

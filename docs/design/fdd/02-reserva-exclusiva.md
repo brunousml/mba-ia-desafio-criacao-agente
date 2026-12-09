@@ -40,7 +40,7 @@ Dois detalhes do SQLite que mudam o desenho:
 
 - Índice `ux_reserva_ativa` e tabela `codigos_emitidos` no esquema.
 - Funções do repositório: `criar_reserva`, `cancelar_reserva`, `area_livre`, `listar_reservas`, `_emitir_codigo`.
-- `transacao(immediate=True)` em `db/conexao.py`.
+- `transacao(immediate=True)` em `infrastructure/persistence/connection.py` (no código, `session_scope(engine, immediate=True)`).
 - Conversão da violação do índice em resultado de negócio.
 - WAL e tempo de espera também no `sessoes.db`.
 
@@ -119,7 +119,7 @@ O código emitido continua em `codigos_emitidos` mesmo depois que a linha some n
 
 Esta feature não expõe rota HTTP própria. Os contratos são o **esquema**, as **funções do repositório** (usadas pelas tools e pelas rotas de verificação) e o **resultado das tools** que gravam.
 
-### 5.1 Esquema (trecho de `db/esquema.py`)
+### 5.1 Esquema (equivalente SQL de `infrastructure/persistence/models.py` e das migrations)
 
 ```sql
 CREATE TABLE IF NOT EXISTS reservas (
@@ -192,12 +192,12 @@ Os códigos da semente (`RSV-1377`, `RSV-4821`, `RSV-2950`) entram em `codigos_e
 | --- | --- | --- | --- |
 | `CONDOMINIO_DB` | `.env` | `var/condominio.db` | Caminho do arquivo |
 | `SESSOES_DB` | `.env` | `var/sessoes.db` | Caminho do arquivo do ADK |
-| Abertura da conexão | `db/conexao.py` | `sqlite3.connect(path, isolation_level=None, timeout=5.0)` | `isolation_level=None` desliga o `BEGIN` implícito do módulo `sqlite3`, para o código emitir `BEGIN IMMEDIATE` explicitamente; `timeout` define o `busy_timeout` |
+| Abertura da conexão | `infrastructure/persistence/connection.py` | `create_engine(..., connect_args={"timeout": 5.0})` e `isolation_level = None` no evento `connect` | `isolation_level=None` desliga o `BEGIN` implícito do módulo `sqlite3`, para o código emitir `BEGIN IMMEDIATE` explicitamente; `timeout` define o `busy_timeout` |
 | `PRAGMA journal_mode` | nos dois bancos | `WAL` | Leitores não bloqueiam o escritor. Fica gravado no arquivo |
 | `PRAGMA busy_timeout` | nos dois bancos | `5000` | Espera o lock em vez de falhar na hora |
 | `PRAGMA foreign_keys` | `condominio.db` | `ON` | Desligado por padrão no SQLite |
-| Tamanho do código | `repositorio.py` | 6 | — |
-| Tentativas de código | `repositorio.py` | 5 | Colisão é quase impossível; o limite evita laço infinito |
+| Tamanho do código | `repository.py` | 6 | — |
+| Tentativas de código | `repository.py` | 5 | Colisão é quase impossível; o limite evita laço infinito |
 
 `sessoes.db`: o WAL é ligado via `sqlite3` antes de o ADK abrir o arquivo (o modo fica gravado nele). Confirmado no spike (ADK 2.2.0, `database_session_service.py:208-221` + S-8): `DatabaseSessionService(db_url=..., connect_args={"timeout": 5})` repassa `connect_args` diretamente ao `create_async_engine` do SQLAlchemy.
 

@@ -88,7 +88,7 @@ sequenceDiagram
     participant K as Travas por sessão
     participant S as DatabaseSessionService
     participant RN as Runner
-    participant CF as confirmacoes.py
+    participant CF as confirmations.py
 
     C->>A: POST /sessoes/{sid}/mensagens {"texto"}
     A->>K: async with trava(sid)
@@ -217,7 +217,7 @@ Exemplo resumido de um evento de pedido de confirmação:
   "content": {"role": "model", "parts": [{"functionCall": {
     "id": "adk-7c0e3c1e-...",
     "name": "adk_request_confirmation",
-    "args": {"originalFunctionCall": {"name": "reservar_area", "args": {"area": "salao-de-festas", "data": "2030-04-20"}}, "toolConfirmation": {"hint": "..."}}
+    "args": {"originalFunctionCall": {"name": "reserve_area", "args": {"area": "salao-de-festas", "date": "2030-04-20"}}, "toolConfirmation": {"hint": "..."}}
   }}]}
 }
 ```
@@ -416,7 +416,7 @@ Ambientes: container Linux (Docker Engine ou Docker Desktop no macOS) como alvo;
 | Risco | Impacto | Mitigação |
 | --- | --- | --- |
 | `model_dump` do evento falha ou gera algo que não é JSON (bytes, objetos do SDK) | `500` no passo 12 | `mode="json"`; teste com uma sessão real que passou por transferência, tool, confirmação e `AgentTool` |
-| Nomes dos campos dos eventos mudam entre versões do ADK | Script do avaliador e `confirmacoes.py` quebram | Versão exata fixada; fixtures de eventos reais nos testes |
+| Nomes dos campos dos eventos mudam entre versões do ADK | Script do avaliador e `confirmations.py` quebram | Versão exata fixada; fixtures de eventos reais nos testes |
 | Rodar com `reload`, mais de um worker ou mais de uma réplica por engano (incluindo `uv run aurora-api` junto com o container no mesmo `var/`) | Travas deixam de valer; corrida na mesma sessão | `cli.py` fixa `workers=1` e `reload=False`; Compose com um serviço; Kubernetes com `replicas: 1` e `Recreate`; o container usa volume nomeado, não o `var/` do host |
 | API escutando em `127.0.0.1` dentro do container | Host não alcança a API; passo 1 falha | `AURORA_HOST=0.0.0.0` no `Dockerfile`; teste de fumaça do container |
 | `SIGKILL` antes de a requisição terminar | Eventos pela metade | `timeout_graceful_shutdown` < `stop_grace_period` / `terminationGracePeriodSeconds` |

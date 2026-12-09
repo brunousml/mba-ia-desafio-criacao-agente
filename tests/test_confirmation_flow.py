@@ -8,7 +8,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from confirmation_flow import CONFIRMATION_CALL, FIXTURES_DIR, run_confirmation_flow
+from confirmation_flow import (
+    CONFIRMATION_CALL,
+    FIXTURES_DIR,
+    RESERVATION,
+    VISITOR,
+    Action,
+    run_confirmation_flow,
+)
 
 
 def _shape(events: list[dict[str, Any]]) -> list[tuple[str, str, str]]:
@@ -24,6 +31,53 @@ def _shape(events: list[dict[str, Any]]) -> list[tuple[str, str, str]]:
     return shape
 
 
+def _outcome(events: list[dict[str, Any]], tool: str) -> str:
+    """Status (or error) of the last response of the tool."""
+    responses = [
+        part["functionResponse"]["response"]
+        for event in events
+        for part in event.get("content", {}).get("parts", [])
+        if part.get("functionResponse", {}).get("name") == tool
+    ]
+    return str(responses[-1].get("status") or responses[-1].get("error"))
+
+
+def _confirmed_call(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """Name and args of the call awaiting confirmation (the Wave 4 translator reads them)."""
+    (original,) = [
+        part["functionCall"]["args"]["originalFunctionCall"]
+        for event in events
+        for part in event.get("content", {}).get("parts", [])
+        if part.get("functionCall", {}).get("name") == CONFIRMATION_CALL
+    ]
+    return {"name": original["name"], "args": original["args"]}
+
+
+REJECTED = "This tool call is rejected."
+
+
+@pytest.mark.integracao
+@pytest.mark.parametrize(
+    ("action", "confirmed", "expected"),
+    [
+        (RESERVATION, True, "criada"),
+        (RESERVATION, False, REJECTED),
+        (VISITOR, True, "autorizada"),
+        (VISITOR, False, REJECTED),
+    ],
+)
+def test_confirmation_answer_decides_the_write(
+    tmp_path: Path, action: Action, confirmed: bool, expected: str
+) -> None:
+    events, created = asyncio.run(
+        run_confirmation_flow(tmp_path, confirmed=confirmed, action=action)
+    )
+
+    assert created == int(confirmed)
+    assert _outcome(events, action.tool) == expected
+    assert _confirmed_call(events) == {"name": action.tool, "args": action.args}
+
+
 @pytest.mark.integracao
 @pytest.mark.parametrize(("fixture", "confirmed"), [("s1_aprovado", True), ("s2_negado", False)])
 def test_confirmation_flow_matches_recorded_events(
@@ -34,4 +88,5 @@ def test_confirmation_flow_matches_recorded_events(
     assert created == int(confirmed)
     recorded = json.loads((FIXTURES_DIR / f"{fixture}.json").read_text("utf-8"))
     assert _shape(events) == _shape(recorded)
-    assert any(name == CONFIRMATION_CALL for _, _, name in _shape(recorded))
+    assert _outcome(events, RESERVATION.tool) == _outcome(recorded, RESERVATION.tool)
+    assert _confirmed_call(events) == _confirmed_call(recorded)

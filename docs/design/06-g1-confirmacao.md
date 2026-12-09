@@ -36,7 +36,7 @@
 
 A decisão vem da taxa gravada em `areas`, não do modelo.
 
-### Tools (`src/aurora/infrastructure/adk/tools/reservations.py`, `visitantes.py`)
+### Tools (`src/aurora/infrastructure/adk/tools/reservations.py`, `visitors.py`)
 
 Forma escolhida no spike (Opção A): **`require_confirmation` com função** (`FunctionTool`). O corpo da tool só roda depois da aprovação, e em caso de recusa o ADK devolve `{'error': 'This tool call is rejected.'}` ao modelo.
 
@@ -46,12 +46,15 @@ def precisa_confirmar(area: str, data: str, tool_context: ToolContext) -> bool:
     return a is not None and a.taxa > 0 and repo.area_livre(a.id, data)
 
 reservar_area_tool = FunctionTool(reservar_area, require_confirmation=precisa_confirmar)
-autorizar_visitante_tool = FunctionTool(autorizar_visitante, require_confirmation=True)
+# visitante: pede confirmação só quando nome e data são válidos (senão a tool devolve o erro)
+autorizar_visitante_tool = FunctionTool(autorizar_visitante, require_confirmation=precisa_confirmar_visitante)
 ```
 
 Data ocupada → `precisa_confirmar` devolve `False` → a tool roda → a gravação recusa e devolve `indisponivel` (G1-07). Área inválida → idem, a tool devolve erro amigável.
 
 **Opção B: `tool_context.request_confirmation`** dentro da tool: na 1ª execução valida, pede confirmação com `payload={"area", "data", "taxa"}` e devolve `aguardando_confirmacao`; na retomada lê `tool_context.tool_confirmation.confirmed`.
+
+O corpo das duas tools também recusa gravar sem `tool_confirmation` aprovada (defesa em profundidade).
 
 Nas duas: a gravação na aprovação passa pelo índice único ([03](03-g5-exclusividade.md)), que cobre a data ocupada enquanto a pendência esperava (passo 14).
 
@@ -113,7 +116,7 @@ A rota de mensagens só cria `Part(text=...)`. O único lugar do código que mon
 | T-G1-02 | 2 | `autorizar_visitante` sempre com confirmação |
 | T-G1-03 | 2 | `cancelar_reserva`, `verificar_disponibilidade`, listagens, `listar_areas` sem confirmação |
 | T-G1-04 | 2 | `normalizar_area` e validação de data |
-| T-G1-05 | 4 | `confirmacoes.py`: `confirmacoes_pendentes`, `traduzir`, `montar_resposta` |
+| T-G1-05 | 4 | `confirmations.py`: `confirmacoes_pendentes`, `traduzir`, `montar_resposta` |
 | T-G1-06 | 4 | Rota de confirmações com 404, 409 e trava por sessão |
 | T-G1-07 | 4 | Passos 5 a 9 e 11 no script |
 

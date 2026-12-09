@@ -33,6 +33,7 @@ U03_QUERY_BATTERY: list[tuple[str, str]] = [
     ("Como funciona o pagamento da cota condominial e atraso no boleto?", "II"),
     ("Quais são os deveres dos moradores com filhos menores nas áreas comuns?", "II"),
     ("Posso fumar na área comum?", "II"),
+    ("É permitido fumar no elevador ou nas escadas?", "II"),
     # Chapter III — Silêncio e boa convivência
     ("Qual é o horário de silêncio no condomínio?", "III"),
     ("Posso tocar instrumento musical ou fazer barulho depois das 22h?", "III"),

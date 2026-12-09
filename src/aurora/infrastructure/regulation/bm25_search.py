@@ -69,10 +69,14 @@ _STOPWORDS: frozenset[str] = frozenset(
         "pelas",
         "pelo",
         "pelos",
+        "permitida",
+        "permitido",
         "pode",
         "podem",
         "por",
         "posso",
+        "proibida",
+        "proibido",
         "quais",
         "qual",
         "quando",
@@ -155,6 +159,13 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     "visitantes": ("visitante", "portaria", "acesso", "seguranca"),
 }
 
+# Words that only say where something happens. Alongside other terms they must not
+# outweigh the subject ("fumar no elevador" is about smoking, not about moving out).
+_PLACE_TERMS: frozenset[str] = frozenset(
+    {"corredor", "corredores", "elevador", "elevadores", "escada", "escadas", "hall", "halls"}
+)
+_PLACE_WEIGHT = 0.2
+
 _BM25_K1 = 1.2
 _BM25_B = 0.75
 _TITLE_WEIGHT = 4.0
@@ -196,6 +207,9 @@ def _expand_query(tokens: list[str]) -> dict[str, float]:
         if singular is not None:
             for syn in _SYNONYMS.get(singular, ()):
                 weights[syn] = max(weights.get(syn, 0.0), _SYNONYM_WEIGHT)
+    if any(token not in _PLACE_TERMS for token in tokens):
+        for term in _PLACE_TERMS & weights.keys():
+            weights[term] = _PLACE_WEIGHT
     return weights
 
 

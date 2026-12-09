@@ -11,9 +11,9 @@ from google.genai import types
 from pydantic import Field
 
 
-def call(name: str, **args: str) -> types.Part:
+def call(tool_name: str, /, **args: str) -> types.Part:
     """Build a scripted function call turn."""
-    return types.Part(function_call=types.FunctionCall(name=name, args=args))
+    return types.Part(function_call=types.FunctionCall(name=tool_name, args=args))
 
 
 class ScriptedLlm(BaseLlm):

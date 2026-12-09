@@ -55,7 +55,7 @@ aurora-restaurar = "aurora.cli:restaurar"  # volta reservas e visitantes a dados
 
 Uso: `uv run aurora-api` e `uv run aurora-restaurar` (fora do container) ou os mesmos comandos dentro da imagem (ver *Container* abaixo).
 
-### Configuração (`src/aurora/config.py`)
+### Configuração (`src/aurora/infrastructure/config.py`)
 
 Um `dataclass(frozen=True)` montado uma vez na subida a partir do ambiente (depois de `load_dotenv()`), com validação de F-07. Sem `pydantic-settings`: uma dependência a menos para seis variáveis.
 
@@ -70,7 +70,7 @@ Um `dataclass(frozen=True)` montado uma vez na subida a partir do ambiente (depo
 | `SESSOES_DB` | `var/sessoes.db` (no container: `/app/var/sessoes.db`, no volume) |
 | `AURORA_HOST` | `127.0.0.1` (a imagem define `0.0.0.0`, senão o host não alcança a API) |
 
-### Modelo (`src/aurora/modelo.py`)
+### Modelo (`src/aurora/infrastructure/llm/factory.py`)
 
 Uma função `criar_modelo()` usada por todos os agentes. Nenhum agente conhece o provider.
 
