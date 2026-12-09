@@ -1,0 +1,11 @@
+.env
+var/
+.venv/
+.git/
+__pycache__/
+spike/
+docs/
+tests/
+.idea/
+.devcontainer/
+.pytest_cache/

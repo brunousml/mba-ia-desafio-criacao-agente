@@ -22,6 +22,7 @@ class Config:
     ollama_api_base: str = "http://localhost:11434"
     condominio_db: Path = Path("var/condominio.db")
     sessoes_db: Path = Path("var/sessoes.db")
+    aurora_host: str = "127.0.0.1"
 
 
 def _env(nome: str, padrao: str) -> str:
@@ -40,6 +41,7 @@ def carregar_config(*, dotenv_path: str | Path | None = None) -> Config:
     ollama_api_base = _env("OLLAMA_API_BASE", "http://localhost:11434")
     condominio_db = Path(_env("CONDOMINIO_DB", "var/condominio.db"))
     sessoes_db = Path(_env("SESSOES_DB", "var/sessoes.db"))
+    aurora_host = _env("AURORA_HOST", "127.0.0.1")
 
     if llm_provider not in PROVIDERS_VALIDOS:
         raise ValueError(
@@ -60,4 +62,5 @@ def carregar_config(*, dotenv_path: str | Path | None = None) -> Config:
         ollama_api_base=ollama_api_base,
         condominio_db=condominio_db,
         sessoes_db=sessoes_db,
+        aurora_host=aurora_host,
     )

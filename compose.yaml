@@ -1,0 +1,24 @@
+services:
+  api:
+    build: .
+    image: aurora-api:local
+    env_file: .env
+    environment:
+      # Sobrepõem valores vazios vindos do .env (copiado de .env.example).
+      OLLAMA_API_BASE: http://host.docker.internal:11434
+      AURORA_HOST: 0.0.0.0
+      CONDOMINIO_DB: /app/var/condominio.db
+      SESSOES_DB: /app/var/sessoes.db
+    ports:
+      - "127.0.0.1:8000:8000"     # só o host local enxerga a API
+    volumes:
+      - aurora-var:/app/var       # volume nomeado, nunca bind mount de ./var (WAL)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Ollama do host (Linux)
+    stop_grace_period: 60s        # cobre uma mensagem inteira antes do SIGKILL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/saude')"]
+      interval: 10s
+      start_period: 20s
+volumes:
+  aurora-var:
