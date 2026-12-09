@@ -1,5 +1,7 @@
 # 03 — Garantia 5: dois moradores, uma reserva
 
+> **Status:** Onda 1 — ⏳ pendente · Onda 2 — ⏳ pendente · Onda 4 — ⏳ pendente.
+
 | | |
 | --- | --- |
 | Requisito | Req. 6 (Garantia 5) e regras de negócio 1 e 5 |

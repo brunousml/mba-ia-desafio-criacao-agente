@@ -1,5 +1,7 @@
 # 04 — Garantia 4: o regulamento é consultado, não carregado
 
+> **Status:** Onda 1 — ⏳ pendente · Onda 2 — ⏳ pendente.
+
 | | |
 | --- | --- |
 | Requisito | Req. 5 (Garantia 4) |

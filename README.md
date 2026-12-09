@@ -285,7 +285,7 @@ Enquanto desenvolve, o adk web continua sendo o melhor lugar para ver transferê
 
 ## Dev Container
 
-O projeto conta com um ambiente padronizado em `.devcontainer/` (Python 3.12, `uv`, `sqlite3` e `jq`), com as portas `8000` (API) e `8001` (ADK Web) expostas e acesso ao host via `host.docker.internal` (útil caso utilize Ollama localmente em `http://host.docker.internal:11434`).
+O projeto conta com um ambiente padronizado em `.devcontainer/` (Python 3.12, `uv`, `sqlite3`, `jq`, Claude Code e Antigravity CLI), com as portas `8000` (API) e `8001` (ADK Web) expostas e acesso ao host via `host.docker.internal` (útil caso utilize Ollama localmente em `http://host.docker.internal:11434`).
 
 ### Pelo editor (VS Code / JetBrains)
 
@@ -311,3 +311,24 @@ Pré-requisito: Docker em execução.
 # Parar e remover o container (mantém os arquivos do repositório intactos)
 ./scripts/devcontainer-down.sh
 ```
+
+### Agentes de código no container (`claude` e `agy`)
+
+A imagem do Dev Container já traz o Claude Code (`claude`) e o Antigravity CLI (`agy`):
+
+```bash
+./scripts/devcontainer-claude.sh [args]   # roda `claude` no container
+./scripts/devcontainer-agy.sh [args]      # roda `agy` no container
+```
+
+O primeiro uso pede login. O login fica nos volumes nomeados `aurora-dev-claude` (`~/.claude`) e `aurora-dev-agy` (`~/.gemini`), então sobrevive a `--rebuild` e a `devcontainer-down.sh`. Nenhuma credencial entra na imagem nem no repositório. Para apagar os logins: `docker volume rm aurora-dev-claude aurora-dev-agy`.
+
+### Rodando o projeto dentro do container
+
+```bash
+./scripts/devcontainer-shell.sh uv sync
+./scripts/devcontainer-shell.sh uv run aurora-restaurar   # restaura reservas e visitantes para o estado de dados/
+./scripts/devcontainer-shell.sh uv run aurora-api         # sobe a API em http://localhost:8000
+```
+
+Este modo usa o `var/` local. O caminho oficial com Docker Compose usa o volume `aurora-var`; não aponte os dois para os mesmos bancos. A referência completa dos comandos está em [`.devcontainer/README.md`](.devcontainer/README.md).

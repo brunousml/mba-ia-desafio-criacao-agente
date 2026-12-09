@@ -1,5 +1,7 @@
 # 08 — Requisito 7: a API
 
+> **Status:** Onda 1 — ⏳ pendente · Onda 4 — ⏳ pendente.
+
 | | |
 | --- | --- |
 | Requisito | Req. 7 e o contrato da API |

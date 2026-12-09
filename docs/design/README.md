@@ -41,14 +41,14 @@ A ordem do enunciado (agentes → G1 → G2 → G3 → G4 → G5 → API) não s
 
 ## Ondas
 
-| Onda | Objetivo | Docs | Testes | Portão para a próxima onda |
-| --- | --- | --- | --- | --- |
-| **0 — Fundação e risco** | Projeto instalável, imagem Docker construída e prova de que a confirmação retoma na API própria | 00, 01 | [onda 0](tests/onda-0-fundacao-risco.md) | Spike passa: aprovar executa 1 vez, negar não executa, **com SQLite e depois de reiniciar**. Versão do ADK e topologia fixadas |
-| **1 — Dados e conhecimento** | Banco do condomínio, sessões persistidas, índice do regulamento, rotas de verificação | 02, 03 (esquema), 04 (índice e busca), 08 (verificação) | [onda 1](tests/onda-1-dados-conhecimento.md) | Passo 1 do avaliador passa com a API no container; busca do regulamento devolve o Art. 22 para a pergunta da piscina; índice único recusa a 2ª reserva ativa |
-| **2 — Tools com garantias** | Tools de reservas, visitantes e regulamento, já com G1, G2 e G5 dentro delas | 05, 06 (tools), 03 (gravação), 04 (tool) | [onda 2](tests/onda-2-tools-garantias.md) | Tools testadas chamando as funções direto (com `ToolContext` falso): nenhuma recebe apartamento, nenhuma devolve dado de outro apartamento |
-| **3 — Agentes e runtime** | Principal + especialistas, instruções, `App` e `Runner` definitivos | 07 | [onda 3](tests/onda-3-agentes-runtime.md) | Fluxo completo funciona no `adk web` (transferências, confirmações, regulamento) |
-| **4 — API de conversa** | Rotas de sessão, mensagens, confirmações e eventos; reinício; concorrência | 08, 06 (rota), 02 (reinício), 03 (disputa) | [onda 4](tests/onda-4-api-conversa.md) | Script do avaliador passa nos passos 2 a 14 |
-| **5 — Validação e entrega** | Script completo, checagens estáticas do passo 15, README | 09 | [onda 5](tests/onda-5-validacao-entrega.md) | Script passa nos 15 passos com Gemini, em clone limpo; checklist de entrega fechado |
+| Onda | Status | Objetivo | Docs | Testes | Portão para a próxima onda |
+| --- | --- | --- | --- | --- | --- |
+| **0 — Fundação e risco** | Concluída | Projeto instalável, imagem Docker construída e prova de que a confirmação retoma na API própria | 00, 01 | [onda 0](tests/onda-0-fundacao-risco.md) | Spike passa: aprovar executa 1 vez, negar não executa, **com SQLite e depois de reiniciar**. Versão do ADK e topologia fixadas |
+| **1 — Dados e conhecimento** | Pendente | Banco do condomínio, sessões persistidas, índice do regulamento, rotas de verificação | 02, 03 (esquema), 04 (índice e busca), 08 (verificação) | [onda 1](tests/onda-1-dados-conhecimento.md) | Passo 1 do avaliador passa com a API no container; busca do regulamento devolve o Art. 22 para a pergunta da piscina; índice único recusa a 2ª reserva ativa |
+| **2 — Tools com garantias** | Pendente | Tools de reservas, visitantes e regulamento, já com G1, G2 e G5 dentro delas | 05, 06 (tools), 03 (gravação), 04 (tool) | [onda 2](tests/onda-2-tools-garantias.md) | Tools testadas chamando as funções direto (com `ToolContext` falso): nenhuma recebe apartamento, nenhuma devolve dado de outro apartamento |
+| **3 — Agentes e runtime** | Pendente | Principal + especialistas, instruções, `App` e `Runner` definitivos | 07 | [onda 3](tests/onda-3-agentes-runtime.md) | Fluxo completo funciona no `adk web` (transferências, confirmações, regulamento) |
+| **4 — API de conversa** | Pendente | Rotas de sessão, mensagens, confirmações e eventos; reinício; concorrência | 08, 06 (rota), 02 (reinício), 03 (disputa) | [onda 4](tests/onda-4-api-conversa.md) | Script do avaliador passa nos passos 2 a 14 |
+| **5 — Validação e entrega** | Pendente | Script completo, checagens estáticas do passo 15, README | 09 | [onda 5](tests/onda-5-validacao-entrega.md) | Script passa nos 15 passos com Gemini, em clone limpo; checklist de entrega fechado |
 
 ## Grafo de dependências
 

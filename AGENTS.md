@@ -38,7 +38,14 @@ O projeto possui Dev Container em `.devcontainer/` (Python 3.12, `uv`, `sqlite3`
 
 # Parar e remover o container
 ./scripts/devcontainer-down.sh
+
+# Agentes de código dentro do Dev Container (Claude Code e Antigravity CLI)
+./scripts/devcontainer-claude.sh [args]   # roda `claude --dangerously-skip-permissions` (YOLO) no container
+./scripts/devcontainer-agy.sh [args]      # roda `agy --dangerously-skip-permissions` (YOLO) no container
+./scripts/devcontainer-sincronizar-agentes.sh [--credenciais]  # espelha config/skills/login/git do host
 ```
+
+`claude` e `agy` vêm instalados na imagem do Dev Container. Os scripts rodam os agentes em modo YOLO e sincronizam do host skills, `settings.json` (sem hooks), conta/login do Claude (Keychain), identidade do Git e as sessões do Claude deste projeto (bind mount); detalhes em `.devcontainer/README.md`. O `agy` ainda pede login no primeiro uso (`/login` no `claude` só se a cópia do Keychain falhar). O login fica nos volumes nomeados `aurora-dev-claude` (`~/.claude`) e `aurora-dev-agy` (`~/.gemini`), então sobrevive a `devcontainer-up.sh --rebuild` e `devcontainer-down.sh`. Nenhuma credencial entra na imagem nem no repositório. Para apagar os logins: `docker volume rm aurora-dev-claude aurora-dev-agy`.
 
 Comandos previstos do pacote `aurora` (após Onda 0/1):
 

@@ -1,5 +1,7 @@
 # 00 — Fundação
 
+> **Status:** Onda 0 — ✅ concluída em 09/12/2026 (CT-01 passa; CT-02 depende do corpo de `aurora-api`, Onda 1).
+
 | | |
 | --- | --- |
 | Requisito | Tecnologias obrigatórias e restrições; regra de não alterar `dados/` |
@@ -79,7 +81,7 @@ Retry contra `429` do free tier: configurar no próprio modelo `Gemini` via `ret
 
 ### Container
 
-O alvo de execução é **container em todo lugar**: Docker Compose na máquina local agora e Kubernetes no futuro, com a mesma imagem. A execução direta com `uv run` continua valendo para desenvolvimento (no host ou no Dev Container). O Dev Container (`.devcontainer/`) é o **ambiente de desenvolvimento**; a imagem abaixo é a **imagem de execução** da API, separada dele.
+O alvo de execução é **container em todo lugar**: Docker Compose na máquina local agora e Kubernetes no futuro, com a mesma imagem. A execução direta com `uv run` continua valendo para desenvolvimento (no host ou no Dev Container). O Dev Container (`.devcontainer/`, comandos em `.devcontainer/README.md`) é o **ambiente de desenvolvimento** (inclui `claude` e `agy`, com login persistido em volumes nomeados); a imagem abaixo é a **imagem de execução** da API, separada dele.
 
 **`Dockerfile` (raiz)**, multi-stage:
 

@@ -1,5 +1,7 @@
 # 01 — Spike da confirmação
 
+> **Status:** Onda 0 — ✅ concluída em 09/12/2026 (Go em C4; ver [resultados](spike/resultados.md)).
+
 | | |
 | --- | --- |
 | Requisito | Tira o risco da Garantia 1 antes de construir o resto (atravessa R1, G1, G3 e R7) |

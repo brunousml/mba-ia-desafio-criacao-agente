@@ -1,5 +1,7 @@
 # 09 — Validação (fluxo do avaliador) e README de entrega
 
+> **Status:** Ondas 1 a 4 (script cresce) — ⏳ pendente · Onda 5 — ⏳ pendente.
+
 | | |
 | --- | --- |
 | Requisito | Fluxo do avaliador, critérios de aceite e entregável |

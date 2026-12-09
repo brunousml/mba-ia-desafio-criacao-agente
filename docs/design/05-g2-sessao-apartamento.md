@@ -1,5 +1,7 @@
 # 05 — Garantia 2: cada sessão pertence a um apartamento
 
+> **Status:** Onda 2 — ⏳ pendente.
+
 | | |
 | --- | --- |
 | Requisito | Req. 3 (Garantia 2) |

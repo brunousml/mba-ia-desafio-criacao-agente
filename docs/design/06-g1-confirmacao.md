@@ -1,5 +1,7 @@
 # 06 — Garantia 1: cobrança ou acesso só com confirmação
 
+> **Status:** Onda 2 — ⏳ pendente · Onda 4 — ⏳ pendente.
+
 | | |
 | --- | --- |
 | Requisito | Req. 2 (Garantia 1) e regras de negócio 2, 3 e 4 |

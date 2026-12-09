@@ -1,5 +1,7 @@
 # 07 — Requisito 1: um assistente, vários especialistas
 
+> **Status:** Onda 3 — ⏳ pendente.
+
 | | |
 | --- | --- |
 | Requisito | Req. 1 |

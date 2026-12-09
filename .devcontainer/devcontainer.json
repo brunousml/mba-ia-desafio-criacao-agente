@@ -5,12 +5,24 @@
     "context": "."
   },
   "remoteUser": "vscode",
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
   "runArgs": [
+    "--init",
     "--add-host=host.docker.internal:host-gateway"
+  ],
+  "mounts": [
+    "source=aurora-dev-claude,target=/home/vscode/.claude,type=volume",
+    "source=aurora-dev-agy,target=/home/vscode/.gemini,type=volume",
+    "source=aurora-dev-uv-cache,target=/home/vscode/.cache/uv,type=volume",
+    "source=aurora-dev-venv,target=/home/vscode/.venv,type=volume"
   ],
   "containerEnv": {
     "UV_LINK_MODE": "copy",
-    "PYTHONUNBUFFERED": "1"
+    "UV_PROJECT_ENVIRONMENT": "/home/vscode/.venv",
+    "PYTHONUNBUFFERED": "1",
+    "AURORA_HOST": "0.0.0.0",
+    "OLLAMA_API_BASE": "http://host.docker.internal:11434"
   },
   "forwardPorts": [
     8000,
@@ -36,7 +48,7 @@
         "tamasfe.even-better-toml"
       ],
       "settings": {
-        "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+        "python.defaultInterpreterPath": "/home/vscode/.venv/bin/python",
         "python.terminal.activateEnvironment": true
       }
     }

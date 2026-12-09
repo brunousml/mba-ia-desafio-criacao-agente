@@ -1,5 +1,7 @@
 # 02 — Garantia 3: nada se perde no reinício
 
+> **Status:** Onda 1 — ⏳ pendente · Onda 4 — ⏳ pendente.
+
 | | |
 | --- | --- |
 | Requisito | Req. 4 (Garantia 3) e o comando de restauração |
