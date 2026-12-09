@@ -135,6 +135,14 @@ Por que volume nomeado e não bind mount de `./var`: no macOS o Docker Desktop c
 - `.dockerignore` espelha o `.gitignore` para segredos e bancos (F-11).
 - Proteção de `dados/`: o script do avaliador roda `git diff --exit-code be87e1d -- dados/` (commit do enunciado).
 
+### CI (GitHub Actions)
+
+O workflow `.github/workflows/ci.yml` roda automaticamente em todo `pull_request` (e manualmente via `workflow_dispatch`), sem precisar de `GOOGLE_API_KEY`:
+
+- **`static-checks`**: valida `uv lock --check`, integridade de `dados/` contra `be87e1d` (C-02), ausência de `.env`, `var/` e chaves `AIza...` versionadas (C-03), pin exato `google-adk==2.x.y >= 2.2.0` (C-01) e higiene de empacotamento em `.dockerignore`, `Dockerfile` e `compose.yaml` (C-11).
+- **`tests`**: instala o ambiente com `uv sync --frozen` em Python 3.12 e executa `uv run pytest -v` (cobrindo a pirâmide sem LLM de todas as ondas).
+- **`container`**: prepara `.env` a partir de `.env.example` e executa `./scripts/testes-container.sh` (CT-01 e futuros CT-02..CT-04).
+
 ## Tarefas
 
 | ID | Tarefa |
@@ -148,6 +156,7 @@ Por que volume nomeado e não bind mount de `./var`: no macOS o Docker Desktop c
 | T-F-07 | `cli.py` com os dois comandos (corpo real nas ondas 1 e 4); `aurora-api` lê `AURORA_HOST` |
 | T-F-08 | `Dockerfile` multi-stage, `.dockerignore` e `compose.yaml` com volume nomeado, porta em `127.0.0.1` e `stop_grace_period` |
 | T-F-09 | Teste de fumaça da imagem (CT-01): `docker compose build`, imagem sem `.env` nem `var/` (`docker run --rm aurora-api:local ls -a /app`), processo como não root. Subir e responder no host entra na Onda 1 (CT-02), quando `aurora-api` tiver corpo |
+| T-F-10 | Automação de CI no GitHub Actions (`.github/workflows/ci.yml`) disparada em `pull_request` para checagens estáticas (C-01..C-03, C-11), `pytest` e testes de container (`scripts/testes-container.sh`) |
 
 ## Critério de pronto
 
