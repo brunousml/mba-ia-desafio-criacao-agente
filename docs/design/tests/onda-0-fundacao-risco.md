@@ -91,6 +91,8 @@ uv run python spike/matriz.py          # varre a matriz com o modelo falso
 uv run python spike/matriz.py --gemini --repeticoes 3 --cenarios S-1,S-2,S-3
 ```
 
+No GitHub Actions, o workflow `.github/workflows/ci.yml` roda automaticamente em todo `pull_request` as checagens permanentes da fundação (`static-checks` para C-01, C-02, C-03, C-11 e `uv lock --check`, `tests` para `pytest` e `container` para CT-01).
+
 ## Saídas
 
 - `docs/design/spike/resultados.md`: uma linha por cenário e combinação (versão, bloqueios, retomada, modelo, passou/falhou, trecho do evento ou erro).

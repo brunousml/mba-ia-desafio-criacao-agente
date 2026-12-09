@@ -159,6 +159,7 @@ tests/
   fixtures/eventos/    # eventos gravados no spike (U-06, U-07)
 scripts/avaliador.py   # E2E, 15 passos (--modo docker | --modo local)
 scripts/testes-container.sh  # CT-01 a CT-04
+.github/workflows/ci.yml     # CI em PR: checagens estáticas, pytest e testes de container
 ```
 
 Marcadores do `pytest`: `estatico`, `unit`, `integracao`, `api`. Nenhum teste em `tests/` usa a chave do Gemini.
@@ -176,6 +177,8 @@ uv run python scripts/avaliador.py                  # Gemini, API no container (
 uv run python scripts/avaliador.py --modo local     # Gemini, API via uv run
 uv run python scripts/avaliador.py --variante       # mensagens reescritas
 ```
+
+No GitHub, o workflow `.github/workflows/ci.yml` executa automaticamente a cada PR aberto ou atualizado os jobs `static-checks` (C-01, C-02, C-03, C-11 e `uv lock --check`), `tests` (`uv sync --frozen` + `uv run pytest -v`) e `container` (`./scripts/testes-container.sh`), sem depender de `GOOGLE_API_KEY`.
 
 ## Cota do Gemini
 
