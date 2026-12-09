@@ -138,7 +138,6 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     "infracao": ("infracoes", "penalidade", "penalidades", "multa", "advertencia"),
     "lixo": ("coleta", "reciclagem", "reciclavel", "descarte", "residuo", "residuos"),
     "moto": ("motocicleta", "veiculo", "veiculos", "garagem", "vaga"),
-    "moveis": ("mudanca", "mudancas"),
     "mudanca": ("mudancas", "moveis", "icamento"),
     "mudancas": ("mudanca", "moveis", "icamento"),
     "multa": ("multas", "penalidade", "penalidades", "infracao", "infracoes", "advertencia"),
@@ -166,6 +165,8 @@ _PLACE_TERMS: frozenset[str] = frozenset(
     {"corredor", "corredores", "elevador", "elevadores", "escada", "escadas", "hall", "halls"}
 )
 _PLACE_WEIGHT = 0.2
+# With only these around them, "elevador de serviço" is itself the subject.
+_SERVICE_ELEVATOR_TERMS: frozenset[str] = _PLACE_TERMS | {"agendar", "reservar", "servico"}
 
 _BM25_K1 = 1.2
 _BM25_B = 0.75
@@ -208,8 +209,12 @@ def _expand_query(tokens: list[str]) -> dict[str, float]:
         if singular is not None:
             for syn in _SYNONYMS.get(singular, ()):
                 weights[syn] = max(weights.get(syn, 0.0), _SYNONYM_WEIGHT)
-    # "elevador de serviço" names the subject itself, so it keeps its full weight.
-    if "servico" not in tokens and any(token not in _PLACE_TERMS for token in tokens):
+    # Furniture in the elevator is a move; furniture elsewhere is not.
+    if "moveis" in tokens and {"elevador", "elevadores"} & set(tokens):
+        for term in ("mudanca", "mudancas"):
+            weights[term] = max(weights.get(term, 0.0), _SYNONYM_WEIGHT)
+    service_elevator = "servico" in tokens and set(tokens) <= _SERVICE_ELEVATOR_TERMS
+    if not service_elevator and any(token not in _PLACE_TERMS for token in tokens):
         for term in _PLACE_TERMS & weights.keys():
             weights[term] = _PLACE_WEIGHT
     return weights

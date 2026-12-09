@@ -39,6 +39,10 @@ U03_QUERY_BATTERY: list[tuple[str, str]] = [
     ("Posso transportar móveis pelo elevador?", "IX"),
     ("Como reservar o elevador de serviço?", "IX"),
     ("Como agendar o elevador de serviço?", "IX"),
+    ("Posso fumar no elevador de serviço?", "II"),
+    ("Posso entrar molhado no elevador de serviço?", "IV"),
+    ("Posso retirar os móveis da churrasqueira?", "VI"),
+    ("Danifiquei os móveis do salão, quem paga?", "VI"),
     ("É permitido fumar no elevador ou nas escadas?", "II"),
     # Chapter III — Silêncio e boa convivência
     ("Qual é o horário de silêncio no condomínio?", "III"),

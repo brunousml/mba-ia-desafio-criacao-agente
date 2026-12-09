@@ -82,7 +82,7 @@ uv run pytest -m integracao -k dispute   # as 100 repetições estão dentro do 
 
 ### Registro (09/12/2026)
 
-- `./scripts/ci/tests.sh all`: `estatico` 4, `unit` 73, `integracao` 24, `api` 3 (104 testes).
+- `./scripts/ci/tests.sh all`: `estatico` 4, `unit` 77, `integracao` 24, `api` 3 (108 testes).
 - I-04 (50 rodadas com 2 threads e 50 com 10): 3,05 s no total, sem `database is locked`; folga grande para o `busy_timeout` de 5 s.
 - Busca (G4): "É permitido fumar no elevador ou nas escadas?" caía no Cap. IX; corrigido (termos de lugar com peso menor e "permitido"/"proibido" como palavras vazias) e coberto pela bateria, junto com "Posso fumar?" (limiar de capítulo em 2,55).
 - Risco residual (G4): o limiar decide alguns casos por milésimos; ao mexer em stopwords ou sinônimos, rodar a bateria e ampliar as perguntas.
