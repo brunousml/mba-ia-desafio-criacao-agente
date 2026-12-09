@@ -1,0 +1,5 @@
+# Upstream constraint: google-adk==2.2.0 (pinned by requirement F-02/C-01)
+# caps opentelemetry-api<=1.41.1, blocking upgrade to 1.45.1/1.45.2.
+# Re-evaluate whenever google-adk is upgraded.
+CVE-2026-114603
+CVE-2026-126360

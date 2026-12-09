@@ -22,6 +22,75 @@ aurora-restaurar = "aurora.cli:restaurar"
 dev = [
     "httpx>=0.28.0",
     "pytest>=8.3.0",
+    "ruff>=0.11.0",
+    "mypy>=1.15.0",
+    "import-linter>=2.3.0",
+    "pip-audit>=2.8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers"]
+markers = [
+    "estatico: verificacoes estaticas de estrutura, esquema e contratos",
+    "unit: testes unitarios puros sem I/O ou LLM",
+    "integracao: testes de integracao com SQLite real",
+    "api: testes de rotas HTTP com TestClient",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+exclude = ["spike", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+"scripts/**" = ["S"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+
+[tool.importlinter]
+root_package = "aurora"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Domain layer is framework-agnostic and independent"
+type = "forbidden"
+source_modules = ["aurora.domain"]
+forbidden_modules = [
+    "aurora.application",
+    "aurora.infrastructure",
+    "aurora.interfaces",
+    "fastapi",
+    "pydantic",
+    "sqlalchemy",
+    "alembic",
+    "google",
+    "litellm",
+]
+
+[[tool.importlinter.contracts]]
+name = "Application layer depends only on domain"
+type = "forbidden"
+source_modules = ["aurora.application"]
+forbidden_modules = [
+    "aurora.infrastructure",
+    "aurora.interfaces",
+    "fastapi",
+    "pydantic",
+    "sqlalchemy",
+    "alembic",
+    "google",
+    "litellm",
 ]
 
 [build-system]
