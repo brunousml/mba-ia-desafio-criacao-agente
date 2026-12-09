@@ -262,7 +262,7 @@ Compatibilidade: container Linux com o banco num volume nomeado do Docker (ou, f
 
 ## 10. Critérios de aceitação técnicos
 
-- [ ] Inserir à mão uma segunda reserva `ativa` para a mesma área e data no SQLite é recusado pelo índice.
+- [ ] Inserir à mão uma segunda reserva `active` para a mesma área e data no SQLite é recusado pelo índice.
 - [ ] Teste do repositório com **threads**: 2 (e depois 10) threads chamando `criar_reserva` para a mesma área e data → exatamente uma `Reserva`, o resto `Indisponivel`, uma linha ativa. Roda 100 vezes seguidas sem falha nem `database is locked`.
 - [ ] Cancelar e reservar de novo a mesma área e data funciona; a nova reserva tem código diferente.
 - [ ] Criar reserva, rodar `aurora-restaurar`, criar outra: o código novo não repete nenhum anterior.

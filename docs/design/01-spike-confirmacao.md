@@ -28,7 +28,7 @@ Com ADK 2.2.0, `DatabaseSessionService` em SQLite, `App` com retomada ligada e t
 ## Montagem mínima
 
 - `root` (LlmAgent) com `sub_agents=[especialista]` e `tools=[AgentTool(consulta)]`.
-- `specialist` com uma tool `gravar(area, data)` que pede confirmação e grava uma linha numa tabela SQLite de teste.
+- `specialist` com uma tool `record(area, date)` que pede confirmação e grava uma linha numa tabela SQLite de teste.
 - `lookup`: agente com uma tool que devolve um texto fixo.
 - API com três rotas: criar sessão, enviar mensagem, responder confirmação. Mais `GET` dos eventos e da tabela de teste.
 

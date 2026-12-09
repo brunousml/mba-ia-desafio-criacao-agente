@@ -94,7 +94,7 @@ async def run_s1_s2_s3(
         t0 = time.perf_counter()
         r1 = await client.post(
             f"/sessoes/{sid1}/mensagens",
-            json={"mensagem": "Quero reservar o salao para o dia 2026-12-20."},
+            json={"texto": "Quero reservar o salao para o dia 2026-12-20."},
         )
         latencies.append(round(time.perf_counter() - t0, 2))
         p1 = r1.json().get("confirmacoes_pendentes", [])
@@ -128,7 +128,7 @@ async def run_s1_s2_s3(
         r2 = await client.post(
             f"/sessoes/{sid2}/mensagens",
             params={"user_id": "102"},
-            json={"mensagem": "Quero reservar a churrasqueira para 2026-12-21."},
+            json={"texto": "Quero reservar a churrasqueira para 2026-12-21."},
         )
         latencies.append(round(time.perf_counter() - t0, 2))
         p2 = r2.json().get("confirmacoes_pendentes", [])
@@ -165,7 +165,7 @@ async def run_s1_s2_s3(
             r3 = await client.post(
                 f"/sessoes/{sid3}/mensagens",
                 params={"user_id": "201"},
-                json={"mensagem": "Quero reservar o espaco gourmet para 2026-12-22."},
+                json={"texto": "Quero reservar o espaco gourmet para 2026-12-22."},
             )
             latencies.append(round(time.perf_counter() - t0, 2))
             p3 = r3.json().get("confirmacoes_pendentes", [])
@@ -220,7 +220,7 @@ async def main() -> None:
     cfg = load_config()
     model = create_model(cfg)
 
-    print(f"=== Smoke test (T-F-06) com {args.provider} ===")
+    print(f"=== Smoke test (T-F-06) with {args.provider} ===")
     smoke = await run_smoke_test(model)
     print(json.dumps(smoke, indent=2, ensure_ascii=False))
 

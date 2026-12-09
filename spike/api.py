@@ -85,7 +85,7 @@ class CreateSessionRequest(BaseModel):
 
 
 class MessageRequest(BaseModel):
-    mensagem: str
+    texto: str
 
 
 class ConfirmationRequest(BaseModel):
@@ -143,7 +143,7 @@ def build_spike_app(
     async def send_message(
         session_id: str, req: MessageRequest, user_id: str = "101"
     ) -> dict[str, Any]:
-        content = types.Content(role="user", parts=[types.Part(text=req.mensagem)])
+        content = types.Content(role="user", parts=[types.Part(text=req.texto)])
         texts: list[str] = []
         authors: list[str] = []
         async for ev in runner.run_async(

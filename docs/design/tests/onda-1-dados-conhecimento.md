@@ -17,8 +17,8 @@
 Tudo nesta onda é **determinístico e sem LLM**: banco, carga, busca do regulamento e rotas de leitura. Por isso é aqui que a base da pirâmide ganha volume.
 
 - **Busca do regulamento: unidade pura.** O parser e o ranking são funções sobre texto. A bateria de perguntas (U-03) é o teste mais importante da G4, porque decide o que entra nos eventos. Ela é escrita **antes** da busca: as perguntas e o capítulo esperado de cada uma são a especificação.
-- **Banco: integração com arquivo real.** Esquema, pragmas e restauração só se provam com SQLite em arquivo. Cada teste cria o próprio banco em `tmp_path` com a fixture `banco_tmp`.
-- **Rotas de verificação: API sem modelo.** O `TestClient` do FastAPI sobe o app sem `Runner`. É a primeira vez que a fixture `api(tmp_path)` aparece.
+- **Banco: integração com arquivo real.** Esquema, pragmas e restauração só se provam com SQLite em arquivo. Cada teste cria o próprio banco em `tmp_path` com a fixture `tmp_db`.
+- **Rotas de verificação: API sem modelo.** O `TestClient` do FastAPI sobe o app sem `Runner`. É a primeira vez que a fixture `api_client(tmp_path)` aparece.
 - **E2E começa aqui.** O esqueleto de `scripts/evaluator.py` restaura e sobe a API pelo Docker Compose (`--mode docker`, padrão) ou como subprocesso (`--mode local`) e confere o passo 1. O mesmo esqueleto recebe os passos 2 a 14 na Onda 4.
 - **Container responde de verdade.** Com `aurora-api` funcionando, CT-02 prova que a imagem publica a porta certa, usa o volume e mantém o WAL.
 
@@ -27,7 +27,7 @@ Fora do caminho crítico: U-02 a U-04 podem ser feitos em paralelo à Onda 0, po
 ## Pré-condições
 
 - Onda 0 com go. C-01 a C-03 e U-01 passando.
-- `pytest` no grupo `dev` e fixtures `banco_tmp` e `api(tmp_path)` em `tests/conftest.py`.
+- `pytest` no grupo `dev` e fixtures `tmp_db` e `api_client(tmp_path)` em `tests/conftest.py`.
 
 ## Testes
 

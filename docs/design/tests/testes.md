@@ -65,7 +65,7 @@ Se o ADK não aceitar o modelo falso, os cenários A passam para o E2E e a Onda 
 
 ## Dados e isolamento
 
-- Fixture `banco_tmp`: cria o esquema e roda `restaurar()` num arquivo em `tmp_path`. Arquivo, não `:memory:`, porque WAL e disputa entre conexões só existem em arquivo.
+- Fixture `tmp_db`: cria o esquema e roda `restore()` num arquivo em `tmp_path`. Arquivo, não `:memory:`, porque WAL e disputa entre conexões só existem em arquivo.
 - Fixture `contexto(apartamento)`: devolve um `ToolContext` falso com o state pedido.
 - Fixture `api(tmp_path)`: sobe o app FastAPI com `CONDOMINIUM_DB` e `SESSIONS_DB` em `tmp_path` e o modelo falso.
 - O E2E usa os bancos de verdade e começa com `aurora-restaurar`: no modo docker, o volume `aurora-var`; no modo local, `var/`. O spike usa `var/spike/`, apagado entre combinações.
@@ -151,7 +151,7 @@ Os 15 passos do fluxo do avaliador, em `scripts/evaluator.py`, com Gemini. Por p
 
 ```
 tests/
-  conftest.py          # banco_tmp, contexto(apartamento), api(tmp_path), modelo_falso
+  conftest.py          # tmp_db, contexto(apartamento), api_client(tmp_path), fake_model
   static/              # C-01 a C-11
   unit/                # U-01 a U-07
   integration/         # I-01 a I-13

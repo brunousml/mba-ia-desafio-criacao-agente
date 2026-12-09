@@ -102,7 +102,7 @@ async def run_combination(
         sid_s1 = r.json()["session_id"]
         r1 = await client.post(
             f"/sessoes/{sid_s1}/mensagens",
-            json={"mensagem": "quero reservar area=salao data=2026-12-20"},
+            json={"texto": "quero reservar area=salao date=2026-12-20"},
         )
         pending_s1 = r1.json()["confirmacoes_pendentes"]
         if len(pending_s1) != 1:
@@ -169,7 +169,7 @@ async def run_combination(
         # ---------- S-5: New message after the confirmation ----------
         r5 = await client.post(
             f"/sessoes/{sid_s1}/mensagens",
-            json={"mensagem": "oi tudo bem?"},
+            json={"texto": "oi tudo bem?"},
         )
         results["scenarios"]["S-5"] = {
             "passed": r5.status_code == 200 and bool(r5.json().get("resposta")),
@@ -183,7 +183,7 @@ async def run_combination(
         # ---------- S-6: After a transfer, a topic owned by root ----------
         r6 = await client.post(
             f"/sessoes/{sid_s1}/mensagens",
-            json={"mensagem": "tenho um assunto geral para o principal"},
+            json={"texto": "tenho um assunto geral para o principal"},
         )
         authors_s6 = r6.json().get("authors", [])
         resp_s6 = r6.json().get("resposta", "")
@@ -204,7 +204,7 @@ async def run_combination(
         r2_ask = await client.post(
             f"/sessoes/{sid_s2}/mensagens",
             params={"user_id": "102"},
-            json={"mensagem": "quero reservar area=churrasqueira data=2026-12-21"},
+            json={"texto": "quero reservar area=churrasqueira date=2026-12-21"},
         )
         pending_s2 = r2_ask.json()["confirmacoes_pendentes"]
         if len(pending_s2) != 1:
@@ -250,7 +250,7 @@ async def run_combination(
         r3_ask = await client.post(
             f"/sessoes/{sid_s3}/mensagens",
             params={"user_id": "201"},
-            json={"mensagem": "quero reservar area=gourmet data=2026-12-22"},
+            json={"texto": "quero reservar area=gourmet date=2026-12-22"},
         )
         pending_s3 = r3_ask.json()["confirmacoes_pendentes"]
         conf_id_s3 = pending_s3[0]["id"] if len(pending_s3) == 1 else None
@@ -306,7 +306,7 @@ async def run_combination(
         r7 = await client2.post(
             f"/sessoes/{sid_s7}/mensagens",
             params={"user_id": "301"},
-            json={"mensagem": "qual o horario de silencio no regulamento?"},
+            json={"texto": "qual o horario de silencio no regulamento?"},
         )
         ev_s7 = (await client2.get(f"/sessoes/{sid_s7}/eventos", params={"user_id": "301"})).json()
         ev_s7_str = json.dumps(ev_s7)
@@ -332,14 +332,14 @@ async def run_combination(
             await client2.post(
                 f"/sessoes/{s8a}/mensagens",
                 params={"user_id": "401"},
-                json={"mensagem": "reservar area=salao_a data=2026-12-23"},
+                json={"texto": "reservar area=salao_a date=2026-12-23"},
             )
         ).json()["confirmacoes_pendentes"]
         p8b = (
             await client2.post(
                 f"/sessoes/{s8b}/mensagens",
                 params={"user_id": "402"},
-                json={"mensagem": "reservar area=salao_b data=2026-12-23"},
+                json={"texto": "reservar area=salao_b date=2026-12-23"},
             )
         ).json()["confirmacoes_pendentes"]
         if len(p8a) == 1 and len(p8b) == 1:
@@ -383,14 +383,14 @@ async def run_combination(
                 await client2.post(
                     f"/sessoes/{s10}/mensagens",
                     params={"user_id": "501"},
-                    json={"mensagem": "reservar area=piscina data=2026-12-24"},
+                    json={"texto": "reservar area=piscina date=2026-12-24"},
                 )
             ).json()["confirmacoes_pendentes"]
             if len(p10) == 1:
                 r10_msg = await client2.post(
                     f"/sessoes/{s10}/mensagens",
                     params={"user_id": "501"},
-                    json={"mensagem": "antes disso, qual o horario de silencio?"},
+                    json={"texto": "antes disso, qual o horario de silencio?"},
                 )
                 mid_s10 = len((await client2.get("/test-reservations")).json())
                 pending_mid_s10 = r10_msg.json()["confirmacoes_pendentes"]
@@ -422,7 +422,7 @@ async def run_combination(
                 await client2.post(
                     f"/sessoes/{s11}/mensagens",
                     params={"user_id": "502"},
-                    json={"mensagem": "reservar area=quadra data=2026-12-25"},
+                    json={"texto": "reservar area=quadra date=2026-12-25"},
                 )
             ).json()["confirmacoes_pendentes"]
             if len(p11) == 1:
@@ -465,7 +465,7 @@ async def run_combination(
                 await client2.post(
                     f"/sessoes/{s12}/mensagens",
                     params={"user_id": "503"},
-                    json={"mensagem": "reservar area=auditorio data=2026-12-26"},
+                    json={"texto": "reservar area=auditorio date=2026-12-26"},
                 )
             ).json()["confirmacoes_pendentes"]
             if len(p12) == 1:

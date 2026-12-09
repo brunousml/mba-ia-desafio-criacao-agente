@@ -23,7 +23,7 @@
 ## Pré-condições
 
 - Ondas 0 e 1 passando. Forma de pedir confirmação decidida no spike.
-- Dados iniciais carregados em `banco_tmp`: o 302 tem `RSV-4821` (salão, 2030-03-16) e Marina Duarte.
+- Dados iniciais carregados em `tmp_db`: o 302 tem `RSV-4821` (salão, 2030-03-16) e Marina Duarte.
 
 ## Testes
 

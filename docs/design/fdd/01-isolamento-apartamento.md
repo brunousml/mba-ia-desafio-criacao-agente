@@ -34,7 +34,7 @@ Por isso a garantia precisa ser estrutural: o modelo não tem nem como pedir dad
 
 **Entra**
 
-- Gravação do apartamento no state em `POST /sessoes`, com validação contra a tabela `apartamentos`.
+- Gravação do apartamento no state em `POST /sessoes`, com validação contra a tabela `apartments`.
 - `src/aurora/tools/contexto.py`: `apartamento_da_sessao` e o decorador `ferramenta_segura`.
 - Assinaturas, docstrings e formato de retorno das 7 tools de dados (reservas e visitantes).
 - Mensagens genéricas de recusa.

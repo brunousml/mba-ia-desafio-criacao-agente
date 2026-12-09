@@ -142,7 +142,7 @@ class FakeModel(BaseLlm):
 
             if "reservar" in text_low or "record" in text_low:
                 m_area = re.search(r"area=(\S+)", text_low)
-                m_date = re.search(r"data=(\S+)", text_low)
+                m_date = re.search(r"date=(\S+)", text_low)
                 area = m_area.group(1) if m_area else "salao"
                 date = m_date.group(1) if m_date else "2026-12-20"
                 yield LlmResponse(

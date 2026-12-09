@@ -1,7 +1,7 @@
 [project]
 name = "aurora"
 version = "0.1.0"
-description = "Assistente virtual multiagente do Residencial Aurora com Google ADK"
+description = "Multi-agent virtual assistant for Residencial Aurora built with Google ADK"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
