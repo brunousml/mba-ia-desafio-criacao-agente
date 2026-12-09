@@ -160,5 +160,5 @@ var/                           # Bancos SQLite do modo uv run (fora do Git)
 - **Uso de Git worktrees:** use sempre `git worktree` dedicada (com branch própria) durante o desenvolvimento de cada onda ou entrega, mantendo a branch base limpa. Toda worktree **deve ser criada em `.worktrees/<nome>` dentro do projeto** (siga a skill `git-worktrees` em `.agents/skills/git-worktrees/SKILL.md`). A pasta corrente, o `pytest`, o build Docker e qualquer script/checagem executada na raiz devem ignorar `.worktrees/`.
 - **Idioma:**
   - **Comunicação e documentação:** em português (PT-BR).
-  - **Código, ferramentas e contratos internos:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, tools, contratos internos, variáveis, tipos, testes, comentários, docstrings e logs internos.
+  - **Código, ferramentas, skills e contratos internos:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, tools, skills (`.agents/skills/`), contratos internos, variáveis, tipos, testes, comentários, docstrings e logs internos.
   - **Contrato externo do avaliador:** manter em português (PT-BR) apenas o que é exigido literalmente pelo enunciado/avaliador (rotas HTTP, chaves JSON serializadas da API via aliases/campos, arquivos somente leitura em `dados/`, comandos CLI previstos e interações/prompts voltados ao morador).

@@ -1,66 +1,66 @@
 ---
 name: git-worktrees
 description: >-
-  Use esta skill sempre que precisar criar, operar, validar ou remover uma git
-  worktree neste repositório. Garante que toda worktree fique em .worktrees/ na
-  raiz do projeto e que a pasta corrente e os scripts ignorem seu conteúdo.
+  Use this skill whenever creating, operating in, validating, or removing a git
+  worktree in this repository. Ensures every worktree lives inside .worktrees/
+  at the project root and that the root workspace and scripts ignore its contents.
 ---
 
-# Git Worktrees em `.worktrees/`
+# Git Worktrees in `.worktrees/`
 
-Toda worktree deste projeto deve ser criada dentro de `.worktrees/` na raiz do repositório, mantendo a branch base limpa e evitando que ferramentas ou scripts na raiz misturem arquivos de worktrees com o workspace principal.
+Every git worktree in this repository must be created inside `.worktrees/` at the repository root, keeping the base branch clean and preventing root-level tools or scripts from mixing worktree files with the main workspace.
 
-## Regras obrigatórias
+## Mandatory Rules
 
-1. **Local único:** crie worktrees exclusivamente em `.worktrees/<nome>` (nunca fora do repositório nem diretamente na raiz).
-2. **Ignorado na raiz:** `.worktrees/` deve permanecer listado em `.gitignore`, `.dockerignore` e `[tool.pytest.ini_options].norecursedirs` no `pyproject.toml`.
-3. **Scripts isolados:** qualquer script, busca (`find`, `grep`, `rg`), linter ou checagem estática executada a partir da raiz deve ignorar `.worktrees/`.
+1. **Single location:** create worktrees exclusively under `.worktrees/<name>` (never outside the repository and never directly at the root).
+2. **Ignored at the root:** `.worktrees/` must remain listed in `.gitignore`, `.dockerignore`, and `[tool.pytest.ini_options].norecursedirs` in `pyproject.toml`.
+3. **Isolated scripts:** any script, search command (`find`, `grep`, `rg`), linter, or static check run from the repository root must ignore `.worktrees/`.
 
-## Fluxo passo a passo
+## Step-by-Step Workflow
 
-### 1. Verificar isolamento antes de criar
+### 1. Verify isolation before creating
 
-Confirme que `.worktrees/` está ignorado pelo Git na raiz do repositório:
+Confirm that `.worktrees/` is ignored by Git at the repository root:
 
 ```bash
 git check-ignore -q .worktrees/
 ```
 
-Se o comando retornar código diferente de `0`, adicione `.worktrees/` ao `.gitignore` antes de prosseguir.
+If this exits with a non-zero status, add `.worktrees/` to `.gitignore` before continuing.
 
-### 2. Criar a worktree dedicada
+### 2. Create the dedicated worktree
 
-A partir da raiz do repositório, crie a worktree com uma branch própria:
-
-```bash
-git worktree add .worktrees/<nome> -b <tipo>/<nome>
-```
-
-Exemplo para uma onda:
+From the repository root, create the worktree on its own branch:
 
 ```bash
-git worktree add .worktrees/onda-1 -b feat/onda-1
+git worktree add .worktrees/<name> -b <type>/<name>
 ```
 
-### 3. Trabalhar e validar dentro da worktree
+Example for a delivery wave:
 
-- Execute edições, testes (`uv run pytest`) e commits com o diretório de trabalho apontando para `.worktrees/<nome>`.
-- Nunca commite ou copie arquivos de `.worktrees/` na raiz do repositório.
-- Ao escrever ou executar scripts na raiz (ex.: `find`, `grep`, checagens estáticas), exclua explicitamente `.worktrees/`:
+```bash
+git worktree add .worktrees/wave-1 -b feat/wave-1
+```
+
+### 3. Work and validate inside the worktree
+
+- Run edits, tests (`uv run pytest`), and commits with `.worktrees/<name>` as the working directory.
+- Never commit or copy files from `.worktrees/` into the root workspace.
+- When writing or running scripts from the root (e.g., `find`, `grep`, static checks), explicitly exclude `.worktrees/`:
   - `find . -path './.worktrees' -prune -o ...`
   - `grep -rn --exclude-dir=.worktrees ...`
-  - `rg` respeita `.gitignore` automaticamente.
+  - `rg` respects `.gitignore` automatically.
 
-### 4. Integrar e remover a worktree
+### 4. Integrate and remove the worktree
 
-Após revisar, testar e integrar a branch (`merge` ou `cherry-pick`/PR):
+After reviewing, testing, and integrating the branch (merge, cherry-pick, or PR):
 
 ```bash
-git worktree remove .worktrees/<nome>
+git worktree remove .worktrees/<name>
 git worktree prune
 ```
 
-Confirme que não restaram referências pendentes:
+Confirm no stale worktree entries remain:
 
 ```bash
 git worktree list
