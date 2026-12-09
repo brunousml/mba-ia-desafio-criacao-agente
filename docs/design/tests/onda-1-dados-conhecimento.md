@@ -43,10 +43,10 @@ A bateria de U-03 inclui perguntas perto das frases-isca (coleira cor de mostard
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| I-01 | Restauração idempotente (G3-01 a G3-03) | Restaurar duas vezes dá o mesmo conteúdo em `reservas` e `visitantes`; inicializar com banco existente não muda nenhuma linha; restaurar não toca em `SESSOES_DB` |
+| I-01 | Restauração idempotente e migrations (G3-01 a G3-03) | `alembic_version` presente após inicialização; rodar migrations e restaurar duas vezes dá o mesmo conteúdo em `reservas` e `visitantes`; inicializar com banco existente não muda nenhuma linha; restaurar não toca em `SESSOES_DB` |
 | I-03 | Índice único parcial (G5-01) | `INSERT` de segunda reserva `ativa` na mesma área e data → `IntegrityError`; com a primeira `cancelada`, o `INSERT` passa |
 | I-11 | WAL | `PRAGMA journal_mode` devolve `wal` no `condominio.db` e, depois da configuração do serviço de sessão (T-G3-06), no `sessoes.db` |
-| C-08 | Índice presente | `ux_reserva_ativa` aparece em `sqlite_master` depois da subida |
+| C-08 | Índice e migration presentes | `ux_reserva_ativa` e `alembic_version` aparecem em `sqlite_master` depois da subida |
 
 Complemento de G3-06 sem o repositório (que só chega na Onda 2): depois de restaurar, os códigos da carga estão em `codigos_emitidos`, e uma segunda restauração não apaga códigos já emitidos.
 

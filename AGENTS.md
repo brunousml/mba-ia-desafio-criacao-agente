@@ -88,28 +88,61 @@ Antes de implementar qualquer tarefa, consulte a documentação de design:
 | **4 — API de conversa** | Rotas de sessão, mensagens, confirmações e eventos; reinício e concorrência | `08-r7-api.md`, `06`, `02`, `03` |
 | **5 — Validação e entrega** | Script dos 15 passos do avaliador, checagens estáticas e `README.md` final | `09-validacao-readme.md` |
 
-### Estrutura alvo do código
+### Estrutura alvo do código (Clean Architecture)
+
+Regra de dependência: `interfaces/` e `infrastructure/` dependem de `application/` e `domain/`; `application/` depende apenas de `domain/`; `domain/` não importa nenhum framework (sem FastAPI, SQLAlchemy, Alembic ou ADK).
 
 ```text
 src/aurora/
-  config.py            # variáveis de ambiente e validação na subida
-  modelo.py            # fábrica do modelo (gemini | ollama)
-  db/                  # conexao.py, esquema.py, carga.py, repositorio.py
-  regulamento/         # indice.py, busca.py
-  tools/               # contexto.py, reservas.py, visitantes.py, regulamento.py
-  agentes/             # principal.py, reservas.py, visitantes.py, regulamento.py
-  runtime.py           # App, Runner, DatabaseSessionService
-  api/                 # main.py, rotas.py, confirmacoes.py, schemas.py
-  cli.py               # aurora-api, aurora-restaurar
+  domain/                      # Camada de domínio (Python puro, sem frameworks)
+    entities.py                # Entidades/VOs imutáveis (Apartment, Area, Reservation, Visitor, Regulation*, ...)
+    ports.py                   # Contratos internos (typing.Protocol): CondominiumRepository, RegulationRepository, SeedDataSource
+    exceptions.py              # Exceções de domínio
+  application/                 # Casos de uso (depende apenas de domain/)
+    use_cases/
+      restore_data.py          # Restauração/inicialização do condomínio a partir de SeedDataSource
+      verification.py          # ListApartmentReservations, ListApartmentVisitors
+      regulation.py            # SearchRegulation
+      reservations.py          # (Onda 2) CheckAvailability, ReserveArea, CancelReservation, ListMyReservations
+      visitors.py              # (Onda 2) AuthorizeVisitor, ListMyVisitors
+      conversations.py         # (Onda 4) CreateSession, SendMessage, RespondConfirmation, GetEvents
+  infrastructure/              # Adaptadores concretos (implementam domain/ports.py)
+    config.py                  # Variáveis de ambiente e validação na subida
+    llm/
+      factory.py               # Fábrica do modelo (Gemini | Ollama LiteLlm)
+    persistence/
+      connection.py            # SQLAlchemy 2.0 Engine, pragmas WAL/busy_timeout/FK e BEGIN IMMEDIATE
+      models.py                # Modelos SQLAlchemy ORM + índice único parcial ux_reserva_ativa
+      migrations/              # Alembic (env.py, versions/, runner programático)
+      repository.py            # SqlAlchemyCondominiumRepository
+      seed_loader.py           # JsonSeedDataSource (lê dados/*.json somente leitura)
+    regulation/
+      markdown_parser.py       # Parser de dados/regulamento.md (14 capítulos, 96 artigos)
+      bm25_search.py           # Bm25RegulationRepository (busca determinística em 2 etapas)
+    adk/
+      session_service.py       # DatabaseSessionService com SQLite WAL + timeout
+      tools/                   # (Onda 2) context.py, reservations.py, visitors.py, regulation.py
+      agents/                  # (Onda 3) root.py, reservations.py, visitors.py, regulation.py
+      runtime.py               # (Onda 3) App e Runner do ADK
+  interfaces/                  # Adaptadores de entrada (HTTP e CLI) + composition root
+    http/
+      schemas.py               # DTOs Pydantic v2 (campos em EN, aliases JSON em PT-BR do avaliador)
+      routes.py                # Rotas FastAPI (/saude, /apartamentos/..., /sessoes/...)
+      confirmations.py         # (Onda 4) Tradutor de pendências/respostas de confirmação ADK
+      app.py                   # create_app() e lifespan (injeção de dependências)
+    cli.py                     # Entrypoints aurora-api e aurora-restaurar
+  config.py                    # Re-export de compatibilidade da Onda 0
+  modelo.py                    # Re-export de compatibilidade da Onda 0
+  cli.py                       # Re-export para pyproject.toml (aurora-api, aurora-restaurar)
 scripts/
-  devcontainer-*.sh    # scripts do Dev Container
-  avaliador.py         # validação dos 15 passos (Onda 5; --modo docker | --modo local)
-  testes-container.sh  # testes CT da imagem e do Compose
-Dockerfile             # imagem de execução da API (multi-stage, usuário não root)
-compose.yaml           # serviço api, volume aurora-var, porta 127.0.0.1:8000
-.dockerignore          # .env, var/ e o que não vai para a imagem
-deploy/k8s/            # manifests do Kubernetes (futuro)
-var/                   # bancos SQLite do modo uv run (fora do Git)
+  devcontainer-*.sh            # Scripts do Dev Container
+  avaliador.py                 # Validação dos 15 passos (--modo docker | --modo local)
+  testes-container.sh          # Testes CT da imagem e do Compose
+Dockerfile                     # Imagem de execução da API (multi-stage, usuário não root)
+compose.yaml                   # Serviço api, volume aurora-var, porta 127.0.0.1:8000
+.dockerignore                  # .env, var/ e o que não vai para a imagem
+deploy/k8s/                    # Manifests do Kubernetes (futuro)
+var/                           # Bancos SQLite do modo uv run (fora do Git)
 ```
 
 ---
@@ -122,6 +155,6 @@ var/                   # bancos SQLite do modo uv run (fora do Git)
 - **Itens `[spike]`:** tudo marcado com `[spike]` nos design docs é hipótese até ser validado empiricamente na versão fixada do ADK; ao confirmar, atualize o respectivo doc.
 - **Testes e validação:** sempre rode os testes relevantes (preferencialmente via `uv run` dentro do Dev Container ou ambiente Python 3.12+) após alterações.
 - **Idioma:**
-  - **Comunicação e documentação:** podem ser feitas em português (PT-BR).
-  - **Código:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, variáveis, tipos, testes, comentários, docstrings e logs internos.
-  - **Contrato externo:** manter em português (PT-BR) apenas o que faz parte da interface/contrato exigido pelo enunciado e pelo avaliador (rotas HTTP, campos JSON da API, arquivos somente leitura em `dados/`, comandos CLI previstos e interações/prompts voltados ao morador).
+  - **Comunicação e documentação:** em português (PT-BR).
+  - **Código, ferramentas e contratos internos:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, tools, contratos internos, variáveis, tipos, testes, comentários, docstrings e logs internos.
+  - **Contrato externo do avaliador:** manter em português (PT-BR) apenas o que é exigido literalmente pelo enunciado/avaliador (rotas HTTP, chaves JSON serializadas da API via aliases/campos, arquivos somente leitura em `dados/`, comandos CLI previstos e interações/prompts voltados ao morador).

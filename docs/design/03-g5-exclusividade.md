@@ -1,6 +1,6 @@
 # 03 — Garantia 5: dois moradores, uma reserva
 
-> **Status:** Onda 1 — ⏳ pendente · Onda 2 — ⏳ pendente · Onda 4 — ⏳ pendente.
+> **Status:** Onda 1 — ✅ concluída · Onda 2 — ⏳ pendente · Onda 4 — ⏳ pendente.
 
 | | |
 | --- | --- |
@@ -25,56 +25,53 @@
 
 A tool confere a agenda antes de pedir confirmação (para recusar data ocupada sem incomodar o morador). Mas entre essa conferência e a aprovação passam segundos ou minutos: no passo 14, as duas sessões veem a data livre e as duas ganham pendência. Quem decide é a gravação.
 
-### A regra no banco
+### A regra no banco (ORM + Migration Alembic)
 
-```sql
-CREATE UNIQUE INDEX ux_reserva_ativa ON reservas(area, data) WHERE status = 'ativa';
+Definida no modelo `ReservationModel` (`src/aurora/infrastructure/persistence/models.py`) e aplicada na migration inicial do Alembic:
+
+```python
+Index("ux_reserva_ativa", "area", "data", unique=True, sqlite_where=text("status = 'ativa'"))
 ```
 
 - Índice **parcial**: reservas canceladas ficam fora dele, então cancelar libera a data (G5-05) sem apagar a linha.
 - O SQLite garante a unicidade dentro da transação de escrita, sem depender de ninguém conferir antes.
 
-### Gravação (`src/aurora/db/repositorio.py`)
+### Gravação (`src/aurora/infrastructure/persistence/repository.py`)
 
 ```python
-def criar_reserva(apartamento: str, area: str, data: str) -> Reserva | Indisponivel:
-    with transacao(immediate=True) as cx:          # BEGIN IMMEDIATE
-        codigo = _emitir_codigo(cx)                 # insere em codigos_emitidos, tenta de novo se colidir
+def create_reservation(db_path: Path, apartment: str, area: str, date: str) -> ReservationRecord | Unavailable:
+    with session_scope(db_path, immediate=True) as session:   # BEGIN IMMEDIATE
+        code = _issue_code(session)                           # insere em codigos_emitidos, tenta de novo se colidir
         try:
-            cx.execute(
-                "INSERT INTO reservas (codigo, apartamento, area, data) VALUES (?, ?, ?, ?)",
-                (codigo, apartamento, area, data),
-            )
-        except sqlite3.IntegrityError as e:
-            if "reservas.area, reservas.data" not in str(e):
-                raise                               # outra violação é bug, não disputa
-            cx.rollback()
-            return Indisponivel()
-    return Reserva(codigo, area, data)
+            session.add(Reservation(code=code, apartment=apartment, area=area, date=date, status="ativa"))
+            session.flush()
+        except IntegrityError as exc:
+            if "reservas.area, reservas.data" not in str(exc.orig):
+                raise                                         # outra violação é bug, não disputa
+            session.rollback()
+            return Unavailable()
+    return ReservationRecord(code=code, area=area, date=date)
 ```
 
-- `BEGIN IMMEDIATE`: o lock de escrita é pego no início da transação. A segunda gravação espera (`busy_timeout`) em vez de receber `SQLITE_BUSY` ao tentar promover um lock de leitura. Quando entra, o índice recusa.
-- Só a violação do índice `(area, data)` vira `Indisponivel`; qualquer outra (chave estrangeira, por exemplo) é erro de programação e deve aparecer.
+- `BEGIN IMMEDIATE`: o lock de escrita é pego no início da transação (SQL puro necessário no SQLite). A segunda gravação espera (`busy_timeout`) em vez de receber `SQLITE_BUSY` ao tentar promover um lock de leitura. Quando entra, o índice recusa.
+- Só a violação do índice `(area, data)` vira `Unavailable`; qualquer outra (chave estrangeira, por exemplo) é erro de programação e deve aparecer.
 - Código: `RSV-` + 6 caracteres aleatórios (`secrets`, alfabeto sem ambíguos). Inserir em `codigos_emitidos` (chave primária) garante G5-04; colisão gera outro, até 5 tentativas.
 
 ### Do banco até o `200`
 
 | Camada | O que garante |
 | --- | --- |
-| Banco | Só uma linha ativa (G5-01) |
-| Repositório | Violação vira `Indisponivel`, não exceção (G5-03) |
-| Tool `reservar_area` | Devolve `{"status": "indisponivel", "mensagem": "Data indisponível para esta área."}` ao modelo |
+| Banco (migration Alembic) | Só uma linha ativa (G5-01) |
+| Repositório (SQLAlchemy ORM) | Violação vira `Unavailable`, não exceção (G5-03) |
+| Tool `reserve_area` | Devolve `{"status": "indisponivel", "mensagem": "Data indisponível para esta área."}` ao modelo |
 | SQLite de sessões | WAL + tempo de espera: as duas aprovações gravam eventos sem `database is locked` ([02](02-g3-persistencia.md)) |
 | API | Nenhuma exceção de negócio vira 500 ([08](08-r7-api.md)) |
 
 ### Cancelamento
 
-```sql
-UPDATE reservas SET status = 'cancelada', cancelada_em = datetime('now')
- WHERE apartamento = ? AND area = ? AND data = ? AND status = 'ativa';
-```
+Via `update(Reservation)` no SQLAlchemy ORM filtrando `apartamento == apartment`, `area == area`, `data == date` e `status == 'ativa'`, atualizando `status = 'cancelada'` e `cancelada_em = func.datetime('now')`.
 
-O filtro por apartamento é a Garantia 2 ([05](05-g2-sessao-apartamento.md)); `rowcount = 0` vira "não encontrei reserva sua".
+O filtro por apartamento é a Garantia 2 ([05](05-g2-sessao-apartamento.md)); `rowcount == 0` vira "não encontrei reserva sua".
 
 ## Tarefas
 

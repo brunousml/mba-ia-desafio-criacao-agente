@@ -34,3 +34,12 @@
 - **Multi-réplica:** migrar SQLite para Postgres (condomínio e sessões) e substituir `asyncio.Lock` em memória por lock distribuído (advisory lock no Postgres ou Redis), habilitando `RollingUpdate` e HPA.
 - **Histórico e payloads:** paginação em `GET /sessoes/{id}/eventos` e estratégia de compactação/janela de contexto para sessões longas.
 - **Observabilidade:** exportar traces OpenTelemetry (spans do ADK + HTTP) e métricas para coletor centralizado.
+
+---
+
+## Busca semântica / vetorial no regulamento (Garantia 4)
+
+- **Migração de BM25 para busca vetorial (ou híbrida BM25 + vetores) com PostgreSQL + `pgvector`:**
+  - Implementar um novo adaptador de `RegulationRepository` (`domain/ports.py`) em `infrastructure/regulation/` usando embeddings armazenados em **PostgreSQL com a extensão `pgvector`** (alinhado à migração do banco principal para Postgres na v2), sem alterar `domain/`, `application/` nem `interfaces/`.
+  - Indexar os artigos de `dados/regulamento.md` (com metadados de capítulo e número do artigo) em etapa de build/startup ou pipeline de ingestão.
+  - Preservar os invariantes da **G4**: busca restrita a no máximo 1 capítulo e 2 artigos por resposta, limiar mínimo de similaridade para devolver "nada encontrado" em perguntas fora do escopo, e bateria de regressão cobrindo frases-isca entre capítulos.

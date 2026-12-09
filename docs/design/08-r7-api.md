@@ -1,6 +1,6 @@
 # 08 — Requisito 7: a API
 
-> **Status:** Onda 1 — ⏳ pendente · Onda 4 — ⏳ pendente.
+> **Status:** Onda 1 — ✅ concluída · Onda 4 — ⏳ pendente.
 
 | | |
 | --- | --- |
@@ -68,14 +68,14 @@ A rota de confirmações reaproveita o mesmo laço, trocando a mensagem pelo `Fu
 
 ### Subida
 
-`aurora-api` → `uvicorn aurora.api.main:app --host $AURORA_HOST --port 8000` (`AURORA_HOST` vale `127.0.0.1` fora do container e `0.0.0.0` na imagem). Caminho oficial: `docker compose up`, que roda esse mesmo comando dentro do container e publica a porta só em `127.0.0.1:8000` do host. O `lifespan` carrega a config, inicializa o banco do condomínio se não existir ([02](02-g3-persistencia.md)), carrega o índice do regulamento e cria `Runner` e serviço de sessão. Ctrl+C encerra limpo (passo 13): no Compose ele vira `SIGTERM` para o container, com `stop_grace_period: 60s` para a requisição em andamento terminar.
+`aurora-api` → `uvicorn aurora.interfaces.http.app:app --host $AURORA_HOST --port 8000` (`AURORA_HOST` vale `127.0.0.1` fora do container e `0.0.0.0` na imagem). Caminho oficial: `docker compose up`, que roda esse mesmo comando dentro do container e publica a porta só em `127.0.0.1:8000` do host. O `lifespan` (composition root) carrega a config, inicializa o banco do condomínio se não existir ([02](02-g3-persistencia.md)), carrega o índice do regulamento, injeta os adaptadores nos casos de uso e cria `Runner` e serviço de sessão. Ctrl+C encerra limpo (passo 13): no Compose ele vira `SIGTERM` para o container, com `stop_grace_period: 60s` para a requisição em andamento terminar.
 
 ## Tarefas
 
 | ID | Onda | Tarefa |
 | --- | --- | --- |
-| T-R7-01 | 1 | `main.py` com `lifespan` e as duas rotas de verificação |
-| T-R7-02 | 1 | `schemas.py` (Pydantic) de todas as rotas |
+| T-R7-01 | 1 | `interfaces/http/app.py` (composition root + `lifespan`) e `routes.py` com as duas rotas de verificação delegando aos casos de uso |
+| T-R7-02 | 1 | `interfaces/http/schemas.py` (Pydantic v2, campos EN com aliases PT-BR) de todas as rotas |
 | T-R7-03 | 4 | `POST /sessoes` com state do apartamento |
 | T-R7-04 | 4 | Rota de mensagens com trava por sessão |
 | T-R7-05 | 4 | Rota de confirmações (com [06](06-g1-confirmacao.md)) |

@@ -1,6 +1,6 @@
 # 04 — Garantia 4: o regulamento é consultado, não carregado
 
-> **Status:** Onda 1 — ⏳ pendente · Onda 2 — ⏳ pendente.
+> **Status:** Onda 1 — ✅ concluída · Onda 2 — ⏳ pendente.
 
 | | |
 | --- | --- |
@@ -26,7 +26,7 @@ Fora do caminho crítico: o índice e a busca não dependem do ADK e podem ser f
 
 `dados/regulamento.md`: 14 capítulos (`## Capítulo N: Título`) e 96 artigos (`**Art. N.**`), com incisos e parágrafo único dentro do artigo. A piscina é o Capítulo IV; o Art. 22, inciso II, diz "Aos domingos e feriados, a piscina funciona das 9h às 20h". Há frases-isca em outros capítulos (coleira refletiva cor de mostarda, Art. 54, Cap. VIII; plástico bolha lilás, Art. 65, Cap. IX).
 
-### Índice (`src/aurora/regulamento/indice.py`)
+### Índice (`src/aurora/domain/entities.py` + `src/aurora/infrastructure/regulation/markdown_parser.py`)
 
 Lido uma vez na subida, em memória:
 
@@ -43,7 +43,7 @@ class Capitulo:
     artigos: tuple[Artigo, ...]
 ```
 
-### Busca (`busca.py`), em duas etapas
+### Busca (`src/aurora/infrastructure/regulation/bm25_search.py` + `application/use_cases/regulation.py`), em duas etapas
 
 1. **Escolher o capítulo.** Normaliza pergunta e textos (minúsculas, sem acento, sem stopwords em pt-BR) e pontua cada capítulo: termos da pergunta no título valem mais; depois, termos no corpo, com peso pela raridade do termo entre capítulos (um BM25 simplificado). Fica o capítulo com maior nota, se passar do mínimo.
 2. **Escolher os artigos dentro dele.** Mesma pontuação por artigo, só dentro do capítulo escolhido. Devolve o 1º e, se a nota dele for próxima, o 2º.
@@ -52,7 +52,7 @@ Por que sem embeddings: 96 artigos com títulos de capítulo claros; ranking por
 
 Uma lista pequena de sinônimos ajuda a variação de redação (`domingo` ↔ `domingos/feriados`, `cachorro` ↔ `cães/animais`, `festa` ↔ `salão`).
 
-### Tool (`src/aurora/tools/regulamento.py`)
+### Tool (`src/aurora/infrastructure/adk/tools/regulation.py`)
 
 ```python
 def consultar_regulamento(pergunta: str) -> dict:
