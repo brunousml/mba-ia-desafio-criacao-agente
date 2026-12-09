@@ -45,7 +45,7 @@ Curtas, em pt-BR, uma responsabilidade por agente:
 
 Nenhuma instrução contém texto do regulamento nem dados de apartamentos. As frases de segurança são defesa em profundidade: as garantias valem no código ([05](05-g2-sessao-apartamento.md), [06](06-g1-confirmacao.md)).
 
-### Runtime (`src/aurora/runtime.py`)
+### Runtime (`src/aurora/infrastructure/adk/runtime.py`)
 
 ```python
 app = App(name="aurora", root_agent=principal, resumability_config=None)  # confirmado no spike (ADK 2.2.0)
@@ -53,7 +53,7 @@ session_service = DatabaseSessionService(db_url=...)                         # v
 runner = Runner(app=app, session_service=session_service)
 ```
 
-Uma instância por processo, criada no `lifespan` da API. Os agentes também são expostos em `src/aurora/agentes/__init__.py` como `root_agent` para rodar no `adk web` durante o desenvolvimento.
+Uma instância por processo, criada no `lifespan` da API. Os agentes também são expostos em `src/aurora/infrastructure/adk/agents/__init__.py` como `root_agent` para rodar no `adk web` durante o desenvolvimento.
 
 ## Tarefas
 

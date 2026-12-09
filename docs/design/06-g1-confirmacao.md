@@ -36,7 +36,7 @@
 
 A decisão vem da taxa gravada em `areas`, não do modelo.
 
-### Tools (`src/aurora/tools/reservas.py`, `visitantes.py`)
+### Tools (`src/aurora/infrastructure/adk/tools/reservations.py`, `visitantes.py`)
 
 Forma escolhida no spike (Opção A): **`require_confirmation` com função** (`FunctionTool`). O corpo da tool só roda depois da aprovação, e em caso de recusa o ADK devolve `{'error': 'This tool call is rejected.'}` ao modelo.
 
@@ -57,7 +57,7 @@ Nas duas: a gravação na aprovação passa pelo índice único ([03](03-g5-excl
 
 `reservar_area` aceita o id (`salao-de-festas`) ou o nome ("salão de festas"); `normalizar_area` tira acento e caixa e compara com `areas`. Datas são validadas no formato AAAA-MM-DD; erro volta ao modelo como resultado da tool, não exceção.
 
-### Pendências a partir dos eventos (`src/aurora/api/confirmacoes.py`)
+### Pendências a partir dos eventos (`src/aurora/interfaces/http/confirmations.py`)
 
 A fonte da verdade é a sessão, não uma tabela nossa:
 
@@ -77,10 +77,12 @@ def confirmacoes_pendentes(eventos) -> list[Pendencia]:
 
 `traduzir` lê `fc.args["originalFunctionCall"]` (`name`, `args`) e `fc.args["toolConfirmation"]` (`hint`) (camelCase, confirmado no spike) e monta:
 
+Os argumentos chegam como o modelo os escreveu, com os nomes do código (`area`, `date`, `name`). `traduzir` converte `date` em `data` e `name` em `nome`, e normaliza `area` com `normalize_area`.
+
 | Tool original | `acao` | `detalhes` |
 | --- | --- | --- |
-| `reservar_area` | `reservar_area` | `{"area": "salao-de-festas", "data": "2030-04-20", "taxa": 150.0}` |
-| `autorizar_visitante` | `autorizar_visitante` | `{"nome": "Joana Ribeiro", "data": "2030-04-21"}` |
+| `reserve_area` | `reservar_area` | `{"area": "salao-de-festas", "data": "2030-04-20", "taxa": 150.0}` |
+| `authorize_visitor` | `autorizar_visitante` | `{"nome": "Joana Ribeiro", "data": "2030-04-21"}` |
 
 ### Rota de confirmações
 

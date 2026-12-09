@@ -126,6 +126,7 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     "entrega": ("entregas", "encomenda", "encomendas", "portaria"),
     "festa": ("festas", "salao"),
     "festas": ("festa", "salao"),
+    "fumar": ("cigarro",),
     "garagem": ("veiculo", "veiculos", "vaga", "vagas", "estacionamento"),
     "gato": ("animal", "animais", "pet", "estimacao"),
     "horario": ("horas", "hora", "periodo", "periodos", "funciona", "funcionamento"),

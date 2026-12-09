@@ -133,6 +133,23 @@ var/                         # bancos SQLite do modo uv run (fora do Git)
 
 > **Convenção de idioma:** toda a documentação permanece em português (PT-BR), enquanto todo o código, módulos, ferramentas (`tools`), testes e contratos internos são escritos em inglês (EN), preservando em português apenas o contrato externo exigido pelo avaliador (rotas HTTP, chaves JSON da API, comandos CLI e arquivos em `dados/`).
 
+## Nomes nos docs e no código
+
+Os exemplos dos design docs e FDDs usam nomes em português da fase de desenho. O código segue o inglês (`AGENTS.md`). Em caso de dúvida, valem estes:
+
+| Nos docs | No código |
+| --- | --- |
+| `listar_areas`, `verificar_disponibilidade` | `list_areas`, `check_availability` |
+| `reservar_area`, `cancelar_reserva`, `listar_minhas_reservas` | `reserve_area`, `cancel_reservation`, `list_my_reservations` |
+| `autorizar_visitante`, `listar_meus_visitantes` | `authorize_visitor`, `list_my_visitors` |
+| `consultar_regulamento` (parâmetro `pergunta`) | `search_regulation` (parâmetro `query`) |
+| parâmetros `data`, `nome` | `date`, `name` |
+| `apartamento_da_sessao`, `ferramenta_segura` | `get_session_apartment`, `safe_tool` |
+| `criar_reserva`, `area_livre`, `Indisponivel` | `create_reservation`, `is_area_available`, `Unavailable` |
+| `NAO_ENCONTREI_RESERVA`, `DATA_INDISPONIVEL`, `SESSAO_INVALIDA` | `RESERVATION_NOT_FOUND_MSG`, `DATE_UNAVAILABLE_MSG`, `INVALID_SESSION_MSG` |
+
+A API continua falando português: na pendência, `acao` é `reservar_area` ou `autorizar_visitante`, e `detalhes` usa `area`, `data`, `taxa` e `nome`.
+
 ## Pontos em aberto
 
 - Data-limite de entrega (não aparece no enunciado).

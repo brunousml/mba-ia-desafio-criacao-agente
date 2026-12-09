@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
 from typing import Any
 
@@ -12,13 +11,15 @@ from aurora.application.use_cases.validation import validate_iso_date, validate_
 from aurora.application.use_cases.visitors import AuthorizeVisitor, ListMyVisitors
 from aurora.domain.exceptions import SessionMissingApartmentError
 from aurora.domain.ports import CondominiumRepository
-from aurora.infrastructure.adk.tools.context import get_session_apartment, safe_tool
+from aurora.infrastructure.adk.tools.context import (
+    get_session_apartment,
+    log_tool,
+    safe_tool,
+)
 from aurora.infrastructure.adk.tools.messages import (
     INVALID_DATE_MSG,
     INVALID_VISITOR_NAME_MSG,
 )
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -61,15 +62,15 @@ def build_visitor_tools(repository: CondominiumRepository) -> VisitorToolSet:
         apartment = get_session_apartment(tool_context)
         outcome = authorize_visitor_uc.execute(apartment, name, date)
         if outcome.status == "invalid_name":
+            log_tool("authorize_visitor", "erro", tool_context, apartment)
             return {"status": "erro", "mensagem": INVALID_VISITOR_NAME_MSG}
         if outcome.status == "invalid_date":
+            log_tool("authorize_visitor", "erro", tool_context, apartment)
             return {"status": "erro", "mensagem": INVALID_DATE_MSG}
         if outcome.visitor is None:
+            log_tool("authorize_visitor", "erro", tool_context, apartment)
             return {"status": "erro", "mensagem": INVALID_VISITOR_NAME_MSG}
-        logger.info(
-            "tool.executada tool=authorize_visitor status=autorizada apartamento=%s",
-            apartment,
-        )
+        log_tool("authorize_visitor", "autorizada", tool_context, apartment)
         return {
             "status": "autorizada",
             "nome": outcome.visitor.name,
@@ -81,10 +82,7 @@ def build_visitor_tools(repository: CondominiumRepository) -> VisitorToolSet:
         """List authorized visitors belonging to the current session apartment."""
         apartment = get_session_apartment(tool_context)
         visitors = list_my_visitors_uc.execute(apartment)
-        logger.info(
-            "tool.executada tool=list_my_visitors status=ok apartamento=%s",
-            apartment,
-        )
+        log_tool("list_my_visitors", "ok", tool_context, apartment)
         return {
             "status": "ok",
             "visitantes": [{"nome": item.name, "data": item.date} for item in visitors],

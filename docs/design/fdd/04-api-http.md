@@ -248,7 +248,7 @@ Ordenados por `(data, nome)`. Apartamento inexistente → `200 []`.
 
 Não chama o modelo nem o banco: serve para o orquestrador saber que o processo está de pé, não para testar o Gemini. Usada pelo `healthcheck` do Compose e, no Kubernetes, por `readinessProbe` e `livenessProbe`.
 
-### 5.7 Schemas (`src/aurora/api/schemas.py`)
+### 5.7 Schemas (`src/aurora/interfaces/http/schemas.py`)
 
 ```python
 class CriarSessao(BaseModel):
@@ -289,7 +289,7 @@ Campos extras na entrada são ignorados (padrão do Pydantic), para não reprova
 
 | Comando | Efeito |
 | --- | --- |
-| `aurora-api` | `uvicorn.run("aurora.api.main:app", host=os.getenv("AURORA_HOST", "127.0.0.1"), port=8000, workers=1, reload=False, timeout_graceful_shutdown=55)` |
+| `aurora-api` | `uvicorn.run("aurora.interfaces.http.app:app", host=os.getenv("AURORA_HOST", "127.0.0.1"), port=8000, workers=1, reload=False, timeout_graceful_shutdown=55)` |
 | `aurora-restaurar` | Ver [design/02](../02-g3-persistencia.md) |
 
 Como rodar cada um:

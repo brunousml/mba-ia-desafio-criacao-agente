@@ -39,7 +39,7 @@ E uma decisão de segurança atravessa tudo: **quem decide se uma ação pede co
 **Entra**
 
 - Confirmação condicional em `reservar_area` (taxa > 0 e data livre) e incondicional em `autorizar_visitante`.
-- `src/aurora/api/confirmacoes.py`: `confirmacoes_pendentes`, `traduzir`, `montar_resposta`, `verificar_retomada`.
+- `src/aurora/interfaces/http/confirmations.py`: `confirmacoes_pendentes`, `traduzir`, `montar_resposta`, `verificar_retomada`.
 - Lógica da rota `POST /sessoes/{id}/confirmacoes` (contrato HTTP completo em [FDD 04](04-api-http.md#53-post-sessoessession_idconfirmacoes)).
 - Formato do objeto de pendência.
 
@@ -72,6 +72,8 @@ flowchart TD
 ```
 
 `autorizar_visitante` é mais simples: valida nome e data e **sempre** pede confirmação, mesmo que o morador escreva "já estou confirmando aqui". Autorizar o mesmo visitante na mesma data de novo é idempotente na gravação (`UNIQUE (apartamento, nome, data)`), mas ainda pede confirmação, porque é uma liberação de acesso.
+
+Como defesa em profundidade, o corpo de `reserve_area` também não grava área com taxa sem `tool_confirmation.confirmed`: se a data estiver livre, devolve `status: erro` pedindo a confirmação; se estiver ocupada, `indisponivel`.
 
 ### 4.2 Duas formas de implementar a pausa (decisão: Opção A)
 
@@ -212,7 +214,7 @@ O enunciado deixa `acao` e os nomes em `detalhes` livres; os passos 7 e 11 exige
 
 `autorizar_visitante`: `autorizada` (`nome`, `data`), `negada`, `erro`.
 
-### 5.4 Interfaces internas (`src/aurora/api/confirmacoes.py`)
+### 5.4 Interfaces internas (`src/aurora/interfaces/http/confirmations.py`)
 
 ```python
 @dataclass(frozen=True)
@@ -248,7 +250,7 @@ Confirmado no spike (ADK 2.2.0): os campos em `adk_request_confirmation.args` es
 | Forma da pausa | `tools/*.py` | Opção A ou B | Saída do spike |
 | Retomada do `App` | `runtime.py` | `resumability_config=None` (desligada) | Decisão do spike (ADK 2.2.0): passa S-1 a S-8 sem warning experimental |
 | Bloqueios de transferência | `agentes/*.py` | `disallow_transfer_to_parent=False`, `disallow_transfer_to_peers=False` | Decisão do spike: com `True`, a confirmação falha silenciosamente em ADK 2.2.0 |
-| `hint` da confirmação | `tools/*.py` | "Reservar {nome da área} em {data} (taxa R$ {taxa})" / "Autorizar a entrada de {nome} em {data}" | Texto para humanos; a API não depende dele |
+| `hint` da confirmação | texto padrão do ADK (a Opção A não permite personalizar); desejado no desenho | "Reservar {nome da área} em {data} (taxa R$ {taxa})" / "Autorizar a entrada de {nome} em {data}" | Texto para humanos; a API não depende dele |
 
 Validações recomendadas no corpo da rota: `id` como string não vazia; `confirmado` como `StrictBool` (só `true` ou `false` em JSON; `"true"` ou `1` viram `422`, para não aprovar por coerção de tipo).
 
@@ -311,7 +313,7 @@ Compatibilidade de modelo: a confirmação foi desenhada para o Gemini. Com Olla
 
 ## 10. Critérios de aceitação técnicos
 
-- [ ] Spike: S-1 a S-5, S-7 e S-8 passam com `DatabaseSessionService` em SQLite; tabela de saída de [design/01](../01-spike-confirmacao.md) preenchida e este FDD atualizado.
+- [x] Spike: S-1 a S-5, S-7 e S-8 passam com `DatabaseSessionService` em SQLite; tabela de saída de [design/01](../01-spike-confirmacao.md) preenchida e este FDD atualizado.
 - [ ] `montar_resposta` é o único lugar do código com `"adk_request_confirmation"` sendo **escrito** (checado por `grep`).
 - [ ] Teste de unidade de `confirmacoes_pendentes` com eventos gravados de uma sessão real: pedido sem resposta → 1 pendência; pedido com resposta → 0.
 - [ ] Reservar quadra (taxa 0) não gera pendência; cancelar não gera pendência (passos 5 e 6).

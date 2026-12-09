@@ -23,7 +23,8 @@ class AvailabilityOutcome:
 class ReserveAreaOutcome:
     """Result of attempting to create a reservation."""
 
-    status: str  # "created" | "unavailable" | "invalid_area" | "invalid_date"
+    status: str
+    # "created" | "unavailable" | "confirmation_required" | "invalid_area" | "invalid_date"
     area: Area | None = None
     date: str | None = None
     reservation: Reservation | None = None
@@ -89,7 +90,15 @@ class ReserveArea:
 
         return self._repository.is_area_available(area.id, valid_date)
 
-    def execute(self, apartment: str, raw_area: str, raw_date: str) -> ReserveAreaOutcome:
+    def execute(
+        self,
+        apartment: str,
+        raw_area: str,
+        raw_date: str,
+        *,
+        confirmed: bool = False,
+    ) -> ReserveAreaOutcome:
+        """Create the reservation. A paid area is never written without confirmed=True (G1)."""
         area = normalize_area(raw_area, self._repository.list_areas())
         if area is None:
             return ReserveAreaOutcome(status="invalid_area")
@@ -97,6 +106,13 @@ class ReserveArea:
         valid_date = validate_iso_date(raw_date)
         if valid_date is None:
             return ReserveAreaOutcome(status="invalid_date", area=area)
+
+        if area.fee > 0 and not confirmed:
+            if self._repository.is_area_available(area.id, valid_date):
+                status = "confirmation_required"
+            else:
+                status = "unavailable"
+            return ReserveAreaOutcome(status=status, area=area, date=valid_date)
 
         result = self._repository.create_reservation(apartment, area.id, valid_date)
         if isinstance(result, Unavailable):

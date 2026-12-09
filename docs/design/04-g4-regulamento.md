@@ -76,7 +76,7 @@ def consultar_regulamento(pergunta: str) -> dict:
 | T-G4-02 | 1 | Busca em duas etapas + sinônimos |
 | T-G4-03 | 1 | Bateria de perguntas (com variações de redação) → capítulo esperado; inclui "Até que horas a piscina funciona aos domingos?" → Cap. IV, Art. 22 |
 | T-G4-04 | 2 | Tool `consultar_regulamento` |
-| T-G4-05 | 2 | Agente `regulamento` + `AgentTool` |
+| T-G4-05 | 3 | Agente `regulamento` + `AgentTool` |
 | T-G4-06 | 5 | Checagem no script: nenhum evento contém texto de artigo de outro capítulo; instruções do principal não contêm texto do regulamento |
 
 ## Critério de pronto

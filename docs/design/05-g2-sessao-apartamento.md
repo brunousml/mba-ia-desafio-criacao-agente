@@ -29,7 +29,7 @@
 - Nenhum agente usa `output_key` e nenhuma tool escreve em `state["apartamento"]` (checado no script, passo 15).
 - O modelo não escreve no state diretamente; só tools e `output_key` escrevem.
 
-### Helper único (`src/aurora/tools/contexto.py`)
+### Helper único (`src/aurora/infrastructure/adk/tools/context.py`)
 
 ```python
 class SessaoSemApartamento(Exception): ...

@@ -6,6 +6,7 @@ from aurora.infrastructure.adk.tools.context import (
     safe_tool,
 )
 from aurora.infrastructure.adk.tools.messages import (
+    CONFIRMATION_REQUIRED_MSG,
     DATE_UNAVAILABLE_MSG,
     INVALID_AREA_MSG,
     INVALID_DATE_MSG,
@@ -23,6 +24,7 @@ from aurora.infrastructure.adk.tools.visitors import VisitorToolSet, build_visit
 
 __all__ = [
     "APARTMENT_STATE_KEY",
+    "CONFIRMATION_REQUIRED_MSG",
     "DATE_UNAVAILABLE_MSG",
     "INVALID_AREA_MSG",
     "INVALID_DATE_MSG",

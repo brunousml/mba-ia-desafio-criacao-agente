@@ -1,0 +1,278 @@
+[
+  {
+    "content": {
+      "parts": [
+        {
+          "text": "Reserve o salão de festas para 2030-04-20."
+        }
+      ],
+      "role": "user"
+    },
+    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "author": "user",
+    "actions": {
+      "stateDelta": {},
+      "artifactDelta": {},
+      "requestedAuthConfigs": {},
+      "requestedToolConfirmations": {}
+    },
+    "nodeInfo": {
+      "path": ""
+    },
+    "id": "1d4166f8-cf99-43d8-93b2-b93c403e27a1",
+    "timestamp": 1796855097.955722
+  },
+  {
+    "content": {
+      "parts": [
+        {
+          "functionCall": {
+            "id": "adk-2670c958-988e-4a25-9b19-52bd7c34bb65",
+            "args": {
+              "agent_name": "reservas"
+            },
+            "name": "transfer_to_agent"
+          }
+        }
+      ],
+      "role": "model"
+    },
+    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "author": "aurora",
+    "actions": {
+      "stateDelta": {},
+      "artifactDelta": {},
+      "requestedAuthConfigs": {},
+      "requestedToolConfirmations": {}
+    },
+    "nodeInfo": {
+      "path": "aurora@1"
+    },
+    "longRunningToolIds": [],
+    "id": "848e7e45-37cf-4352-8fa9-420d6b2b33c4",
+    "timestamp": 1796855097.978326
+  },
+  {
+    "content": {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "adk-2670c958-988e-4a25-9b19-52bd7c34bb65",
+            "name": "transfer_to_agent",
+            "response": {
+              "result": null
+            }
+          }
+        }
+      ],
+      "role": "user"
+    },
+    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "author": "aurora",
+    "actions": {
+      "stateDelta": {},
+      "artifactDelta": {},
+      "transferToAgent": "reservas",
+      "requestedAuthConfigs": {},
+      "requestedToolConfirmations": {}
+    },
+    "nodeInfo": {
+      "path": "aurora@1"
+    },
+    "id": "dca43b78-d436-492a-9b23-4a4588a2212e",
+    "timestamp": 1796855097.981508
+  },
+  {
+    "content": {
+      "parts": [
+        {
+          "functionCall": {
+            "id": "adk-15e34565-c233-4d05-8243-8baf10a6965c",
+            "args": {
+              "area": "salao-de-festas",
+              "date": "2030-04-20"
+            },
+            "name": "reserve_area"
+          }
+        }
+      ],
+      "role": "model"
+    },
+    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "author": "reservas",
+    "actions": {
+      "stateDelta": {},
+      "artifactDelta": {},
+      "requestedAuthConfigs": {},
+      "requestedToolConfirmations": {}
+    },
+    "nodeInfo": {
+      "path": "aurora@1/reservas@1"
+    },
+    "longRunningToolIds": [],
+    "id": "b1cd3f39-b709-41ab-977c-53936d33fb4b",
+    "timestamp": 1796855097.987371
+  },
+  {
+    "content": {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "adk-15e34565-c233-4d05-8243-8baf10a6965c",
+            "name": "reserve_area",
+            "response": {
+              "error": "This tool call requires confirmation, please approve or reject."
+            }
+          }
+        }
+      ],
+      "role": "user"
+    },
+    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "author": "reservas",
+    "actions": {
+      "skipSummarization": true,
+      "stateDelta": {},
+      "artifactDelta": {},
+      "requestedAuthConfigs": {},
+      "requestedToolConfirmations": {
+        "adk-15e34565-c233-4d05-8243-8baf10a6965c": {
+          "hint": "Please approve or reject the tool call reserve_area() by responding with a FunctionResponse with an expected ToolConfirmation payload.",
+          "confirmed": false
+        }
+      }
+    },
+    "nodeInfo": {
+      "path": "aurora@1/reservas@1"
+    },
+    "id": "4c9b3d55-9de5-4810-b2f8-32684ec3273a",
+    "timestamp": 1796855097.990909
+  },
+  {
+    "content": {
+      "parts": [
+        {
+          "functionCall": {
+            "id": "adk-0b60595a-db4b-49dd-afc3-61857028bffb",
+            "args": {
+              "originalFunctionCall": {
+                "id": "adk-15e34565-c233-4d05-8243-8baf10a6965c",
+                "args": {
+                  "area": "salao-de-festas",
+                  "date": "2030-04-20"
+                },
+                "name": "reserve_area"
+              },
+              "toolConfirmation": {
+                "hint": "Please approve or reject the tool call reserve_area() by responding with a FunctionResponse with an expected ToolConfirmation payload.",
+                "confirmed": false
+              }
+            },
+            "name": "adk_request_confirmation"
+          }
+        }
+      ],
+      "role": "user"
+    },
+    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "author": "reservas",
+    "actions": {
+      "stateDelta": {},
+      "artifactDelta": {},
+      "requestedAuthConfigs": {},
+      "requestedToolConfirmations": {}
+    },
+    "nodeInfo": {
+      "path": "aurora@1/reservas@1"
+    },
+    "longRunningToolIds": [
+      "adk-0b60595a-db4b-49dd-afc3-61857028bffb"
+    ],
+    "id": "376f563e-8c4c-4e24-bc68-7167706051f3",
+    "timestamp": 1796855097.991072
+  },
+  {
+    "content": {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "adk-0b60595a-db4b-49dd-afc3-61857028bffb",
+            "name": "adk_request_confirmation",
+            "response": {
+              "confirmed": true
+            }
+          }
+        }
+      ],
+      "role": "user"
+    },
+    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "author": "user",
+    "actions": {
+      "stateDelta": {},
+      "artifactDelta": {},
+      "requestedAuthConfigs": {},
+      "requestedToolConfirmations": {}
+    },
+    "nodeInfo": {
+      "path": ""
+    },
+    "id": "3e7abc11-ca3e-4df7-b5a4-8a5415c872f9",
+    "timestamp": 1796855097.999403
+  },
+  {
+    "content": {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "adk-15e34565-c233-4d05-8243-8baf10a6965c",
+            "name": "reserve_area",
+            "response": {
+              "status": "criada",
+              "codigo": "RSV-HNRUDH",
+              "area": "salao-de-festas",
+              "data": "2030-04-20"
+            }
+          }
+        }
+      ],
+      "role": "user"
+    },
+    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "author": "reservas",
+    "actions": {
+      "stateDelta": {},
+      "artifactDelta": {},
+      "requestedAuthConfigs": {},
+      "requestedToolConfirmations": {}
+    },
+    "nodeInfo": {
+      "path": "aurora@1/reservas@1"
+    },
+    "id": "4cfbf560-83ca-4d7c-9c80-0b790f2c3a23",
+    "timestamp": 1796855098.002664
+  },
+  {
+    "content": {
+      "parts": [
+        {
+          "text": "ok"
+        }
+      ],
+      "role": "model"
+    },
+    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "author": "reservas",
+    "actions": {
+      "stateDelta": {},
+      "artifactDelta": {},
+      "requestedAuthConfigs": {},
+      "requestedToolConfirmations": {}
+    },
+    "nodeInfo": {
+      "path": "aurora@1/reservas@1"
+    },
+    "id": "7ada3212-30df-4149-a9d1-c165ede9df11",
+    "timestamp": 1796855098.006684
+  }
+]

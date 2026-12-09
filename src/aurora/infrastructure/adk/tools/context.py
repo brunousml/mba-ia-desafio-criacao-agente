@@ -31,6 +31,23 @@ def get_session_apartment(tool_context: ToolContext) -> str:
     return apartment.strip()
 
 
+def session_id_of(tool_context: object) -> str:
+    """Best-effort session id for log correlation."""
+    session = getattr(tool_context, "session", None)
+    return str(getattr(session, "id", "-"))
+
+
+def log_tool(tool: str, status: str, tool_context: object, apartment: str) -> None:
+    """Emit the `tool.executada` line (never free-text arguments or listing results)."""
+    logger.info(
+        "tool.executada tool=%s status=%s session_id=%s apartamento=%s",
+        tool,
+        status,
+        session_id_of(tool_context),
+        apartment,
+    )
+
+
 def safe_tool[**P](func: Callable[P, dict[str, Any]]) -> Callable[P, dict[str, Any]]:
     """Convert fail-closed session and transient lock errors into tool dicts.
 
@@ -43,7 +60,11 @@ def safe_tool[**P](func: Callable[P, dict[str, Any]]) -> Callable[P, dict[str, A
         try:
             return func(*args, **kwargs)
         except SessionMissingApartmentError:
-            logger.error("tool.sessao_sem_apartamento tool=%s", func.__name__)
+            logger.error(
+                "tool.sessao_sem_apartamento tool=%s session_id=%s",
+                func.__name__,
+                session_id_of(kwargs.get("tool_context")),
+            )
             return {"status": "erro", "mensagem": INVALID_SESSION_MSG}
         except DatabaseLockTimeoutError:
             logger.warning("tool.erro_temporario tool=%s", func.__name__)

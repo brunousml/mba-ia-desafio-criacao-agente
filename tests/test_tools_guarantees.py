@@ -21,6 +21,7 @@ from aurora.application.use_cases.restore_data import RestoreCondominiumData
 from aurora.domain.entities import Reservation, Unavailable
 from aurora.domain.exceptions import DatabaseLockTimeoutError
 from aurora.infrastructure.adk.tools import (
+    CONFIRMATION_REQUIRED_MSG,
     INVALID_SESSION_MSG,
     TEMPORARY_ERROR_MSG,
     build_regulation_tools,
@@ -505,3 +506,41 @@ def test_safe_tool_maps_database_lock_timeout_to_temporary_error() -> None:
         raise DatabaseLockTimeoutError("locked")
 
     assert failing_tool() == {"status": "erro_temporario", "mensagem": TEMPORARY_ERROR_MSG}
+
+
+@pytest.mark.integracao
+def test_g1_paid_area_is_never_written_without_approved_confirmation(tmp_db: Path) -> None:
+    """The tool body refuses a paid write even if the ADK gate was skipped (stale check)."""
+    repo = SqlAlchemyCondominiumRepository(tmp_db)
+    try:
+        res_tools = build_reservation_tools(repo)
+        before = _count_rows(tmp_db)
+
+        for confirmed in (None, False):
+            ctx: Any = FakeToolContext("101", confirmed=confirmed)
+            result = res_tools.reserve_area.func(
+                area="salao-de-festas", date="2030-10-10", tool_context=ctx
+            )
+            assert result == {"status": "erro", "mensagem": CONFIRMATION_REQUIRED_MSG}
+
+        assert _count_rows(tmp_db) == before
+    finally:
+        repo.dispose()
+
+
+@pytest.mark.integracao
+def test_tool_logs_carry_session_id(tmp_db: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """FDD 01 §8: tool.executada logs correlate with the session."""
+    repo = SqlAlchemyCondominiumRepository(tmp_db)
+    try:
+        ctx: Any = FakeToolContext("101")
+        ctx.session = SimpleNamespace(id="sess-123")
+        with caplog.at_level("INFO"):
+            build_reservation_tools(repo).list_my_reservations.func(tool_context=ctx)
+            build_reservation_tools(repo).cancel_reservation.func(
+                area="piscina", date="2030-01-01", tool_context=ctx
+            )
+        assert "tool=list_my_reservations status=ok session_id=sess-123" in caplog.text
+        assert "tool=cancel_reservation status=erro session_id=sess-123" in caplog.text
+    finally:
+        repo.dispose()

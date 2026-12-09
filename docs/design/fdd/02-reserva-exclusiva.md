@@ -144,7 +144,7 @@ CREATE TABLE IF NOT EXISTS codigos_emitidos (
 
 Esquema completo em [design/02](../02-g3-persistencia.md).
 
-### 5.2 Repositório (`src/aurora/db/repositorio.py`)
+### 5.2 Repositório (`src/aurora/infrastructure/persistence/repository.py`)
 
 ```python
 @dataclass(frozen=True)
@@ -261,12 +261,12 @@ Compatibilidade: container Linux com o banco num volume nomeado do Docker (ou, f
 
 ## 10. Critérios de aceitação técnicos
 
-- [ ] Inserir à mão uma segunda reserva `ativa` para a mesma área e data no SQLite é recusado pelo índice.
-- [ ] Teste do repositório com **threads**: 2 (e depois 10) threads chamando `criar_reserva` para a mesma área e data → exatamente uma `Reserva`, o resto `Indisponivel`, uma linha ativa. Roda 100 vezes seguidas sem falha nem `database is locked`.
-- [ ] Cancelar e reservar de novo a mesma área e data funciona; a nova reserva tem código diferente.
-- [ ] Criar reserva, rodar `aurora-restaurar`, criar outra: o código novo não repete nenhum anterior.
-- [ ] Uma `IntegrityError` de chave estrangeira (apartamento inexistente passado direto ao repositório) **não** vira `Indisponivel`.
-- [ ] `PRAGMA journal_mode` devolve `wal` nos dois arquivos depois da subida.
+- [x] Inserir à mão uma segunda reserva `ativa` para a mesma área e data no SQLite é recusado pelo índice.
+- [x] Teste do repositório com **threads**: 2 (e depois 10) threads chamando `criar_reserva` para a mesma área e data → exatamente uma `Reserva`, o resto `Indisponivel`, uma linha ativa. Roda 100 vezes seguidas sem falha nem `database is locked`.
+- [x] Cancelar e reservar de novo a mesma área e data funciona; a nova reserva tem código diferente.
+- [x] Criar reserva, rodar `aurora-restaurar`, criar outra: o código novo não repete nenhum anterior.
+- [x] Uma `IntegrityError` de chave estrangeira (apartamento inexistente passado direto ao repositório) **não** vira `Indisponivel`.
+- [x] `PRAGMA journal_mode` devolve `wal` nos dois arquivos depois da subida.
 - [ ] Passo 14 pela API: duas aprovações com `asyncio.gather`, dois `200`, soma de reservas do salão em 2030-05-11 entre 101 e 201 igual a 1, sem erro no log.
 
 ## 11. Riscos e mitigação

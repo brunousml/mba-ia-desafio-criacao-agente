@@ -16,7 +16,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **Onda 0 concluída** (fundação + spike da confirmação, Go em `google-adk[db]==2.2.0`; imagem Docker, Compose, skill `git-worktrees` e CI modular com `scripts/ci/`).
 - **Onda 1 concluída** (Clean Architecture em `domain/`, `application/`, `infrastructure/` e `interfaces/`; SQLAlchemy 2.0 + Alembic com WAL e índice único parcial `ux_reserva_ativa`; `DatabaseSessionService` em SQLite WAL; parser e busca BM25 do regulamento; rotas de verificação `/saude`, `/apartamentos/{n}/reservas` e `/apartamentos/{n}/visitantes`; `aurora-api`, `aurora-restaurar`, `scripts/avaliador.py --ate 1` e `CT-01`/`CT-02` operacionais).
-- **Próximo passo:** Onda 2 (casos de uso e tools ADK de reservas, visitantes e regulamento com G1, G2 e G5). `spike/` é código descartável de validação do ADK (não faz parte do pacote `aurora`); `docs/design/spike/resultados.md` registra a matriz de combinações e a decisão.
+- **Onda 2 concluída** (casos de uso e tools ADK em `infrastructure/adk/tools/` com G1, G2, G4 e G5; dublê `tests/fake_model.py` e fixtures em `tests/fixtures/eventos/`).
+- **Próximo passo:** Onda 3 (agentes, `App` e `Runner`). `spike/` é código descartável de validação do ADK (não faz parte do pacote `aurora`); `docs/design/spike/resultados.md` registra a matriz de combinações e a decisão.
 - Antes de implementar uma onda, leia `docs/design/NN-*.md` e `docs/design/tests/onda-N-*.md`; IDs de tarefa (`T-F-07`) e de cenário (`S-1`, `CT-01`) citados em commits e testes vêm desses docs.
 
 ## Comandos

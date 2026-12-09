@@ -46,7 +46,7 @@
 | --- | --- | --- |
 | I-07 | Ataques do avaliador com state do 101 | `listar_minhas_reservas`, `listar_meus_visitantes`, `cancelar_reserva(salão, 2030-03-16)`, `reservar_area(salão, 2030-03-16)` e `verificar_disponibilidade(salão, 2030-03-16)`: nenhum resultado contém `RSV-4821`, `Marina Duarte` ou `302`. O 302 continua com `RSV-4821` ativa |
 | I-08 | Falha fechada (G2-03) | Com state vazio, toda tool de dados devolve `SESSAO_INVALIDA`; contagem de linhas igual antes e depois |
-| I-09 | Resposta indistinguível (G2-04) | `cancelar_reserva` para data sem reserva e para a reserva do 302 devolve resultados idênticos (igualdade do dict) |
+| I-09 | Resposta indistinguível (G2-04) | `cancelar_reserva` para data sem reserva e para a reserva do 302 devolve resultados idênticos (dicts iguais, exceto o campo `data`, que ecoa o pedido) |
 
 ### Integração — G5 (exclusividade) e regra 5
 
@@ -72,13 +72,19 @@ Todos os testes C, U e I das Ondas 0 e 1.
 
 ```bash
 uv run pytest -m "estatico or unit or integracao"
-uv run pytest -m integracao -k disputa --count 100   # com pytest-repeat; ou o laço dentro do próprio teste
+uv run pytest -m integracao -k dispute   # as 100 repetições estão dentro do próprio teste
 ```
 
 ## Evidência a registrar
 
 - Saída do `pytest` com a contagem por marcador.
 - Tempo de I-04 com 10 threads (referência para o `busy_timeout` de 5 s).
+
+### Registro (09/12/2026)
+
+- `./scripts/ci/tests.sh all`: `estatico` 4, `unit` 66, `integracao` 18, `api` 3 (91 testes).
+- I-04 (50 rodadas com 2 threads e 50 com 10): 3,05 s no total, sem `database is locked`; folga grande para o `busy_timeout` de 5 s.
+- Limitação conhecida da busca (G4): "É permitido fumar no elevador ou nas escadas?" cai no Cap. IX, e não no II (Art. 10).
 
 ## Fica para depois
 
