@@ -29,9 +29,9 @@
 
 Plano B do spike: `regulamento` também por transferência.
 
-### Bloqueios de transferência **[spike]**
+### Bloqueios de transferência (decisão do spike)
 
-Hipótese de partida: `disallow_transfer_to_parent=True` e `disallow_transfer_to_peers=True` nos especialistas. Assim cada mensagem nova volta ao principal, que redistribui (R1-04: passo 11 em `visitantes`, passo 12 é regulamento). O spike confirma se, com isso, a resposta da confirmação ainda chega ao especialista que pediu. Se não chegar, liberar a volta ao principal e instruir o especialista a devolver quando o assunto não for dele.
+**Bloqueios desligados** (`disallow_transfer_to_parent=False`, `disallow_transfer_to_peers=False`) nos especialistas. No spike com ADK 2.2.0, `disallow_transfer_to_parent=True` causou falha silenciosa na retomada de confirmação (o `Runner` escolhia o `principal` antes de anexar o `FunctionResponse`). Com os bloqueios desligados, S-1 a S-8 passam; os especialistas são instruídos a transferir de volta ao `principal` quando o assunto não for deles (S-6).
 
 ### Instruções (princípios)
 
@@ -46,7 +46,7 @@ Nenhuma instrução contém texto do regulamento nem dados de apartamentos. As f
 ### Runtime (`src/aurora/runtime.py`)
 
 ```python
-app = App(name="aurora", root_agent=principal, resumability_config=...)   # [spike]
+app = App(name="aurora", root_agent=principal, resumability_config=None)  # confirmado no spike (ADK 2.2.0)
 session_service = DatabaseSessionService(db_url=...)                         # ver 02
 runner = Runner(app=app, session_service=session_service)
 ```

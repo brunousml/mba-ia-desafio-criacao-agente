@@ -127,5 +127,5 @@ var/                   # bancos SQLite do modo uv run (fora do Git)
 ## Pontos em aberto
 
 - Data-limite de entrega (não aparece no enunciado).
-- ID exato do Gemini Flash-Lite no AI Studio (Onda 0).
+- ~~ID exato do Gemini Flash-Lite no AI Studio~~ Resolvido na Onda 0: `gemini-3.1-flash-lite-preview` (ver [spike/resultados.md](spike/resultados.md)).
 - Todos os itens **[spike]** dos docs 01, 02, 06, 07 e 08.

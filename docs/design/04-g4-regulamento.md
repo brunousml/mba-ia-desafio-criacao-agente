@@ -62,7 +62,7 @@ def consultar_regulamento(pergunta: str) -> dict:
 ### Agente e isolamento
 
 - Agente `regulamento` com só essa tool. Instrução: responder apenas com base nos artigos devolvidos, citar o número do artigo, dizer que não encontrou quando for o caso.
-- Acionado pelo principal como `AgentTool` (decisão de 08/12). Hipótese: os eventos internos do `AgentTool` (inclusive o resultado da tool) não entram na sessão do morador, só a resposta final **[spike S-7]**.
+- Acionado pelo principal como `AgentTool` (decisão de 08/12, confirmada no spike S-7): os eventos internos do `AgentTool` (incluindo chamadas e resultados de `consultar_regulamento`) não entram na sessão do morador — apenas a chamada e a resposta final do `AgentTool`.
 - Duas camadas de defesa: mesmo que o resultado da tool entre na sessão (plano B do spike), ele só traz artigos de um capítulo.
 - O principal não tem nada do regulamento nas instruções; ele só sabe que existe um especialista para dúvidas de regras.
 

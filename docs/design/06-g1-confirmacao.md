@@ -36,9 +36,7 @@ A decisão vem da taxa gravada em `areas`, não do modelo.
 
 ### Tools (`src/aurora/tools/reservas.py`, `visitantes.py`)
 
-Duas formas possíveis, a escolha sai do spike **[spike]**:
-
-**Opção A (preferida): `require_confirmation` com função.** O corpo da tool só roda depois da aprovação.
+Forma escolhida no spike (Opção A): **`require_confirmation` com função** (`FunctionTool`). O corpo da tool só roda depois da aprovação, e em caso de recusa o ADK devolve `{'error': 'This tool call is rejected.'}` ao modelo.
 
 ```python
 def precisa_confirmar(area: str, data: str, tool_context: ToolContext) -> bool:
@@ -75,7 +73,7 @@ def confirmacoes_pendentes(eventos) -> list[Pendencia]:
     return [p for i, p in pedidos.items() if i not in respondidos]
 ```
 
-`traduzir` lê a chamada original dentro dos argumentos **[spike: nomes dos campos]** e monta:
+`traduzir` lê `fc.args["originalFunctionCall"]` (`name`, `args`) e `fc.args["toolConfirmation"]` (`hint`) (camelCase, confirmado no spike) e monta:
 
 | Tool original | `acao` | `detalhes` |
 | --- | --- | --- |
@@ -91,7 +89,7 @@ POST /sessoes/{id}/confirmacoes {"id": "...", "confirmado": true}
 3. id ∉ confirmacoes_pendentes(sessao.events) → 409, nada executa
 4. new_message = Content(role="user", parts=[Part(function_response=FunctionResponse(
        id=id, name="adk_request_confirmation", response={"confirmed": confirmado}))])
-5. runner.run_async(..., new_message=new_message [, invocation_id=...])   [spike]
+5. runner.run_async(..., new_message=new_message)   # invocation_id resolvido automaticamente pelo ADK 2.2.0
 6. 200 {resposta, confirmacoes_pendentes recalculadas}
 ```
 

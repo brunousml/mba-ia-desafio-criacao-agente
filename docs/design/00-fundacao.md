@@ -57,7 +57,7 @@ Um `dataclass(frozen=True)` montado uma vez na subida a partir do ambiente (depo
 | --- | --- |
 | `LLM_PROVIDER` | `gemini` |
 | `GOOGLE_API_KEY` | (vazio; obrigatório com `gemini`) |
-| `GEMINI_MODEL` | `gemini-3.1-flash-lite` (ID a conferir no AI Studio) |
+| `GEMINI_MODEL` | `gemini-3.1-flash-lite-preview` (ID confirmado no spike; `gemini-3.1-flash-lite` também existe na conta, mas não foi testado) |
 | `OLLAMA_MODEL` | `qwen3.8:27b-mlx` |
 | `OLLAMA_API_BASE` | `http://localhost:11434` (no container: `http://host.docker.internal:11434`) |
 | `CONDOMINIO_DB` | `var/condominio.db` (no container: `/app/var/condominio.db`, no volume) |

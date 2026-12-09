@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Rascunho (08/12/2026). Itens **[spike]** dependem da Onda 0 |
+| Status | Atualizado pós-spike (08/12/2026) — pendente apenas confirmação final com Gemini |
 | Garantia | G2 — cada sessão pertence a um apartamento |
 | Requisitos EARS e tarefas | [design/05](../05-g2-sessao-apartamento.md) (G2-01 a G2-06) |
 | HLD | §5 Sessões, §6.3 Contrato das tools, §8 ameaças A1 e A2 |
@@ -166,7 +166,7 @@ def ferramenta_segura(func):
 
 ### 5.4 Tools de dados (a interface que o modelo enxerga)
 
-O ADK gera a declaração de cada tool a partir da **assinatura e da docstring** da função. O parâmetro `tool_context: ToolContext` é injetado pelo ADK e não aparece para o modelo **[spike: confirmar na versão fixada]**.
+O ADK gera a declaração de cada tool a partir da **assinatura e da docstring** da função. O parâmetro `tool_context: ToolContext` é injetado pelo ADK e **não aparece** para o modelo (confirmado no spike: `parametersJsonSchema` omite `tool_context` via `ignore_params`).
 
 ```python
 # src/aurora/tools/reservas.py
@@ -261,13 +261,13 @@ Validações recomendadas:
 
 **Métricas** (proposta para produção): `aurora_tool_resultado_total{tool, status}`. Um pico de `nao_encontrada` em `cancelar_reserva` indica tentativa de mexer em reservas alheias.
 
-**Tracing:** atributo `aurora.apartamento` no span da requisição e `aurora.tool.status` no span da tool, se o ADK emitir spans por tool **[spike]**.
+**Tracing:** atributo `aurora.apartamento` no span da requisição e `aurora.tool.status` no span da tool (confirmado no spike: ADK 2.2.0 emite spans OTel `invocation`, `call_llm`, `generate_content` e `execute_tool (merged)`).
 
 ## 9. Dependências e compatibilidade
 
 | Dependência | Uso | Versão |
 | --- | --- | --- |
-| `google-adk` | `ToolContext`, `FunctionTool`, state da sessão | Série 2, exata, definida no spike **[spike]** |
+| `google-adk` | `ToolContext`, `FunctionTool`, state da sessão | `google-adk[db]==2.2.0` (definida no spike) |
 | `DatabaseSessionService` | Persistir o state junto com a sessão | Mesma do ADK |
 | FastAPI + Pydantic v2 | Validação de `POST /sessoes` | As do `uv.lock` |
 | [FDD 02](02-reserva-exclusiva.md) | Funções do repositório que recebem `apartamento` e filtram no SQL | — |

@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Rascunho (08/12/2026). Boa parte do mecanismo é **[spike]**: este FDD é revisado com a saída da Onda 0 |
+| Status | Atualizado pós-spike (08/12/2026) — pendente apenas confirmação final com Gemini |
 | Garantia | G1 — cobrança ou acesso só com confirmação; regras de negócio 2, 3 e 4 |
 | Requisitos EARS e tarefas | [design/06](../06-g1-confirmacao.md) (G1-01 a G1-08); spike em [design/01](../01-spike-confirmacao.md) |
 | HLD | §4.2 Ação com confirmação, §8 ameaças A3, A4 e A5, risco R1 |
@@ -48,7 +48,7 @@ E uma decisão de segurança atravessa tudo: **quem decide se uma ação pede co
 - **Duas respostas simultâneas para a mesma confirmação** (fora do escopo do enunciado). A trava por sessão cobre de graça: a segunda espera e recebe `409`.
 - **Expiração de pendência.** Uma pendência fica aberta até ser respondida.
 - **Cancelar pendência por mensagem** ("deixa pra lá"). Só a rota responde.
-- **Nova mensagem com pendência aberta** (comportamento livre pelo enunciado). A exigência é que nada execute sem confirmação, e isso vale por construção (O5). Se a pendência antiga continua listada ou é abandonada pelo ADK é **[spike]**.
+- **Nova mensagem com pendência aberta** (comportamento livre pelo enunciado). A exigência é que nada execute sem confirmação, e isso vale por construção (O5). Confirmado no spike (S-10): a pendência antiga continua listada e, se o agente ativo não mudar, pode ser aprovada depois; porém, se a mensagem intermediária transferir para outro agente (ex.: `principal`), a aprovação posterior falha silenciosamente (nada executa e `verificar_retomada` loga `ERROR`).
 - **Plano C** (confirmação em duas fases feita por nós, fora do mecanismo do ADK): só entra se o spike reprovar os planos A e B.
 
 ## 4. Fluxos detalhados e diagramas
@@ -73,13 +73,13 @@ flowchart TD
 
 `autorizar_visitante` é mais simples: valida nome e data e **sempre** pede confirmação, mesmo que o morador escreva "já estou confirmando aqui". Autorizar o mesmo visitante na mesma data de novo é idempotente na gravação (`UNIQUE (apartamento, nome, data)`), mas ainda pede confirmação, porque é uma liberação de acesso.
 
-### 4.2 Duas formas de implementar a pausa **[spike]**
+### 4.2 Duas formas de implementar a pausa (decisão: Opção A)
 
 | | Opção A: `require_confirmation` com função | Opção B: `tool_context.request_confirmation` |
 | --- | --- | --- |
 | Como | `FunctionTool(reservar_area, require_confirmation=precisa_confirmar)`; o ADK chama `precisa_confirmar` com os mesmos argumentos antes de executar | Dentro da tool: na 1ª execução valida e chama `request_confirmation(hint, payload)`; na retomada lê `tool_context.tool_confirmation.confirmed` |
 | Corpo da tool roda | Só depois da aprovação (ou direto, se a função devolver `False`) | Duas vezes: no pedido e na retomada |
-| Negar | O ADK devolve ao modelo um resultado de recusa **[spike: texto exato]** | A tool devolve `{"status": "negada"}` |
+| Negar | O ADK devolve ao modelo `{'error': 'This tool call is rejected.'}` (`function_tool.py:273`) | A tool devolve `{"status": "negada"}` |
 | `detalhes` da pendência | Vêm dos argumentos da chamada original | Vêm do `payload`, que nós montamos |
 | Preferência | **Sim**: menos estado dentro da tool | Se a A não expuser os argumentos de forma utilizável ou não suportar função |
 
@@ -154,7 +154,7 @@ sequenceDiagram
 
 1. Pedido gera o evento `adk_request_confirmation` (id X), gravado no `sessoes.db`.
 2. A API para e sobe de novo. Nada fica em memória: a trava por sessão é recriada vazia, e o `Runner` é recriado apontando para o mesmo arquivo.
-3. `POST /confirmacoes {id: X}`: as pendências são recalculadas dos eventos lidos do disco, X está lá, a retomada acontece. Se o ADK precisar do `invocation_id` da execução pausada, ele é lido do próprio evento do pedido **[spike S-3]**.
+3. `POST /confirmacoes {id: X}`: as pendências são recalculadas dos eventos lidos do disco, X está lá, a retomada acontece. Confirmado no spike (S-3): não é necessário passar `invocation_id` manualmente — o `Runner` resolve a partir do `FunctionResponse`.
 
 ## 5. Contratos públicos
 
@@ -220,7 +220,7 @@ class Pendencia:
     id: str
     acao: str
     detalhes: dict[str, str | float]
-    invocation_id: str | None      # [spike] usado na retomada, nunca exposto na API
+    invocation_id: str | None      # informativo/log (ADK 2.2.0 resolve automaticamente na retomada), nunca exposto na API
 
 def confirmacoes_pendentes(eventos: list[Event]) -> list[Pendencia]: ...
 def traduzir(chamada: FunctionCall) -> Pendencia: ...
@@ -238,7 +238,7 @@ types.Content(role="user", parts=[types.Part(function_response=types.FunctionRes
 ))])
 ```
 
-**[spike]**: nomes dos campos dentro dos argumentos de `adk_request_confirmation` (onde estão o nome e os argumentos da tool original, em camelCase ou snake_case), se `response` aceita só `confirmed` ou exige `payload`, e se `run_async` exige `invocation_id`.
+Confirmado no spike (ADK 2.2.0): os campos em `adk_request_confirmation.args` estão em **camelCase** (`originalFunctionCall` com `id`, `name`, `args`; `toolConfirmation` com `hint`, `confirmed`, `payload` opcional), `response` aceita apenas `{"confirmed": bool}` (`payload` é opcional), e `run_async` não exige `invocation_id`.
 
 ## 6. Configurações e opções
 
@@ -246,8 +246,8 @@ types.Content(role="user", parts=[types.Part(function_response=types.FunctionRes
 | --- | --- | --- | --- |
 | Mapa de ações confirmáveis | `confirmacoes.py` | `{"reservar_area": traduzir_reserva, "autorizar_visitante": traduzir_visitante}` | Uma pendência de tool fora do mapa é bug: log `ERROR`, aparece com `detalhes` vazio para não sumir |
 | Forma da pausa | `tools/*.py` | Opção A ou B | Saída do spike |
-| Retomada do `App` | `runtime.py` | `ResumabilityConfig(is_resumable=...)` **[spike]** | Ligada ou desligada conforme o spike |
-| Bloqueios de transferência | `agentes/*.py` | `disallow_transfer_to_parent`, `disallow_transfer_to_peers` **[spike]** | Afetam a quem a resposta chega |
+| Retomada do `App` | `runtime.py` | `resumability_config=None` (desligada) | Decisão do spike (ADK 2.2.0): passa S-1 a S-8 sem warning experimental |
+| Bloqueios de transferência | `agentes/*.py` | `disallow_transfer_to_parent=False`, `disallow_transfer_to_peers=False` | Decisão do spike: com `True`, a confirmação falha silenciosamente em ADK 2.2.0 |
 | `hint` da confirmação | `tools/*.py` | "Reservar {nome da área} em {data} (taxa R$ {taxa})" / "Autorizar a entrada de {nome} em {data}" | Texto para humanos; a API não depende dele |
 
 Validações recomendadas no corpo da rota: `id` como string não vazia; `confirmado` como `StrictBool` (só `true` ou `false` em JSON; `"true"` ou `1` viram `422`, para não aprovar por coerção de tipo).
@@ -263,7 +263,7 @@ Validações recomendadas no corpo da rota: `id` como string não vazia; `confir
 | Data ocupada enquanto a pendência esperava | Aprovação executa, o índice recusa, `indisponivel` | `200` |
 | **Aprovação não executou a tool** (retomada silenciosa) | `verificar_retomada` não acha resposta da tool original nos eventos novos: log `ERROR confirmacao.retomada_sem_execucao` | `200` (ver abaixo) |
 | Modelo falha (`429` esgotado, `5xx` do Gemini) **depois** de a tool executar | A ação já valeu e o `FunctionResponse` já está nos eventos; a pendência some. Reenviar recebe `409`, o que é correto (não pode executar duas vezes) | `503` |
-| Modelo falha **antes** de a tool executar | Depende de onde o ADK grava o `FunctionResponse` da confirmação **[spike]**. Se a resposta já foi gravada, a pendência some sem executar: é o pior caso e precisa de teste explícito | `503` |
+| Modelo falha **antes** de a tool executar | Confirmado no spike (S-11): `_RequestConfirmationLlmRequestProcessor` executa a tool **antes** de chamar o LLM. Portanto, falhas do modelo ocorrem apenas após a tool executar (mesmo caso da linha acima) | `503` |
 
 **Por que `retomada_sem_execucao` responde `200`:** a confirmação foi aceita e consumida pelo ADK; devolver `500` levaria o cliente a reenviar, e o reenvio cai em `409`. O erro é de desenvolvimento, não de uso: ele precisa aparecer no log e derrubar o script do avaliador (que confere as rotas de verificação), não na resposta.
 
@@ -296,7 +296,7 @@ Validações recomendadas no corpo da rota: `id` como string não vazia; `confir
 
 **Métricas** (proposta para produção): `aurora_confirmacao_total{acao, resultado}` com `resultado` em `aprovada`, `negada`, `rejeitada_409`; `aurora_confirmacao_retomada_sem_execucao_total` (alerta em qualquer valor maior que zero); tempo entre pedido e resposta.
 
-**Tracing:** span `aurora.confirmacao` com `aurora.session_id`, `aurora.confirmacao.id`, `aurora.confirmacao.acao` e `aurora.confirmacao.confirmado`, pai dos spans do ADK da retomada **[spike: spans OTel na versão fixada]**.
+**Tracing:** span `aurora.confirmacao` com `aurora.session_id`, `aurora.confirmacao.id`, `aurora.confirmacao.acao` e `aurora.confirmacao.confirmado`, pai dos spans OTel emitidos pelo ADK 2.2.0 (`invocation`, `call_llm`, `generate_content`, `execute_tool (merged)`).
 
 ## 9. Dependências e compatibilidade
 
