@@ -27,10 +27,38 @@ ct01() {
     && erro "GOOGLE_API_KEY gravada na imagem" || ok "sem chave nas camadas"
 }
 
+ct02() {
+  echo "CT-02 subida pelo Compose"
+  docker compose run --rm api aurora-restaurar >/dev/null 2>&1 \
+    && ok "aurora-restaurar no container" || { erro "aurora-restaurar no container"; return; }
+
+  docker compose up -d --wait >/dev/null 2>&1 \
+    && ok "docker compose up -d --wait (healthy)" || { erro "docker compose up -d --wait"; return; }
+
+  local body
+  body=$(curl -fsS http://127.0.0.1:8000/apartamentos/101/reservas 2>/dev/null || true)
+  grep -q 'RSV-1377' <<<"$body" \
+    && ok "GET /apartamentos/101/reservas responde RSV-1377" || erro "GET /apartamentos/101/reservas falhou ($body)"
+
+  local port_out
+  port_out=$(docker compose port api 8000 2>/dev/null || true)
+  grep -q '^127\.0\.0\.1:8000$' <<<"$port_out" \
+    && ok "porta publicada apenas em 127.0.0.1:8000" || erro "porta inesperada: $port_out"
+
+  local wal_condo wal_sess
+  wal_condo=$(docker compose exec -T api python -c "import sqlite3; c=sqlite3.connect('/app/var/condominio.db'); print(c.execute('PRAGMA journal_mode').fetchone()[0])" 2>/dev/null || true)
+  wal_sess=$(docker compose exec -T api python -c "import sqlite3; c=sqlite3.connect('/app/var/sessoes.db'); print(c.execute('PRAGMA journal_mode').fetchone()[0])" 2>/dev/null || true)
+  [ "${wal_condo,,}" = "wal" ] && [ "${wal_sess,,}" = "wal" ] \
+    && ok "PRAGMA journal_mode = wal nos dois bancos" || erro "journal_mode inesperado (condo=$wal_condo, sess=$wal_sess)"
+
+  docker compose stop >/dev/null 2>&1 || true
+}
+
 alvos=("$@"); [ ${#alvos[@]} -eq 0 ] && alvos=(CT-01)
 for a in "${alvos[@]}"; do
   case "$a" in
     CT-01) ct01 ;;
+    CT-02) ct02 ;;
     *) echo "$a ainda não implementado (ondas seguintes)" ;;
   esac
 done

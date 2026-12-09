@@ -1,0 +1,64 @@
+"""SQLAlchemy 2.0 SQLite engine setup with WAL, busy_timeout, foreign keys, and BEGIN IMMEDIATE."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Connection, Engine, create_engine, event
+from sqlalchemy.orm import Session
+
+
+def sqlite_url(db_path: Path) -> str:
+    """Build a synchronous SQLite SQLAlchemy URL from a filesystem path."""
+    return f"sqlite:///{db_path.resolve()}"
+
+
+def create_sqlite_engine(db_path: Path) -> Engine:
+    """Create a SQLAlchemy Engine for SQLite configured with WAL, busy_timeout, and FK enforcement."""
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    engine = create_engine(
+        sqlite_url(db_path),
+        connect_args={"timeout": 5.0},
+        future=True,
+    )
+
+    @event.listens_for(engine, "connect")
+    def _on_connect(dbapi_conn: Any, _connection_record: Any) -> None:
+        # Disable pysqlite implicit transactions so SQLAlchemy emits explicit BEGIN / BEGIN IMMEDIATE.
+        dbapi_conn.isolation_level = None
+        cursor = dbapi_conn.cursor()
+        try:
+            cursor.execute("PRAGMA journal_mode = WAL;")
+            cursor.execute("PRAGMA busy_timeout = 5000;")
+            cursor.execute("PRAGMA foreign_keys = ON;")
+        finally:
+            cursor.close()
+
+    @event.listens_for(engine, "begin")
+    def _on_begin(conn: Connection) -> None:
+        if conn.info.get("immediate", False):
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+        else:
+            conn.exec_driver_sql("BEGIN")
+
+    return engine
+
+
+@contextmanager
+def session_scope(
+    engine: Engine,
+    *,
+    immediate: bool = False,
+) -> Iterator[Session]:
+    """Provide a transactional SQLAlchemy Session, optionally acquiring a write lock via BEGIN IMMEDIATE."""
+    with engine.connect() as conn:
+        conn.info["immediate"] = immediate
+        try:
+            with Session(bind=conn, expire_on_commit=False) as session:
+                with session.begin():
+                    yield session
+        finally:
+            conn.info.pop("immediate", None)

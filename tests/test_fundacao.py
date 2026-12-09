@@ -9,6 +9,8 @@ from google.adk.models.lite_llm import LiteLlm
 from aurora.config import Config, carregar_config
 from aurora.modelo import criar_modelo
 
+pytestmark = pytest.mark.unit
+
 
 def test_config_gemini_sem_chave_falha(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_PROVIDER", "gemini")

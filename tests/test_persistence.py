@@ -1,0 +1,238 @@
+"""Integration and static tests for persistence, migrations, WAL, and G5 index (Wave 1)."""
+
+from __future__ import annotations
+
+import ast
+import sqlite3
+from pathlib import Path
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from aurora.application.use_cases.restore_data import (
+    InitializeCondominiumData,
+    RestoreCondominiumData,
+)
+from aurora.infrastructure.adk.session_service import create_session_service
+from aurora.infrastructure.persistence.connection import (
+    create_sqlite_engine,
+    session_scope,
+)
+from aurora.infrastructure.persistence.models import IssuedCodeModel, ReservationModel
+from aurora.infrastructure.persistence.repository import SqlAlchemyCondominiumRepository
+from aurora.infrastructure.persistence.seed_loader import JsonSeedDataSource
+
+
+@pytest.mark.integracao
+def test_i01_restore_idempotent_migrations_and_sessions_untouched(tmp_path: Path) -> None:
+    """I-01 (G3-01 to G3-03, G3-06): alembic_version present, idempotent restore, sessions untouched."""
+    condominio_db = tmp_path / "condominio.db"
+    sessoes_db = tmp_path / "sessoes.db"
+
+    # Seed a dummy file representing existing ADK sessions DB.
+    sessoes_db.write_bytes(b"session-db-sentinel")
+    sentinel_mtime = sessoes_db.stat().st_mtime_ns
+
+    repo = SqlAlchemyCondominiumRepository(condominio_db)
+    seed_source = JsonSeedDataSource()
+    try:
+        # First startup initializes missing DB (G3-01).
+        seeded = InitializeCondominiumData(repo, seed_source).execute()
+        assert seeded is True
+        assert condominio_db.is_file()
+
+        # Verify alembic_version table exists and has a revision.
+        conn = sqlite3.connect(str(condominio_db))
+        try:
+            version_row = conn.execute("SELECT version_num FROM alembic_version").fetchone()
+            assert version_row is not None and version_row[0] == "0001_initial_schema"
+            initial_res = conn.execute(
+                "SELECT codigo, apartamento, area, data, status FROM reservas ORDER BY codigo"
+            ).fetchall()
+            initial_vis = conn.execute(
+                "SELECT apartamento, nome, data FROM visitantes ORDER BY apartamento, nome"
+            ).fetchall()
+        finally:
+            conn.close()
+
+        # Mutate DB (insert extra reservation + issued code) and verify Initialize preserves it (G3-02).
+        engine = create_sqlite_engine(condominio_db)
+        try:
+            with session_scope(engine, immediate=True) as session:
+                session.add(
+                    ReservationModel(
+                        code="RSV-EXTRA1",
+                        apartment="102",
+                        area="quadra",
+                        date="2030-05-01",
+                        status="ativa",
+                    )
+                )
+                session.add(IssuedCodeModel(code="RSV-EXTRA1"))
+        finally:
+            engine.dispose()
+
+        seeded_again = InitializeCondominiumData(repo, seed_source).execute()
+        assert seeded_again is False
+        assert any(r.code == "RSV-EXTRA1" for r in repo.list_active_reservations("102"))
+
+        # Restore twice (G3-03): reservations/visitors reset to dados/, issued codes preserved (G3-06).
+        restore_uc = RestoreCondominiumData(repo, seed_source)
+        restore_uc.execute()
+        restore_uc.execute()
+
+        conn = sqlite3.connect(str(condominio_db))
+        try:
+            after_res = conn.execute(
+                "SELECT codigo, apartamento, area, data, status FROM reservas ORDER BY codigo"
+            ).fetchall()
+            after_vis = conn.execute(
+                "SELECT apartamento, nome, data FROM visitantes ORDER BY apartamento, nome"
+            ).fetchall()
+            issued_codes = {
+                row[0] for row in conn.execute("SELECT codigo FROM codigos_emitidos").fetchall()
+            }
+        finally:
+            conn.close()
+
+        assert after_res == initial_res
+        assert after_vis == initial_vis
+        assert "RSV-EXTRA1" in issued_codes
+        assert {"RSV-1377", "RSV-4821", "RSV-2950"}.issubset(issued_codes)
+
+        # Sessions DB was never touched by restore.
+        assert sessoes_db.read_bytes() == b"session-db-sentinel"
+        assert sessoes_db.stat().st_mtime_ns == sentinel_mtime
+    finally:
+        repo.dispose()
+
+
+@pytest.mark.integracao
+def test_i03_partial_unique_index_enforces_single_active_reservation(tmp_db: Path) -> None:
+    """I-03 (G5-01, G5-05): second active reservation for same (area, date) fails; after cancel succeeds."""
+    engine = create_sqlite_engine(tmp_db)
+    try:
+        with session_scope(engine, immediate=True) as session:
+            session.add(
+                ReservationModel(
+                    code="RSV-G50001",
+                    apartment="101",
+                    area="churrasqueira",
+                    date="2030-06-15",
+                    status="ativa",
+                )
+            )
+
+        # Second active reservation on same (area, date) must fail with IntegrityError.
+        with pytest.raises(IntegrityError):
+            with session_scope(engine, immediate=True) as session:
+                session.add(
+                    ReservationModel(
+                        code="RSV-G50002",
+                        apartment="102",
+                        area="churrasqueira",
+                        date="2030-06-15",
+                        status="ativa",
+                    )
+                )
+
+        # Cancelling the first frees the date (G5-05).
+        with session_scope(engine, immediate=True) as session:
+            session.execute(
+                text(
+                    "UPDATE reservas SET status = 'cancelada', cancelada_em = datetime('now') "
+                    "WHERE codigo = 'RSV-G50001'"
+                )
+            )
+
+        with session_scope(engine, immediate=True) as session:
+            session.add(
+                ReservationModel(
+                    code="RSV-G50003",
+                    apartment="102",
+                    area="churrasqueira",
+                    date="2030-06-15",
+                    status="ativa",
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.integracao
+def test_i11_wal_mode_enabled_on_both_databases(tmp_db: Path, tmp_path: Path) -> None:
+    """I-11: PRAGMA journal_mode returns 'wal' on both condominio.db and sessoes.db."""
+    conn = sqlite3.connect(str(tmp_db))
+    try:
+        mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
+        assert str(mode).lower() == "wal"
+    finally:
+        conn.close()
+
+    sessoes_db = tmp_path / "sessoes.db"
+    service = create_session_service(sessoes_db)
+    assert service is not None
+
+    conn = sqlite3.connect(str(sessoes_db))
+    try:
+        mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
+        assert str(mode).lower() == "wal"
+    finally:
+        conn.close()
+
+
+@pytest.mark.estatico
+def test_c08_unique_index_and_alembic_version_in_sqlite_master(tmp_db: Path) -> None:
+    """C-08: ux_reserva_ativa and alembic_version exist in sqlite_master."""
+    conn = sqlite3.connect(str(tmp_db))
+    try:
+        objects = {
+            (row[0], row[1])
+            for row in conn.execute(
+                "SELECT type, name FROM sqlite_master WHERE name IN ('ux_reserva_ativa', 'alembic_version')"
+            ).fetchall()
+        }
+    finally:
+        conn.close()
+
+    assert ("index", "ux_reserva_ativa") in objects
+    assert ("table", "alembic_version") in objects
+
+
+@pytest.mark.estatico
+def test_clean_architecture_layer_boundaries() -> None:
+    """Static check: domain/ has zero framework imports; application/ only imports domain/."""
+    src_root = Path(__file__).resolve().parents[1] / "src" / "aurora"
+    forbidden_frameworks = {"fastapi", "sqlalchemy", "alembic", "google", "pydantic", "uvicorn"}
+
+    for py_file in (src_root / "domain").rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    top = alias.name.split(".")[0]
+                    assert top not in forbidden_frameworks, f"{py_file} imports {alias.name}"
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                top = node.module.split(".")[0]
+                assert top not in forbidden_frameworks, f"{py_file} imports {node.module}"
+                assert not node.module.startswith(("aurora.infrastructure", "aurora.interfaces", "aurora.application")), (
+                    f"{py_file} violates domain boundary by importing {node.module}"
+                )
+
+    for py_file in (src_root / "application").rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    top = alias.name.split(".")[0]
+                    assert top not in forbidden_frameworks, f"{py_file} imports {alias.name}"
+                    assert not alias.name.startswith(("aurora.infrastructure", "aurora.interfaces")), (
+                        f"{py_file} violates application boundary by importing {alias.name}"
+                    )
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                top = node.module.split(".")[0]
+                assert top not in forbidden_frameworks, f"{py_file} imports {node.module}"
+                assert not node.module.startswith(("aurora.infrastructure", "aurora.interfaces")), (
+                    f"{py_file} violates application boundary by importing {node.module}"
+                )

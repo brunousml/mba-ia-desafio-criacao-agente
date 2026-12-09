@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "google-adk[db]==2.2.0",
     "sqlalchemy[asyncio]>=2.0.0",
+    "alembic>=1.13.0",
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "aiosqlite>=0.20.0",
@@ -22,6 +23,15 @@ aurora-restaurar = "aurora.cli:restaurar"
 dev = [
     "httpx>=0.28.0",
     "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "estatico: verificacoes estaticas de estrutura, esquema e contratos",
+    "unit: testes unitarios puros sem I/O ou LLM",
+    "integracao: testes de integracao com SQLite real",
+    "api: testes de rotas HTTP com TestClient",
 ]
 
 [build-system]
