@@ -22,7 +22,7 @@ if [[ "${GITHUB_ACTIONS:-}" != "true" ]]; then
 
   if command -v trivy >/dev/null 2>&1; then
     echo "==> [security] Scanning lockfile and container configs (trivy fs)"
-    trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --skip-dirs .venv --ignore-unfixed --exit-code 1 .
+    trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --skip-dirs .venv --skip-dirs .worktrees --ignore-unfixed --exit-code 1 .
   else
     echo "INFO: trivy not installed locally (enforced in CI via security.yml)."
   fi

@@ -28,7 +28,7 @@ jobs:
           scan-ref: .
           scanners: vuln,misconfig
           severity: HIGH,CRITICAL
-          skip-dirs: .venv
+          skip-dirs: .venv,.worktrees
           ignore-unfixed: true
           exit-code: "1"
 
