@@ -138,6 +138,7 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     "infracao": ("infracoes", "penalidade", "penalidades", "multa", "advertencia"),
     "lixo": ("coleta", "reciclagem", "reciclavel", "descarte", "residuo", "residuos"),
     "moto": ("motocicleta", "veiculo", "veiculos", "garagem", "vaga"),
+    "moveis": ("mudanca", "mudancas"),
     "mudanca": ("mudancas", "moveis", "icamento"),
     "mudancas": ("mudanca", "moveis", "icamento"),
     "multa": ("multas", "penalidade", "penalidades", "infracao", "infracoes", "advertencia"),
@@ -170,7 +171,7 @@ _BM25_K1 = 1.2
 _BM25_B = 0.75
 _TITLE_WEIGHT = 4.0
 _SYNONYM_WEIGHT = 0.6
-_MIN_CHAPTER_SCORE = 2.6
+_MIN_CHAPTER_SCORE = 2.55
 _SECOND_ARTICLE_RATIO = 0.65
 
 
