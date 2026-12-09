@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test marker used by the spike to detect regulation leaks; not a credential"
+regexes = ['''^INTERNAL_SECRET_CHAPTER_1$''']
