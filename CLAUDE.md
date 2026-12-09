@@ -6,6 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `AGENTS.md` é a fonte de verdade para regras invioláveis (nunca alterar `dados/`, G1–G5 em código), stack, ondas e estrutura alvo. Não duplique esse conteúdo aqui.
 
+## Fluxo obrigatório de desenvolvimento (Claude e agentes)
+
+- **Worktrees:** use sempre uma `git worktree` dedicada (com branch própria) durante o desenvolvimento de cada onda/entrega.
+- **Testes e validações com subagentes:** execute os testes e validações utilizando subagentes dedicados.
+- **Code review com subagente:** ao concluir qualquer desenvolvimento, sempre rode um code review com subagente independente antes de encerrar ou avançar.
+
 ## Estado atual (verifique com `git log` antes de assumir)
 
 - **Onda 0 concluída** (fundação + spike da confirmação, Go em `google-adk[db]==2.2.0`; imagem Docker e Compose prontos). `src/aurora/` tem só `config.py`, `modelo.py` e `cli.py`; `aurora-api` e `aurora-restaurar` ainda levantam `NotImplementedError` (Ondas 4 e 1).

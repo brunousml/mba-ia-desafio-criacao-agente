@@ -153,7 +153,9 @@ var/                           # Bancos SQLite do modo uv run (fora do Git)
 - **Ignore `docs/v2/` na v1:** não leia nem consulte arquivos em `docs/v2/` durante o desenvolvimento da v1; essa pasta guarda apenas pendências e planejamento para a v2/produção, fora do escopo atual.
 - **Respeite os portões de onda:** não avance para uma onda dependente sem validar o critério de pronto da onda atual (em especial o spike da Onda 0).
 - **Itens `[spike]`:** tudo marcado com `[spike]` nos design docs é hipótese até ser validado empiricamente na versão fixada do ADK; ao confirmar, atualize o respectivo doc.
-- **Testes e validação:** sempre rode os testes relevantes (preferencialmente via `uv run` dentro do Dev Container ou ambiente Python 3.12+) após alterações.
+- **Testes e validação com subagentes:** sempre execute os testes e validações relevantes usando subagentes dedicados (preferencialmente via `uv run` dentro do Dev Container ou ambiente Python 3.12+) após alterações.
+- **Code review obrigatório com subagente:** ao concluir qualquer desenvolvimento ou onda, sempre execute uma revisão de código (code review) com subagente independente antes de finalizar ou avançar para a próxima etapa.
+- **Uso de Git worktrees:** use sempre `git worktree` dedicada (com branch própria) durante o desenvolvimento de cada onda ou entrega, mantendo a branch base limpa.
 - **Idioma:**
   - **Comunicação e documentação:** em português (PT-BR).
   - **Código, ferramentas e contratos internos:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, tools, contratos internos, variáveis, tipos, testes, comentários, docstrings e logs internos.
