@@ -20,8 +20,8 @@ class Config:
     gemini_model: str = "gemini-3.1-flash-lite-preview"
     ollama_model: str = "qwen3.8:27b-mlx"
     ollama_api_base: str = "http://localhost:11434"
-    condominio_db: Path = Path("var/condominio.db")
-    sessoes_db: Path = Path("var/sessoes.db")
+    condominium_db: Path = Path("var/condominium.db")
+    sessions_db: Path = Path("var/sessions.db")
     aurora_host: str = "127.0.0.1"
 
 
@@ -39,19 +39,18 @@ def load_config(*, dotenv_path: str | Path | None = None) -> Config:
     gemini_model = _env("GEMINI_MODEL", "gemini-3.1-flash-lite-preview")
     ollama_model = _env("OLLAMA_MODEL", "qwen3.8:27b-mlx")
     ollama_api_base = _env("OLLAMA_API_BASE", "http://localhost:11434")
-    condominio_db = Path(_env("CONDOMINIO_DB", "var/condominio.db"))
-    sessoes_db = Path(_env("SESSOES_DB", "var/sessoes.db"))
+    condominium_db = Path(_env("CONDOMINIUM_DB", "var/condominium.db"))
+    sessions_db = Path(_env("SESSIONS_DB", "var/sessions.db"))
     aurora_host = _env("AURORA_HOST", "127.0.0.1")
 
     if llm_provider not in VALID_PROVIDERS:
         raise ValueError(
-            f"LLM_PROVIDER inválido: {llm_provider!r}. Valores aceitos: {sorted(VALID_PROVIDERS)}."
+            f"Invalid LLM_PROVIDER: {llm_provider!r}. Accepted values: {sorted(VALID_PROVIDERS)}."
         )
 
     if llm_provider == "gemini" and not google_api_key:
         raise ValueError(
-            "GOOGLE_API_KEY é obrigatória quando LLM_PROVIDER='gemini'. "
-            "Configure a variável no arquivo .env."
+            "GOOGLE_API_KEY is required when LLM_PROVIDER='gemini'. Set it in the .env file."
         )
 
     return Config(
@@ -60,7 +59,7 @@ def load_config(*, dotenv_path: str | Path | None = None) -> Config:
         gemini_model=gemini_model,
         ollama_model=ollama_model,
         ollama_api_base=ollama_api_base,
-        condominio_db=condominio_db,
-        sessoes_db=sessoes_db,
+        condominium_db=condominium_db,
+        sessions_db=sessions_db,
         aurora_host=aurora_host,
     )

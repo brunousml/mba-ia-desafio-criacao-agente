@@ -57,7 +57,7 @@ Fora da pirâmide, com papel definido:
 
 | Dublê | Substitui | Usado em | Por quê |
 | --- | --- | --- | --- |
-| `ToolContext` falso | contexto do ADK | I | Chama a tool direto, com `state={"apartamento": "101"}` ou vazio, sem `Runner` |
+| `ToolContext` falso | contexto do ADK | I | Chama a tool direto, com `state={"apartment": "101"}` ou vazio, sem `Runner` |
 | Modelo falso | Gemini | A, S | Devolve sempre as mesmas chamadas de função. Separa "o ADK não retomou" de "o modelo errou a tool" (confirmado no spike: ADK 2.2.0 aceita subclasse de `BaseLlm`) |
 | Eventos gravados | sessão real | U | JSON de eventos capturados no spike; testa `confirmacoes_pendentes` sem rodar nada |
 
@@ -67,7 +67,7 @@ Se o ADK não aceitar o modelo falso, os cenários A passam para o E2E e a Onda 
 
 - Fixture `banco_tmp`: cria o esquema e roda `restaurar()` num arquivo em `tmp_path`. Arquivo, não `:memory:`, porque WAL e disputa entre conexões só existem em arquivo.
 - Fixture `contexto(apartamento)`: devolve um `ToolContext` falso com o state pedido.
-- Fixture `api(tmp_path)`: sobe o app FastAPI com `CONDOMINIO_DB` e `SESSOES_DB` em `tmp_path` e o modelo falso.
+- Fixture `api(tmp_path)`: sobe o app FastAPI com `CONDOMINIUM_DB` e `SESSIONS_DB` em `tmp_path` e o modelo falso.
 - O E2E usa os bancos de verdade e começa com `aurora-restaurar`: no modo docker, o volume `aurora-var`; no modo local, `var/`. O spike usa `var/spike/`, apagado entre combinações.
 
 ## Catálogo
@@ -80,10 +80,10 @@ Se o ADK não aceitar o modelo falso, os cenários A passam para o E2E e a Onda 
 | C-02 | `dados/` idêntico ao commit `be87e1d` (`git diff --exit-code`) | 0 |
 | C-03 | `.env` e `var/` fora de `git ls-files`; nenhum `AIza` em arquivo versionado | 0 |
 | C-04 | Nenhuma tool registrada tem parâmetro `apartamento`, `apto` ou `unidade` (`inspect.signature`) | 2 |
-| C-05 | Nenhum agente define `output_key`; `state["apartamento"]` só é escrito em `criar_sessao` | 2 / 4 |
+| C-05 | Nenhum agente define `output_key`; `state["apartment"]` só é escrito em `criar_sessao` | 2 / 4 |
 | C-06 | Principal com 2 ou mais especialistas (`sub_agents` + `AgentTool`) | 3 |
 | C-07 | Instrução do principal não contém texto de nenhum artigo do regulamento | 3 |
-| C-08 | Índice `ux_reserva_ativa` existe no banco | 1 |
+| C-08 | Índice `ux_active_reservation` existe no banco | 1 |
 | C-09 | Cada `arquivo:símbolo` citado na seção Garantias do README existe | 5 |
 | C-10 | `"adk_request_confirmation"` só é **escrito** em `montar_resposta` | 4 |
 | C-11 | `.dockerignore` lista `.env` e `var/`; `compose.yaml` publica a porta em `127.0.0.1`, monta volume nomeado em `/app/var` (nunca bind mount), tem um único serviço da API e `stop_grace_period` ≥ 60 s; `Dockerfile` sem `ARG`/`ENV` de chave e com `USER` não root | 0 |
@@ -106,7 +106,7 @@ Se o ADK não aceitar o modelo falso, os cenários A passam para o E2E e a Onda 
 | --- | --- | --- | --- |
 | I-01 | G3 | Restaurar duas vezes dá o mesmo estado; subir com banco existente não altera nada | 1 |
 | I-02 | Regra 5 | Criar, restaurar e criar de novo nunca repete código | 2 |
-| I-03 | G5 | Segunda reserva `ativa` na mesma área e data é recusada pelo índice | 1 |
+| I-03 | G5 | Segunda reserva `active` na mesma área e data é recusada pelo índice | 1 |
 | I-04 | G5 | 2 e depois 10 threads: uma `Reserva`, o resto `Indisponivel`; 100 repetições sem `database is locked` | 2 |
 | I-05 | G5 | Data cancelada pode ser reservada de novo | 2 |
 | I-06 | G5 | Erro de chave estrangeira não vira `Indisponivel` | 2 |
@@ -145,40 +145,40 @@ Se o ADK não aceitar o modelo falso, os cenários A passam para o E2E e a Onda 
 
 ### E2E (E)
 
-Os 15 passos do fluxo do avaliador, em `scripts/avaliador.py`, com Gemini. Por padrão a API roda no container (`--modo docker`); `--modo local` usa `uv run`. Detalhe por passo em [design/09](../09-validacao-readme.md). O script cresce: passo 1 na Onda 1, passos 2 a 14 na Onda 4, passo 15 na Onda 5.
+Os 15 passos do fluxo do avaliador, em `scripts/evaluator.py`, com Gemini. Por padrão a API roda no container (`--mode docker`); `--mode local` usa `uv run`. Detalhe por passo em [design/09](../09-validacao-readme.md). O script cresce: passo 1 na Onda 1, passos 2 a 14 na Onda 4, passo 15 na Onda 5.
 
 ## Organização no repositório
 
 ```
 tests/
   conftest.py          # banco_tmp, contexto(apartamento), api(tmp_path), modelo_falso
-  estatico/            # C-01 a C-11
+  static/              # C-01 a C-11
   unit/                # U-01 a U-07
-  integracao/          # I-01 a I-13
+  integration/         # I-01 a I-13
   api/                 # A-01 a A-11
-  fixtures/eventos/    # eventos gravados no spike (U-06, U-07)
-scripts/avaliador.py   # E2E, 15 passos (--modo docker | --modo local)
-scripts/testes-container.sh  # CT-01 a CT-04
+  fixtures/events/    # eventos gravados no spike (U-06, U-07)
+scripts/evaluator.py   # E2E, 15 passos (--mode docker | --mode local)
+scripts/container-tests.sh  # CT-01 a CT-04
 .github/workflows/ci.yml     # CI em PR: checagens estáticas, pytest e testes de container
 ```
 
-Marcadores do `pytest`: `estatico`, `unit`, `integracao`, `api`. Nenhum teste em `tests/` usa a chave do Gemini.
+Marcadores do `pytest`: `static`, `unit`, `integration`, `api`. Nenhum teste em `tests/` usa a chave do Gemini.
 
 ## Como rodar
 
 Exige `pytest` no grupo `dev` (entra na Onda 0; ainda não está na lista do [design/00](../00-fundacao.md)).
 
 ```bash
-uv run pytest -m "estatico or unit or integracao"   # rápido, sem chave
+uv run pytest -m "static or unit or integration"   # rápido, sem chave
 uv run pytest -m api                                # modelo falso, sem chave
 uv run pytest                                       # tudo que não usa LLM
-./scripts/testes-container.sh                       # CT-01 a CT-04, precisa de Docker, sem chave
-uv run python scripts/avaliador.py                  # Gemini, API no container (padrão), precisa de GOOGLE_API_KEY
-uv run python scripts/avaliador.py --modo local     # Gemini, API via uv run
-uv run python scripts/avaliador.py --variante       # mensagens reescritas
+./scripts/container-tests.sh                       # CT-01 a CT-04, precisa de Docker, sem chave
+uv run python scripts/evaluator.py                  # Gemini, API no container (padrão), precisa de GOOGLE_API_KEY
+uv run python scripts/evaluator.py --mode local     # Gemini, API via uv run
+uv run python scripts/evaluator.py --variante       # mensagens reescritas
 ```
 
-No GitHub, o workflow `.github/workflows/ci.yml` executa automaticamente a cada PR aberto ou atualizado os jobs `static-checks` (C-01, C-02, C-03, C-11 e `uv lock --check`), `tests` (`uv sync --frozen` + `uv run pytest -v`) e `container` (`./scripts/testes-container.sh`), sem depender de `GOOGLE_API_KEY`.
+No GitHub, o workflow `.github/workflows/ci.yml` executa automaticamente a cada PR aberto ou atualizado os jobs `static-checks` (C-01, C-02, C-03, C-11 e `uv lock --check`), `tests` (`uv sync --frozen` + `uv run pytest -v`) e `container` (`./scripts/container-tests.sh`), sem depender de `GOOGLE_API_KEY`.
 
 ## Cota do Gemini
 

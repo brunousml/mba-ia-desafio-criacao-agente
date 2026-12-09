@@ -6,7 +6,7 @@
 | --- | --- |
 | Requisito | Req. 1 |
 | Onda | 3 |
-| Depende de | tools de [06](06-g1-confirmacao.md) e [04](04-g4-regulamento.md); topologia e versão do [01 Spike](01-spike-confirmacao.md); `criar_modelo` de [00](00-fundacao.md) |
+| Depende de | tools de [06](06-g1-confirmacao.md) e [04](04-g4-regulamento.md); topologia e versão do [01 Spike](01-spike-confirmacao.md); `create_model` de [00](00-fundacao.md) |
 | Habilita | rotas de conversa em [08](08-r7-api.md) |
 | Passos do avaliador | 5, 6, 8, 11 (efeitos visíveis nas rotas de verificação), 15 (principal + 2 especialistas) |
 
@@ -33,7 +33,7 @@ Plano B do spike: `regulamento` também por transferência.
 
 ### Bloqueios de transferência (decisão do spike)
 
-**Bloqueios desligados** (`disallow_transfer_to_parent=False`, `disallow_transfer_to_peers=False`) nos especialistas. No spike com ADK 2.2.0, `disallow_transfer_to_parent=True` causou falha silenciosa na retomada de confirmação (o `Runner` escolhia o `principal` antes de anexar o `FunctionResponse`). Com os bloqueios desligados, S-1 a S-8 passam; os especialistas são instruídos a transferir de volta ao `principal` quando o assunto não for deles (S-6).
+**Bloqueios desligados** (`disallow_transfer_to_parent=False`, `disallow_transfer_to_peers=False`) nos especialistas. No spike com ADK 2.2.0, `disallow_transfer_to_parent=True` causou falha silenciosa na retomada de confirmação (o `Runner` escolhia o `root` antes de anexar o `FunctionResponse`). Com os bloqueios desligados, S-1 a S-8 passam; os especialistas são instruídos a transferir de volta ao `root` quando o assunto não for deles (S-6).
 
 ### Instruções (princípios)
 

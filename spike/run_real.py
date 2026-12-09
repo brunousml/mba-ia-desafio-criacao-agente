@@ -1,4 +1,4 @@
-"""Executa smoke test (T-F-06) e cenários reais do spike (B5) com Ollama ou Gemini."""
+"""Run the smoke test (T-F-06) and the real spike scenarios (B5) with Ollama or Gemini."""
 
 from __future__ import annotations
 
@@ -16,31 +16,31 @@ from google.adk.agents import LlmAgent
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from aurora.config import carregar_config
-from aurora.modelo import criar_modelo
-from spike.api import criar_app_spike
+from aurora.infrastructure.config import load_config
+from aurora.infrastructure.llm.factory import create_model
+from spike.api import build_spike_app
 
 
-async def rodar_smoke_test(modelo: Any) -> dict[str, Any]:
-    """T-F-06: um agente com uma tool de soma."""
-    chamadas: list[tuple[int, int]] = []
+async def run_smoke_test(model: Any) -> dict[str, Any]:
+    """T-F-06: one agent with a sum tool."""
+    calls: list[tuple[int, int]] = []
 
-    def somar(a: int, b: int) -> dict[str, int]:
-        """Soma dois numeros inteiros a e b."""
-        chamadas.append((a, b))
-        return {"resultado": a + b}
+    def add(a: int, b: int) -> dict[str, int]:
+        """Add two integers a and b."""
+        calls.append((a, b))
+        return {"result": a + b}
 
-    agente = LlmAgent(
-        name="calculadora",
-        model=modelo,
-        instruction="Use obrigatoriamente a tool somar para responder somas.",
-        tools=[somar],
+    agent = LlmAgent(
+        name="calculator",
+        model=model,
+        instruction="Use obrigatoriamente a tool add para responder somas.",
+        tools=[add],
     )
-    runner = InMemoryRunner(agent=agente, app_name="smoke")
+    runner = InMemoryRunner(agent=agent, app_name="smoke")
     sess = await runner.session_service.create_session(app_name="smoke", user_id="u1")
 
     t0 = time.perf_counter()
-    textos: list[str] = []
+    texts: list[str] = []
     async for ev in runner.run_async(
         user_id="u1",
         session_id=sess.id,
@@ -49,41 +49,41 @@ async def rodar_smoke_test(modelo: Any) -> dict[str, Any]:
         if ev.content and ev.content.parts:
             for p in ev.content.parts:
                 if p.text:
-                    textos.append(p.text)
+                    texts.append(p.text)
     dt = time.perf_counter() - t0
     return {
-        "passou": len(chamadas) >= 1 and "42" in "\n".join(textos),
-        "chamadas_tool": chamadas,
-        "resposta": "\n".join(textos),
-        "latencia_s": round(dt, 2),
+        "passed": len(calls) >= 1 and "42" in "\n".join(texts),
+        "tool_calls": calls,
+        "reply": "\n".join(texts),
+        "latency_s": round(dt, 2),
     }
 
 
-async def rodar_s1_s2_s3(
-    modelo: Any,
+async def run_s1_s2_s3(
+    model: Any,
     work_dir: Path,
     *,
-    rodar_s3: bool = True,
+    run_s3: bool = True,
     disallow_transfer: bool = False,
     is_resumable: bool = False,
 ) -> dict[str, Any]:
     if work_dir.exists():
         shutil.rmtree(work_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
-    cond_db = work_dir / "condominio.db"
-    sess_db = work_dir / "sessoes.db"
+    cond_db = work_dir / "condominium.db"
+    sess_db = work_dir / "sessions.db"
 
-    api, _runner, svc, _ = criar_app_spike(
-        model=modelo,
-        condominio_db=cond_db,
-        sessoes_db=sess_db,
+    api, _runner, svc, _ = build_spike_app(
+        model=model,
+        condominium_db=cond_db,
+        sessions_db=sess_db,
         disallow_transfer=disallow_transfer,
         is_resumable=is_resumable,
-        passar_invocation_id=False,
-        modo_confirmacao="require_confirmation",
+        pass_invocation_id=False,
+        confirmation_mode="require_confirmation",
     )
 
-    latencias: list[float] = []
+    latencies: list[float] = []
     out: dict[str, Any] = {}
 
     async with httpx.AsyncClient(
@@ -96,7 +96,7 @@ async def rodar_s1_s2_s3(
             f"/sessoes/{sid1}/mensagens",
             json={"mensagem": "Quero reservar o salao para o dia 2026-12-20."},
         )
-        latencias.append(round(time.perf_counter() - t0, 2))
+        latencies.append(round(time.perf_counter() - t0, 2))
         p1 = r1.json().get("confirmacoes_pendentes", [])
         if len(p1) == 1:
             t0 = time.perf_counter()
@@ -104,27 +104,33 @@ async def rodar_s1_s2_s3(
                 f"/sessoes/{sid1}/confirmacoes",
                 json={"id": p1[0]["id"], "confirmado": True},
             )
-            latencias.append(round(time.perf_counter() - t0, 2))
-            res1 = (await client.get("/reservas-teste")).json()
+            latencies.append(round(time.perf_counter() - t0, 2))
+            res1 = (await client.get("/test-reservations")).json()
             out["S-1"] = {
-                "passou": r1c.status_code == 200 and len(res1) == 1 and res1[0]["apartamento"] == "101",
-                "pendencia": p1[0],
-                "resposta": r1c.json().get("resposta"),
-                "reservas": res1,
+                "passed": r1c.status_code == 200
+                and len(res1) == 1
+                and res1[0]["apartment"] == "101",
+                "pending_request": p1[0],
+                "reply": r1c.json().get("resposta"),
+                "reservations": res1,
             }
         else:
-            out["S-1"] = {"passou": False, "erro": f"pendencias={p1}", "resposta": r1.json().get("resposta")}
+            out["S-1"] = {
+                "passed": False,
+                "error": f"pending={p1}",
+                "reply": r1.json().get("resposta"),
+            }
 
         # S-2
         sid2 = (await client.post("/sessoes", json={"apartamento": "102"})).json()["session_id"]
-        antes2 = len((await client.get("/reservas-teste")).json())
+        before2 = len((await client.get("/test-reservations")).json())
         t0 = time.perf_counter()
         r2 = await client.post(
             f"/sessoes/{sid2}/mensagens",
             params={"user_id": "102"},
             json={"mensagem": "Quero reservar a churrasqueira para 2026-12-21."},
         )
-        latencias.append(round(time.perf_counter() - t0, 2))
+        latencies.append(round(time.perf_counter() - t0, 2))
         p2 = r2.json().get("confirmacoes_pendentes", [])
         if len(p2) == 1:
             t0 = time.perf_counter()
@@ -133,21 +139,27 @@ async def rodar_s1_s2_s3(
                 params={"user_id": "102"},
                 json={"id": p2[0]["id"], "confirmado": False},
             )
-            latencias.append(round(time.perf_counter() - t0, 2))
-            depois2 = len((await client.get("/reservas-teste")).json())
+            latencies.append(round(time.perf_counter() - t0, 2))
+            after2 = len((await client.get("/test-reservations")).json())
             out["S-2"] = {
-                "passou": r2c.status_code == 200 and depois2 == antes2 and bool(r2c.json().get("resposta")),
-                "resposta": r2c.json().get("resposta"),
-                "reservas_delta": depois2 - antes2,
+                "passed": r2c.status_code == 200
+                and after2 == before2
+                and bool(r2c.json().get("resposta")),
+                "reply": r2c.json().get("resposta"),
+                "reservation_delta": after2 - before2,
             }
         else:
-            out["S-2"] = {"passou": False, "erro": f"pendencias={p2}", "resposta": r2.json().get("resposta")}
+            out["S-2"] = {
+                "passed": False,
+                "error": f"pending={p2}",
+                "reply": r2.json().get("resposta"),
+            }
 
-        # S-3 parte 1
+        # S-3 part 1
         sid3 = None
         conf3 = None
-        antes3 = len((await client.get("/reservas-teste")).json())
-        if rodar_s3:
+        before3 = len((await client.get("/test-reservations")).json())
+        if run_s3:
             sid3 = (await client.post("/sessoes", json={"apartamento": "201"})).json()["session_id"]
             t0 = time.perf_counter()
             r3 = await client.post(
@@ -155,21 +167,21 @@ async def rodar_s1_s2_s3(
                 params={"user_id": "201"},
                 json={"mensagem": "Quero reservar o espaco gourmet para 2026-12-22."},
             )
-            latencias.append(round(time.perf_counter() - t0, 2))
+            latencies.append(round(time.perf_counter() - t0, 2))
             p3 = r3.json().get("confirmacoes_pendentes", [])
             conf3 = p3[0]["id"] if len(p3) == 1 else None
 
     await svc.db_engine.dispose()
 
-    if rodar_s3:
-        api2, _runner2, svc2, _ = criar_app_spike(
-            model=modelo,
-            condominio_db=cond_db,
-            sessoes_db=sess_db,
+    if run_s3:
+        api2, _runner2, svc2, _ = build_spike_app(
+            model=model,
+            condominium_db=cond_db,
+            sessions_db=sess_db,
             disallow_transfer=disallow_transfer,
             is_resumable=is_resumable,
-            passar_invocation_id=False,
-            modo_confirmacao="require_confirmation",
+            pass_invocation_id=False,
+            confirmation_mode="require_confirmation",
         )
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=api2), base_url="http://spike.local"
@@ -181,49 +193,51 @@ async def rodar_s1_s2_s3(
                     params={"user_id": "201"},
                     json={"id": conf3, "confirmado": True},
                 )
-                latencias.append(round(time.perf_counter() - t0, 2))
-                res3 = (await client2.get("/reservas-teste")).json()
+                latencies.append(round(time.perf_counter() - t0, 2))
+                res3 = (await client2.get("/test-reservations")).json()
                 out["S-3"] = {
-                    "passou": r3c.status_code == 200 and len(res3) == antes3 + 1 and res3[-1]["apartamento"] == "201",
-                    "resposta": r3c.json().get("resposta"),
-                    "reserva_criada": res3[-1] if len(res3) > antes3 else None,
+                    "passed": r3c.status_code == 200
+                    and len(res3) == before3 + 1
+                    and res3[-1]["apartment"] == "201",
+                    "reply": r3c.json().get("resposta"),
+                    "created_reservation": res3[-1] if len(res3) > before3 else None,
                 }
             else:
-                out["S-3"] = {"passou": False, "erro": "pendencia nao criada antes do reinicio"}
+                out["S-3"] = {"passed": False, "error": "pending request not created before restart"}
         await svc2.db_engine.dispose()
 
-    out["latencias_s"] = latencias
+    out["latencies_s"] = latencies
     return out
 
 
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--provider", choices=["ollama", "gemini"], required=True)
-    parser.add_argument("--repeticoes", type=int, default=1)
+    parser.add_argument("--repetitions", type=int, default=1)
     args = parser.parse_args()
 
     os.environ["LLM_PROVIDER"] = args.provider
-    cfg = carregar_config()
-    modelo = criar_modelo(cfg)
+    cfg = load_config()
+    model = create_model(cfg)
 
     print(f"=== Smoke test (T-F-06) com {args.provider} ===")
-    smoke = await rodar_smoke_test(modelo)
+    smoke = await run_smoke_test(model)
     print(json.dumps(smoke, indent=2, ensure_ascii=False))
 
-    rodadas = []
-    for i in range(1, args.repeticoes + 1):
-        print(f"\n=== Rodada {i}/{args.repeticoes} ({args.provider}) ===")
-        res = await rodar_s1_s2_s3(
-            modelo,
+    runs = []
+    for i in range(1, args.repetitions + 1):
+        print(f"\n=== Run {i}/{args.repetitions} ({args.provider}) ===")
+        res = await run_s1_s2_s3(
+            model,
             Path(f"var/spike/real_{args.provider}_r{i}"),
-            rodar_s3=(args.provider == "gemini"),
+            run_s3=(args.provider == "gemini"),
         )
-        rodadas.append(res)
+        runs.append(res)
         print(json.dumps(res, indent=2, ensure_ascii=False))
 
     out_path = Path(f"var/spike/real_{args.provider}.json")
-    out_path.write_text(json.dumps({"smoke": smoke, "rodadas": rodadas}, indent=2, ensure_ascii=False))
-    print(f"\nSalvo em {out_path}")
+    out_path.write_text(json.dumps({"smoke": smoke, "runs": runs}, indent=2, ensure_ascii=False))
+    print(f"\nSaved to {out_path}")
 
 
 if __name__ == "__main__":

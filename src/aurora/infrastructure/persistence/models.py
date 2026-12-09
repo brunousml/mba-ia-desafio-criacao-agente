@@ -20,12 +20,12 @@ class Base(DeclarativeBase):
 
 
 class ApartmentModel(Base):
-    """ORM mapping for the `apartamentos` table."""
+    """ORM mapping for the `apartments` table."""
 
-    __tablename__ = "apartamentos"
+    __tablename__ = "apartments"
 
-    number: Mapped[str] = mapped_column("numero", String, primary_key=True)
-    resident: Mapped[str] = mapped_column("morador", String, nullable=False)
+    number: Mapped[str] = mapped_column(String, primary_key=True)
+    resident: Mapped[str] = mapped_column(String, nullable=False)
 
 
 class AreaModel(Base):
@@ -33,55 +33,50 @@ class AreaModel(Base):
 
     __tablename__ = "areas"
 
-    id: Mapped[str] = mapped_column("id", String, primary_key=True)
-    name: Mapped[str] = mapped_column("nome", String, nullable=False)
-    fee: Mapped[float] = mapped_column("taxa", Float, nullable=False)
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    fee: Mapped[float] = mapped_column(Float, nullable=False)
 
 
 class ReservationModel(Base):
-    """ORM mapping for the `reservas` table, enforcing G5 partial uniqueness."""
+    """ORM mapping for the `reservations` table, enforcing G5 partial uniqueness."""
 
-    __tablename__ = "reservas"
+    __tablename__ = "reservations"
     __table_args__ = (
-        CheckConstraint("status IN ('ativa', 'cancelada')", name="ck_reservas_status"),
+        CheckConstraint("status IN ('active', 'cancelled')", name="ck_reservations_status"),
         Index(
-            "ux_reserva_ativa",
+            "ux_active_reservation",
             "area",
-            "data",
+            "date",
             unique=True,
-            sqlite_where=text("status = 'ativa'"),
+            sqlite_where=text("status = 'active'"),
         ),
     )
 
-    code: Mapped[str] = mapped_column("codigo", String, primary_key=True)
+    code: Mapped[str] = mapped_column(String, primary_key=True)
     apartment: Mapped[str] = mapped_column(
-        "apartamento",
         String,
-        ForeignKey("apartamentos.numero"),
+        ForeignKey("apartments.number"),
         nullable=False,
     )
     area: Mapped[str] = mapped_column(
-        "area",
         String,
         ForeignKey("areas.id"),
         nullable=False,
     )
-    date: Mapped[str] = mapped_column("data", String, nullable=False)
+    date: Mapped[str] = mapped_column(String, nullable=False)
     status: Mapped[str] = mapped_column(
-        "status",
         String,
         nullable=False,
-        default="ativa",
-        server_default=text("'ativa'"),
+        default="active",
+        server_default=text("'active'"),
     )
     created_at: Mapped[str] = mapped_column(
-        "criada_em",
         String,
         nullable=False,
         server_default=text("(datetime('now'))"),
     )
     cancelled_at: Mapped[str | None] = mapped_column(
-        "cancelada_em",
         String,
         nullable=True,
         default=None,
@@ -89,29 +84,27 @@ class ReservationModel(Base):
 
 
 class VisitorModel(Base):
-    """ORM mapping for the `visitantes` table."""
+    """ORM mapping for the `visitors` table."""
 
-    __tablename__ = "visitantes"
+    __tablename__ = "visitors"
     __table_args__ = (
         UniqueConstraint(
-            "apartamento",
-            "nome",
-            "data",
-            name="uq_visitantes_apartamento_nome_data",
+            "apartment",
+            "name",
+            "date",
+            name="uq_visitors_apartment_name_date",
         ),
     )
 
-    id: Mapped[int] = mapped_column("id", Integer, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     apartment: Mapped[str] = mapped_column(
-        "apartamento",
         String,
-        ForeignKey("apartamentos.numero"),
+        ForeignKey("apartments.number"),
         nullable=False,
     )
-    name: Mapped[str] = mapped_column("nome", String, nullable=False)
-    date: Mapped[str] = mapped_column("data", String, nullable=False)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    date: Mapped[str] = mapped_column(String, nullable=False)
     authorized_at: Mapped[str] = mapped_column(
-        "autorizado_em",
         String,
         nullable=False,
         server_default=text("(datetime('now'))"),
@@ -119,13 +112,12 @@ class VisitorModel(Base):
 
 
 class IssuedCodeModel(Base):
-    """ORM mapping for the `codigos_emitidos` table (preserved across restores, G3-06)."""
+    """ORM mapping for the `issued_codes` table (preserved across restores, G3-06)."""
 
-    __tablename__ = "codigos_emitidos"
+    __tablename__ = "issued_codes"
 
-    code: Mapped[str] = mapped_column("codigo", String, primary_key=True)
+    code: Mapped[str] = mapped_column(String, primary_key=True)
     issued_at: Mapped[str] = mapped_column(
-        "emitido_em",
         String,
         nullable=False,
         server_default=text("(datetime('now'))"),

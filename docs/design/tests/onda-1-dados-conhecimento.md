@@ -1,6 +1,6 @@
 # Testes da Onda 1 — Dados e conhecimento
 
-> **Status:** Onda 1 — ✅ concluída e mergeada em `main` (`d044089`): 72/72 testes verdes via `./scripts/ci/all.sh` (`estatico`: 2, `unit`: 63, `integracao`: 4, `api`: 3) e `CT-01`/`CT-02` passando.
+> **Status:** Onda 1 — ✅ concluída e mergeada em `main` (`d044089`): 72/72 testes verdes via `./scripts/ci/all.sh` (`static`: 2, `unit`: 63, `integration`: 4, `api`: 3) e `CT-01`/`CT-02` passando.
 
 | | |
 | --- | --- |
@@ -19,7 +19,7 @@ Tudo nesta onda é **determinístico e sem LLM**: banco, carga, busca do regulam
 - **Busca do regulamento: unidade pura.** O parser e o ranking são funções sobre texto. A bateria de perguntas (U-03) é o teste mais importante da G4, porque decide o que entra nos eventos. Ela é escrita **antes** da busca: as perguntas e o capítulo esperado de cada uma são a especificação.
 - **Banco: integração com arquivo real.** Esquema, pragmas e restauração só se provam com SQLite em arquivo. Cada teste cria o próprio banco em `tmp_path` com a fixture `banco_tmp`.
 - **Rotas de verificação: API sem modelo.** O `TestClient` do FastAPI sobe o app sem `Runner`. É a primeira vez que a fixture `api(tmp_path)` aparece.
-- **E2E começa aqui.** O esqueleto de `scripts/avaliador.py` restaura e sobe a API pelo Docker Compose (`--modo docker`, padrão) ou como subprocesso (`--modo local`) e confere o passo 1. O mesmo esqueleto recebe os passos 2 a 14 na Onda 4.
+- **E2E começa aqui.** O esqueleto de `scripts/evaluator.py` restaura e sobe a API pelo Docker Compose (`--mode docker`, padrão) ou como subprocesso (`--mode local`) e confere o passo 1. O mesmo esqueleto recebe os passos 2 a 14 na Onda 4.
 - **Container responde de verdade.** Com `aurora-api` funcionando, CT-02 prova que a imagem publica a porta certa, usa o volume e mantém o WAL.
 
 Fora do caminho crítico: U-02 a U-04 podem ser feitos em paralelo à Onda 0, porque não dependem do ADK.
@@ -45,18 +45,18 @@ A bateria de U-03 inclui perguntas perto das frases-isca (coleira cor de mostard
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| I-01 | Restauração idempotente e migrations (G3-01 a G3-03) | `alembic_version` presente após inicialização; rodar migrations e restaurar duas vezes dá o mesmo conteúdo em `reservas` e `visitantes`; inicializar com banco existente não muda nenhuma linha; restaurar não toca em `SESSOES_DB` |
-| I-03 | Índice único parcial (G5-01) | `INSERT` de segunda reserva `ativa` na mesma área e data → `IntegrityError`; com a primeira `cancelada`, o `INSERT` passa |
-| I-11 | WAL | `PRAGMA journal_mode` devolve `wal` no `condominio.db` e, depois da configuração do serviço de sessão (T-G3-06), no `sessoes.db` |
-| C-08 | Índice e migration presentes | `ux_reserva_ativa` e `alembic_version` aparecem em `sqlite_master` depois da subida |
+| I-01 | Restauração idempotente e migrations (G3-01 a G3-03) | `alembic_version` presente após inicialização; rodar migrations e restaurar duas vezes dá o mesmo conteúdo em `reservations` e `visitors`; inicializar com banco existente não muda nenhuma linha; restaurar não toca em `SESSIONS_DB` |
+| I-03 | Índice único parcial (G5-01) | `INSERT` de segunda reserva `active` na mesma área e data → `IntegrityError`; com a primeira `cancelled`, o `INSERT` passa |
+| I-11 | WAL | `PRAGMA journal_mode` devolve `wal` no `condominium.db` e, depois da configuração do serviço de sessão (T-G3-06), no `sessions.db` |
+| C-08 | Índice e migration presentes | `ux_active_reservation` e `alembic_version` aparecem em `sqlite_master` depois da subida |
 
-Complemento de G3-06 sem o repositório (que só chega na Onda 2): depois de restaurar, os códigos da carga estão em `codigos_emitidos`, e uma segunda restauração não apaga códigos já emitidos.
+Complemento de G3-06 sem o repositório (que só chega na Onda 2): depois de restaurar, os códigos da carga estão em `issued_codes`, e uma segunda restauração não apaga códigos já emitidos.
 
 ### API — rotas de verificação
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| A-11 | `GET /apartamentos/{n}/reservas` e `/visitantes` | Formato exato do enunciado; só reservas `ativa`, ordenadas por data; uma linha inserida direto no banco aparece sem reiniciar (leitura direta, R7-06) |
+| A-11 | `GET /apartamentos/{n}/reservas` e `/visitantes` | Formato exato do enunciado; só reservas `active`, ordenadas por data; uma linha inserida direto no banco aparece sem reiniciar (leitura direta, R7-06) |
 
 ### E2E — passo 1
 
@@ -80,10 +80,10 @@ C-01 a C-03, C-11, U-01 e CT-01 (Onda 0).
 
 ```bash
 ./scripts/ci/all.sh                                        # higiene, qualidade, segurança e todas as 4 camadas
-./scripts/ci/tests.sh all                                  # estatico, unit, integracao e api separados
-uv run python scripts/avaliador.py --ate 1                 # API no container
-uv run python scripts/avaliador.py --ate 1 --modo local    # API via uv run
-./scripts/testes-container.sh CT-01 CT-02
+./scripts/ci/tests.sh all                                  # static, unit, integration e api separados
+uv run python scripts/evaluator.py --until 1                 # API no container
+uv run python scripts/evaluator.py --until 1 --mode local    # API via uv run
+./scripts/container-tests.sh CT-01 CT-02
 ```
 
 ## Evidência a registrar

@@ -5,12 +5,12 @@
 | Data | 08/12/2026 |
 | Versão do ADK testada | `google-adk[db]==2.2.0` (`sqlalchemy[asyncio]` + `greenlet` + `aiosqlite`) |
 | `google-genai` | `2.34.0` |
-| Modelos testados | `ModeloFalso` (`BaseLlm`), Ollama `qwen3.8:27b-mlx` (via `LiteLlm`), Gemini `gemini-3.1-flash-lite-preview` (Google AI Studio, `Gemini` do ADK com `retry_options`). |
+| Modelos testados | `FakeModel` (`BaseLlm`), Ollama `qwen3.8:27b-mlx` (via `LiteLlm`), Gemini `gemini-3.1-flash-lite-preview` (Google AI Studio, `Gemini` do ADK com `retry_options`). |
 | Decisão | **Go** em `google-adk[db]==2.2.0` + `sqlalchemy[asyncio]`, topologia mista **sem** bloqueios de transferência (`disallow_transfer_to_parent=False`, `disallow_transfer_to_peers=False`), `resumability_config=None` (desligada), `FunctionTool(..., require_confirmation=...)` (C4). Confirmada com Gemini em 09/12/2026: smoke test + S-1 a S-8 (portão da Onda 0) passaram em 3/3 rodadas. |
 
 ---
 
-## 1. Matriz de combinações (`ModeloFalso` + `DatabaseSessionService` em SQLite WAL)
+## 1. Matriz de combinações (`FakeModel` + `DatabaseSessionService` em SQLite WAL)
 
 | Combinação | Bloqueios (`disallow_transfer_*`) | Retomada (`is_resumable`) | `invocation_id` na retomada | Modo confirmação | S-1 | S-2 | S-3 | S-4 | S-5 | S-6 | S-7 | S-8 | S-10 | S-11 | S-12 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -29,12 +29,12 @@ Em `google/adk/runners.py` (linhas 999–1016):
 
 - Para `LlmAgent` em modo `chat`, `Runner.run_async` chama `self._find_agent_to_run(session, self.agent)` **antes** de gravar `new_message` em `session.events`.
 - Dentro de `_find_agent_to_run` (linhas 1722–1765), `find_matching_function_call(session.events)` ainda não vê o `FunctionResponse` da confirmação.
-- O método cai no laço que procura o último agente transferível (`_is_transferable_across_agent_tree`). Quando `especialista` tem `disallow_transfer_to_parent=True`, ele é considerado não transferível e o `Runner` cai de volta para `principal`.
-- `principal` não possui a tool `gravar` em `canonical_tools`, então `_RequestConfirmationLlmRequestProcessor` não executa nada e devolve lista vazia de eventos (`status=200`, `autores=[]`, `reservas_count=0`). **É exatamente a falha silenciosa alertada no enunciado.**
+- O método cai no laço que procura o último agente transferível (`_is_transferable_across_agent_tree`). Quando `specialist` tem `disallow_transfer_to_parent=True`, ele é considerado não transferível e o `Runner` cai de volta para `root`.
+- `root` não possui a tool `gravar` em `canonical_tools`, então `_RequestConfirmationLlmRequestProcessor` não executa nada e devolve lista vazia de eventos (`status=200`, `autores=[]`, `reservas_count=0`). **É exatamente a falha silenciosa alertada no enunciado.**
 
 ### Por que C4 venceu sobre C2/C5/C6
 
-- **Sem `disallow_transfer_to_parent` / `disallow_transfer_to_peers` (`False`):** o `Runner` mantém `especialista` na retomada (S-1, S-2, S-3, S-8 passam), e o especialista consegue transferir de volta para `principal` em S-6.
+- **Sem `disallow_transfer_to_parent` / `disallow_transfer_to_peers` (`False`):** o `Runner` mantém `specialist` na retomada (S-1, S-2, S-3, S-8 passam), e o especialista consegue transferir de volta para `root` em S-6.
 - **`resumability_config=None` (`is_resumable=False`):** evita o `UserWarning: [EXPERIMENTAL] ResumabilityConfig`, não emite eventos extras `endOfAgent`, não exige passar `invocation_id` manualmente (`_run_node_async` resolve a partir do `FunctionResponse` via `_resolve_invocation_id_from_fr`), e passa todos os cenários inclusive após reinício completo do `DatabaseSessionService`/`Runner` (S-3).
 - **`FunctionTool(func, require_confirmation=...)` (Opção A):** o corpo da tool só executa após aprovação, evita duplicação de lógica/estado dentro da tool, e em caso de recusa o ADK devolve exatamente `{'error': 'This tool call is rejected.'}` ao modelo.
 
@@ -45,12 +45,12 @@ Em `google/adk/runners.py` (linhas 999–1016):
 | Cenário | Combinação | Resultado | Evidência |
 | --- | --- | --- | --- |
 | **S-9 (T-F-06 + S-1/S-2)** | C4 + Ollama `qwen3.8:27b-mlx` | **PASS** | Smoke test `somar(17, 25)` → `42` (24,88 s cold start). S-1 aprovou e gravou `id=1, area=salao, apartamento=101` (8,74 s pedido / 3,40 s aprovação). S-2 negou com `reservas_delta=0` e resposta normal (7,18 s / 5,72 s). Nota: `qwen3.8` retorna `Part(thought=True, text=...)` junto com a resposta; na API final filtrar `if p.text and not p.thought`. |
-| **S-1/S-2/S-3 + T-F-06 (Gemini)** | C4 + Gemini `gemini-3.1-flash-lite-preview`, 3 rodadas (`spike/rodar_real.py --provider gemini --repeticoes 3`) | **PASS (3/3)** | Smoke `somar(17, 25)` → `42` (2,28 s). S-1 aprovou e gravou `salao`/`101`; S-2 negou com `reservas_delta=0`; S-3 aprovou **após reinício** de `DatabaseSessionService`/`App`/`Runner` e gravou `espaco gourmet`/`201`. Latência por chamada: 0,91 s a 2,59 s (média 1,73 s, 18 medições). Nota: na negação (S-2), em 2 de 3 rodadas o Gemini transferiu para `principal` e emitiu texto extra após a recusa; a reserva não é gravada (G1 preservada), mas o texto de resposta varia; os testes de API não devem assertar o texto. |
-| **S-1 a S-8 (Gemini, matriz completa)** | C4 + Gemini `gemini-3.1-flash-lite-preview`, 3 rodadas (`spike/matriz.py --gemini --repeticoes 3`) | **PASS (24/24)** | S-4: reenvio → `409`, 1 reserva. S-5: mensagem nova após confirmação responde (autor `principal`). S-6: após a transferência o `principal` volta a responder. S-7: eventos do pai contêm `consulta` e **não** contêm `ler_regra` nem o texto-isca do capítulo; a resposta final traz o horário correto. S-8: duas sessões aprovando juntas → `200`/`200`, `reservas_delta=2`, sem `database is locked`. S-10 a S-12 só registram comportamento e ficam com `ModeloFalso`. Evidência: `var/spike/matriz_gemini.json`. |
-| **S-10 (sem troca de agente)** | C4 + `ModeloFalso` | **PASS** | Mensagem nova sem transferência: `executou_sem_aprovacao=False`, pendência continua listada (`1`), aprovação posterior executa `1` vez (`status=200`). |
-| **S-10 (com troca de agente)** | C2 / C4 / C5 + `ModeloFalso` | **Atenção** | Se a mensagem intermediária **transferir** de volta para `principal` enquanto a pendência do `especialista` está aberta, aprovar depois **não executa** (`ok_autores=[]`, `reservas=0`), porque o último agente ativo passa a ser `principal`. Nada executa sem aprovação (G1 preservada), e `verificar_retomada` (FDD 03) detecta e loga `ERROR confirmacao.retomada_sem_execucao`. |
-| **S-11 (falha do modelo na retomada)** | C4 + `ModeloFalso` | **Confirmado** | `_RequestConfirmationLlmRequestProcessor` executa a tool **antes** de chamar o LLM. Na falha simulada do LLM, `tool_executou_antes_do_llm=1` e `fr_confirmacao_gravada_no_banco=True`. Ou seja, o pior caso ("pendência some sem executar") **não ocorre** quando o LLM falha na sumarização. |
-| **S-12 (duas confirmações simultâneas na mesma sessão, sem trava nossa)** | C4 + `ModeloFalso` | **Confirmado** | Sem `asyncio.Lock` por sessão: uma requisição retorna `200` (`execucoes_tool=1`) e a outra dispara `ValueError: The session has been modified in storage since it was loaded.` (concorrência otimista do `DatabaseSessionService`), que viraria `500`. Com o `asyncio.Lock` por `session_id` (FDD 03), a segunda espera e recebe `409` limpo. |
+| **S-1/S-2/S-3 + T-F-06 (Gemini)** | C4 + Gemini `gemini-3.1-flash-lite-preview`, 3 rodadas (`spike/run_real.py --provider gemini --repetitions 3`) | **PASS (3/3)** | Smoke `somar(17, 25)` → `42` (2,28 s). S-1 aprovou e gravou `salao`/`101`; S-2 negou com `reservas_delta=0`; S-3 aprovou **após reinício** de `DatabaseSessionService`/`App`/`Runner` e gravou `espaco gourmet`/`201`. Latência por chamada: 0,91 s a 2,59 s (média 1,73 s, 18 medições). Nota: na negação (S-2), em 2 de 3 rodadas o Gemini transferiu para `root` e emitiu texto extra após a recusa; a reserva não é gravada (G1 preservada), mas o texto de resposta varia; os testes de API não devem assertar o texto. |
+| **S-1 a S-8 (Gemini, matriz completa)** | C4 + Gemini `gemini-3.1-flash-lite-preview`, 3 rodadas (`spike/matrix.py --gemini --repetitions 3`) | **PASS (24/24)** | S-4: reenvio → `409`, 1 reserva. S-5: mensagem nova após confirmação responde (autor `root`). S-6: após a transferência o `root` volta a responder. S-7: eventos do pai contêm `lookup` e **não** contêm `read_rule` nem o texto-isca do capítulo; a resposta final traz o horário correto. S-8: duas sessões aprovando juntas → `200`/`200`, `reservas_delta=2`, sem `database is locked`. S-10 a S-12 só registram comportamento e ficam com `FakeModel`. Evidência: `var/spike/matrix_gemini.json`. |
+| **S-10 (sem troca de agente)** | C4 + `FakeModel` | **PASS** | Mensagem nova sem transferência: `ran_without_approval=False`, pendência continua listada (`1`), aprovação posterior executa `1` vez (`status=200`). |
+| **S-10 (com troca de agente)** | C2 / C4 / C5 + `FakeModel` | **Atenção** | Se a mensagem intermediária **transferir** de volta para `root` enquanto a pendência do `specialist` está aberta, aprovar depois **não executa** (`ok_autores=[]`, `reservas=0`), porque o último agente ativo passa a ser `root`. Nada executa sem aprovação (G1 preservada), e `verificar_retomada` (FDD 03) detecta e loga `ERROR confirmacao.retomada_sem_execucao`. |
+| **S-11 (falha do modelo na retomada)** | C4 + `FakeModel` | **Confirmado** | `_RequestConfirmationLlmRequestProcessor` executa a tool **antes** de chamar o LLM. Na falha simulada do LLM, `tool_ran_before_llm=1` e `fr_confirmacao_gravada_no_banco=True`. Ou seja, o pior caso ("pendência some sem executar") **não ocorre** quando o LLM falha na sumarização. |
+| **S-12 (duas confirmações simultâneas na mesma sessão, sem trava nossa)** | C4 + `FakeModel` | **Confirmado** | Sem `asyncio.Lock` por sessão: uma requisição retorna `200` (`tool_executions=1`) e a outra dispara `ValueError: The session has been modified in storage since it was loaded.` (concorrência otimista do `DatabaseSessionService`), que viraria `500`. Com o `asyncio.Lock` por `session_id` (FDD 03), a segunda espera e recebe `409` limpo. |
 
 ---
 
@@ -67,7 +67,7 @@ Em `google/adk/runners.py` (linhas 999–1016):
 | Nomes dos campos dentro de `adk_request_confirmation.args` | camelCase: `originalFunctionCall` (`id`, `name`, `args`) e `toolConfirmation` (`hint`, `confirmed`, `payload` opcional). | `functions.py:368-373` + dump de S-1. |
 | Opções de retry e classes de erro do `google-genai` | `Gemini(model=..., retry_options=types.HttpRetryOptions(attempts=4, initial_delay=1.0, max_delay=30.0))` (campos: `attempts`, `initial_delay`, `max_delay`, `exp_base`, `jitter`, `http_status_codes`). Classes de erro em `google.genai.errors`: `APIError` (base), `ClientError` (4xx, inclui `429`), `ServerError` (5xx). | `google_llm.py:140-155` + inspeção de `google.genai.errors`. |
 | O ADK emite spans OTel por modelo e tool? | **Sim.** Emite `invocation`, `call_llm`, `generate_content <model>` e `execute_tool (merged)` via `opentelemetry-api`/`opentelemetry-sdk`. | `runners.py`, `base_llm_flow.py`, `functions.py`, `telemetry/tracing.py`. |
-| O ADK aceita um `BaseLlm` próprio? | **Sim.** Basta subclassear `BaseLlm`, implementar `generate_content_async` e `supported_models`. | `spike/modelo_falso.py` rodou toda a matriz. |
+| O ADK aceita um `BaseLlm` próprio? | **Sim.** Basta subclassear `BaseLlm`, implementar `generate_content_async` e `supported_models`. | `spike/fake_model.py` rodou toda a matriz. |
 | Latência por mensagem | Ollama `qwen3.8:27b-mlx`: 3,4 s a 8,7 s (quente). **Gemini `gemini-3.1-flash-lite-preview`:** 0,91 s a 2,59 s, média 1,73 s. | `var/spike/real_ollama.json`, `var/spike/real_gemini.json`. |
 
 ---
@@ -77,10 +77,10 @@ Em `google/adk/runners.py` (linhas 999–1016):
 Concluído em 09/12/2026 com:
 
 ```bash
-PYTHONPATH=. uv run python spike/rodar_real.py --provider gemini --repeticoes 3
+PYTHONPATH=. uv run python spike/run_real.py --provider gemini --repetitions 3
 ```
 
-Smoke test (T-F-06) e S-1, S-2 e S-3 passaram nas 3 rodadas. Depois, `PYTHONPATH=. uv run python spike/matriz.py --gemini --repeticoes 3` cobriu S-1 a S-8 (24/24). O ID `gemini-3.1-flash-lite-preview` existe na conta e é o padrão de `config.py`. Observação operacional: `.env` copiado de `.env.example` deixa variáveis vazias; `carregar_config` trata vazio como ausente (corrigido em `config.py`).
+Smoke test (T-F-06) e S-1, S-2 e S-3 passaram nas 3 rodadas. Depois, `PYTHONPATH=. uv run python spike/matrix.py --gemini --repetitions 3` cobriu S-1 a S-8 (24/24). O ID `gemini-3.1-flash-lite-preview` existe na conta e é o padrão de `config.py`. Observação operacional: `.env` copiado de `.env.example` deixa variáveis vazias; `load_config` trata vazio como ausente (corrigido em `config.py`).
 
 ---
 

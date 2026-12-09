@@ -58,31 +58,31 @@ class SqlAlchemyCondominiumRepository:
     def restore_from_seed(self, snapshot: SeedSnapshot) -> None:
         """Run migrations and atomically restore reservations and visitors from seed data.
 
-        `codigos_emitidos` is never cleared so previously issued codes are never reused (G3-06).
+        `issued_codes` is never cleared so previously issued codes are never reused (G3-06).
         """
         self.ensure_schema()
         engine = self._get_engine()
         with session_scope(engine, immediate=True) as session:
             for apt in snapshot.apartments:
                 stmt = sqlite_insert(ApartmentModel).values(
-                    numero=apt.number,
-                    morador=apt.resident,
+                    number=apt.number,
+                    resident=apt.resident,
                 )
                 stmt = stmt.on_conflict_do_update(
-                    index_elements=["numero"],
-                    set_={"morador": stmt.excluded.morador},
+                    index_elements=["number"],
+                    set_={"resident": stmt.excluded.resident},
                 )
                 session.execute(stmt)
 
             for area in snapshot.areas:
                 stmt = sqlite_insert(AreaModel).values(
                     id=area.id,
-                    nome=area.name,
-                    taxa=area.fee,
+                    name=area.name,
+                    fee=area.fee,
                 )
                 stmt = stmt.on_conflict_do_update(
                     index_elements=["id"],
-                    set_={"nome": stmt.excluded.nome, "taxa": stmt.excluded.taxa},
+                    set_={"name": stmt.excluded.name, "fee": stmt.excluded.fee},
                 )
                 session.execute(stmt)
 
@@ -96,13 +96,13 @@ class SqlAlchemyCondominiumRepository:
                         apartment=res.apartment,
                         area=res.area,
                         date=res.date,
-                        status="ativa",
+                        status="active",
                     )
                 )
                 code_stmt = (
                     sqlite_insert(IssuedCodeModel)
-                    .values(codigo=res.code)
-                    .on_conflict_do_nothing(index_elements=["codigo"])
+                    .values(code=res.code)
+                    .on_conflict_do_nothing(index_elements=["code"])
                 )
                 session.execute(code_stmt)
 
@@ -122,7 +122,7 @@ class SqlAlchemyCondominiumRepository:
                 select(ReservationModel)
                 .where(
                     ReservationModel.apartment == apartment,
-                    ReservationModel.status == "ativa",
+                    ReservationModel.status == "active",
                 )
                 .order_by(ReservationModel.date.asc(), ReservationModel.code.asc())
             )

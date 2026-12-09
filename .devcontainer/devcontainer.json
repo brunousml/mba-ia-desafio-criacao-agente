@@ -38,7 +38,7 @@
       "onAutoForward": "silent"
     }
   },
-  "postCreateCommand": "bash -lc 'if [ -f pyproject.toml ]; then uv sync; else echo \"Sem pyproject.toml ainda; rode uv init / uv sync quando criar o projeto.\"; fi'",
+  "postCreateCommand": "bash -lc 'if [ -f pyproject.toml ]; then uv sync; else echo \"No pyproject.toml yet; run uv init / uv sync once the project exists.\"; fi'",
   "customizations": {
     "vscode": {
       "extensions": [

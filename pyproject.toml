@@ -17,7 +17,7 @@ dependencies = [
 
 [project.scripts]
 aurora-api = "aurora.cli:api"
-aurora-restaurar = "aurora.cli:restaurar"
+aurora-restaurar = "aurora.cli:restore"
 
 [dependency-groups]
 dev = [
@@ -34,10 +34,10 @@ testpaths = ["tests"]
 norecursedirs = [".worktrees", ".git", ".venv", "var", "spike"]
 addopts = ["--strict-markers"]
 markers = [
-    "estatico: verificacoes estaticas de estrutura, esquema e contratos",
-    "unit: testes unitarios puros sem I/O ou LLM",
-    "integracao: testes de integracao com SQLite real",
-    "api: testes de rotas HTTP com TestClient",
+    "static: static checks of structure, schema, and contracts",
+    "unit: pure unit tests without I/O or LLM",
+    "integration: integration tests with real SQLite",
+    "api: HTTP route tests with TestClient",
 ]
 
 [tool.ruff]

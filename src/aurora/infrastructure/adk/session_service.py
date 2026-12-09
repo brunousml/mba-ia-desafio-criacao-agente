@@ -24,9 +24,9 @@ def enable_sqlite_wal(db_path: Path) -> None:
         conn.close()
 
 
-def create_session_service(sessoes_db: Path) -> DatabaseSessionService:
+def create_session_service(sessions_db: Path) -> DatabaseSessionService:
     """Create a DatabaseSessionService backed by SQLite WAL with lock wait timeout."""
-    resolved = sessoes_db.resolve()
+    resolved = sessions_db.resolve()
     enable_sqlite_wal(resolved)
     db_url = f"sqlite+aiosqlite:///{resolved}"
     return DatabaseSessionService(

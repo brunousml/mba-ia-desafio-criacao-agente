@@ -21,8 +21,8 @@ COPY dados/ /app/dados/
 RUN chmod -R a-w /app/dados
 ENV PATH=/app/.venv/bin:$PATH \
     AURORA_HOST=0.0.0.0 \
-    CONDOMINIO_DB=/app/var/condominio.db \
-    SESSOES_DB=/app/var/sessoes.db \
+    CONDOMINIUM_DB=/app/var/condominium.db \
+    SESSIONS_DB=/app/var/sessions.db \
     PYTHONUNBUFFERED=1
 VOLUME /app/var
 EXPOSE 8000

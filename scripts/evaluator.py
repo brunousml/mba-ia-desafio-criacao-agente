@@ -1,8 +1,8 @@
 """Evaluator script for Residencial Aurora (Wave 1: Step 1; Waves 4-5: Steps 2-15).
 
 Usage:
-    uv run python scripts/avaliador.py --ate 1                 # Docker Compose (default)
-    uv run python scripts/avaliador.py --ate 1 --modo local    # Local subprocess (uv run)
+    uv run python scripts/evaluator.py --until 1                 # Docker Compose (default)
+    uv run python scripts/evaluator.py --until 1 --mode local    # Local subprocess (uv run)
 """
 
 from __future__ import annotations
@@ -51,12 +51,12 @@ def _run_step_1(base_url: str) -> None:
     names = [item["nome"] for item in visitors]
     assert "Marina Duarte" in names, f"Expected Marina Duarte in apartment 302 visitors: {visitors}"
     print(
-        "  ok   Passo 1: /apartamentos/101/reservas (RSV-1377) "
-        "e /apartamentos/302/visitantes (Marina Duarte)"
+        "  ok   Step 1: /apartamentos/101/reservas (RSV-1377) "
+        "and /apartamentos/302/visitantes (Marina Duarte)"
     )
 
 
-def _run_local(ate: int) -> None:
+def _run_local(until: int) -> None:
     env = os.environ.copy()
     env.setdefault("AURORA_HOST", "127.0.0.1")
 
@@ -78,13 +78,13 @@ def _run_local(ate: int) -> None:
         )
         try:
             _wait_for_health(BASE_URL, timeout_s=30.0)
-            if ate >= 1:
+            if until >= 1:
                 _run_step_1(BASE_URL)
         except Exception:
             log_file.seek(0)
             output = log_file.read().strip()
             if output:
-                print("--- Logs da aurora-api ---", file=sys.stderr)
+                print("--- aurora-api logs ---", file=sys.stderr)
                 print(output, file=sys.stderr)
             raise
         finally:
@@ -97,7 +97,7 @@ def _run_local(ate: int) -> None:
                     proc.wait(timeout=5)
 
 
-def _run_docker(ate: int) -> None:
+def _run_docker(until: int) -> None:
     subprocess.run(
         ["docker", "compose", "run", "--rm", "api", "aurora-restaurar"],
         cwd=REPO_ROOT,
@@ -110,7 +110,7 @@ def _run_docker(ate: int) -> None:
     )
     try:
         _wait_for_health(BASE_URL, timeout_s=30.0)
-        if ate >= 1:
+        if until >= 1:
             _run_step_1(BASE_URL)
     finally:
         subprocess.run(
@@ -121,34 +121,34 @@ def _run_docker(ate: int) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validação do avaliador do Residencial Aurora.")
+    parser = argparse.ArgumentParser(description="Residencial Aurora evaluator checks.")
     parser.add_argument(
-        "--modo",
+        "--mode",
         choices=("docker", "local"),
         default="docker",
-        help="Modo de execução da API (padrão: docker).",
+        help="How to run the API (default: docker).",
     )
     parser.add_argument(
-        "--ate",
+        "--until",
         type=int,
         default=1,
-        help="Executar até o passo N (Onda 1 implementa até o passo 1).",
+        help="Run up to step N (Wave 1 implements step 1).",
     )
     args = parser.parse_args()
 
-    if args.ate > 1:
+    if args.until > 1:
         print(
-            f"Aviso: Onda 1 implementa até o passo 1 (solicitado --ate {args.ate}).",
+            f"Warning: Wave 1 implements step 1 only (requested --until {args.until}).",
             file=sys.stderr,
         )
 
-    print(f"Executando avaliador (modo={args.modo}, ate={args.ate})...")
-    if args.modo == "local":
-        _run_local(args.ate)
+    print(f"Running evaluator (mode={args.mode}, until={args.until})...")
+    if args.mode == "local":
+        _run_local(args.until)
     else:
-        _run_docker(args.ate)
+        _run_docker(args.until)
 
-    print("Avaliador concluído com sucesso.")
+    print("Evaluator passed.")
     return 0
 
 

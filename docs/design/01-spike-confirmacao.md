@@ -27,9 +27,9 @@ Com ADK 2.2.0, `DatabaseSessionService` em SQLite, `App` com retomada ligada e t
 
 ## Montagem mínima
 
-- `principal` (LlmAgent) com `sub_agents=[especialista]` e `tools=[AgentTool(consulta)]`.
-- `especialista` com uma tool `gravar(area, data)` que pede confirmação e grava uma linha numa tabela SQLite de teste.
-- `consulta`: agente com uma tool que devolve um texto fixo.
+- `root` (LlmAgent) com `sub_agents=[especialista]` e `tools=[AgentTool(consulta)]`.
+- `specialist` com uma tool `gravar(area, data)` que pede confirmação e grava uma linha numa tabela SQLite de teste.
+- `lookup`: agente com uma tool que devolve um texto fixo.
 - API com três rotas: criar sessão, enviar mensagem, responder confirmação. Mais `GET` dos eventos e da tabela de teste.
 
 ### Mecanismo do ADK validado (ADK 2.2.0)
@@ -70,14 +70,14 @@ Tudo com Gemini e `DatabaseSessionService` em SQLite.
 ## Go / no-go
 
 - **Go:** S-1 a S-5, S-7 e S-8 passam. Fixar versão e topologia no `pyproject.toml` e neste doc.
-- **Decisão (09/12): Go definitivo em C4.** Os critérios passam com `ModeloFalso` e Ollama e, com Gemini `gemini-3.1-flash-lite-preview`, S-1 a S-8 passam em 3/3 rodadas (`spike/matriz.py --gemini --repeticoes 3`, mais `spike/rodar_real.py --provider gemini --repeticoes 3` para o smoke test).
+- **Decisão (09/12): Go definitivo em C4.** Os critérios passam com `FakeModel` e Ollama e, com Gemini `gemini-3.1-flash-lite-preview`, S-1 a S-8 passam em 3/3 rodadas (`spike/matrix.py --gemini --repetitions 3`, mais `spike/run_real.py --provider gemini --repetitions 3` para o smoke test).
 - **Plano B (topologia):** tudo por transferência, incluindo o regulamento. Implica revisar [04](04-g4-regulamento.md): a tool do regulamento passa a gravar o resultado na sessão do morador, então o "só um capítulo" vira a única defesa da G4.
 - **Plano C (último recurso, decisão do autor):** confirmação em duas fases feita por nós (a tool grava a pendência numa tabela própria; a rota executa a ação direto no repositório). Cumpre as garantias, mas foge do mecanismo do ADK que o curso pede e a execução não aparece como evento de tool.
 - Se o timebox de 1 dia estourar, parar e reavaliar a topologia antes de insistir.
 
 ## Saída (preenchida com os resultados do spike)
 
-> Status: concluído. Matriz completa com `ModeloFalso`, S-9 com Ollama (`qwen3.8:27b-mlx`) e S-1 a S-8 com Gemini (`gemini-3.1-flash-lite-preview`, 3 rodadas, 24/24). Detalhes em [spike/resultados.md](spike/resultados.md).
+> Status: concluído. Matriz completa com `FakeModel`, S-9 com Ollama (`qwen3.8:27b-mlx`) e S-1 a S-8 com Gemini (`gemini-3.1-flash-lite-preview`, 3 rodadas, 24/24). Detalhes em [spike/resultados.md](spike/resultados.md).
 
 | Item | Resultado |
 | --- | --- |
@@ -96,7 +96,7 @@ Tudo com Gemini e `DatabaseSessionService` em SQLite.
 | T-S-01 | Ler doc oficial e código do ADK sobre confirmação (context7) | Feito (código do ADK 2.2.0) |
 | T-S-02 | Montar os três agentes mínimos e a tabela de teste | Feito (`spike/`) |
 | T-S-03 | API mínima com `Runner` + `DatabaseSessionService` | Feito |
-| T-S-04 | Rodar S-1 a S-12 em cada combinação até achar a que passa | Feito com `ModeloFalso`, Ollama e Gemini (C4 vencedora) |
+| T-S-04 | Rodar S-1 a S-12 em cada combinação até achar a que passa | Feito com `FakeModel`, Ollama e Gemini (C4 vencedora) |
 | T-S-05 | Preencher a tabela de saída e atualizar os docs marcados **[spike]** | Feito; nenhum **[spike]** restante em `docs/` |
 
 O código do spike é descartável, mas a função que lista pendências a partir dos eventos e a que monta a resposta para o ADK são reaproveitadas em `src/aurora/api/confirmacoes.py`.
