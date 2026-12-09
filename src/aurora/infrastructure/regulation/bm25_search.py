@@ -208,7 +208,8 @@ def _expand_query(tokens: list[str]) -> dict[str, float]:
         if singular is not None:
             for syn in _SYNONYMS.get(singular, ()):
                 weights[syn] = max(weights.get(syn, 0.0), _SYNONYM_WEIGHT)
-    if any(token not in _PLACE_TERMS for token in tokens):
+    # "elevador de serviço" names the subject itself, so it keeps its full weight.
+    if "servico" not in tokens and any(token not in _PLACE_TERMS for token in tokens):
         for term in _PLACE_TERMS & weights.keys():
             weights[term] = _PLACE_WEIGHT
     return weights
