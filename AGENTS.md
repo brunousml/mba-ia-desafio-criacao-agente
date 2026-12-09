@@ -120,4 +120,7 @@ var/                   # bancos SQLite do modo uv run (fora do Git)
 - **Respeite os portões de onda:** não avance para uma onda dependente sem validar o critério de pronto da onda atual (em especial o spike da Onda 0).
 - **Itens `[spike]`:** tudo marcado com `[spike]` nos design docs é hipótese até ser validado empiricamente na versão fixada do ADK; ao confirmar, atualize o respectivo doc.
 - **Testes e validação:** sempre rode os testes relevantes (preferencialmente via `uv run` dentro do Dev Container ou ambiente Python 3.12+) após alterações.
-- **Idioma:** comunicação, documentação, nomes de domínio (rotas, tabelas, módulos previstos nos docs) em português (PT-BR), mantendo simplicidade e fidelidade ao contrato da API.
+- **Idioma:**
+  - **Comunicação e documentação:** podem ser feitas em português (PT-BR).
+  - **Código:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, variáveis, tipos, testes, comentários, docstrings e logs internos.
+  - **Contrato externo:** manter em português (PT-BR) apenas o que faz parte da interface/contrato exigido pelo enunciado e pelo avaliador (rotas HTTP, campos JSON da API, arquivos somente leitura em `dados/`, comandos CLI previstos e interações/prompts voltados ao morador).
