@@ -4,7 +4,7 @@
 | --- | --- |
 | Design docs | [00 Fundação](../00-fundacao.md), [01 Spike da confirmação](../01-spike-confirmacao.md) |
 | Execução | [Plano da rodada de spike](../spike/README.md) (blocos B0 a B6) |
-| Camadas | Estático (C), Unidade (U), Fumaça (SM), Spike (S) |
+| Camadas | Estático (C), Unidade (U), Fumaça (SM), Spike (S), Container (CT-01) |
 | Dublês | Modelo falso (testado aqui pela primeira vez) |
 | Precisa de chave? | Sim: SM-01 e o fechamento do spike usam Gemini |
 | Portão | S-1 a S-5, S-7 e S-8 passam com Gemini e SQLite, também depois de reiniciar. Versão do ADK e topologia fixadas |
@@ -38,8 +38,15 @@ A ordem é: ler o código do ADK, varrer as combinações com o modelo falso (de
 | C-02 | `dados/` intacto | `git diff --exit-code be87e1d -- dados/` sai com 0 |
 | C-03 | Nada sensível versionado | `git ls-files` sem `.env` e sem `var/`; nenhum `AIza` nos arquivos versionados |
 | U-01 | Configuração | `LLM_PROVIDER=xyz` e `gemini` sem chave falham com mensagem clara antes de aceitar requisições |
+| C-11 | Empacotamento | `.dockerignore` com `.env` e `var/`; `compose.yaml` com porta em `127.0.0.1`, volume nomeado em `/app/var`, um serviço da API, `stop_grace_period` ≥ 60 s; `Dockerfile` sem chave e com `USER` não root |
 
-Estes quatro entram em `tests/` e passam a rodar em todas as ondas.
+Estes cinco entram em `tests/` e passam a rodar em todas as ondas.
+
+### Container
+
+| ID | Verifica | Critério de passagem |
+| --- | --- | --- |
+| CT-01 | Imagem de execução | `docker compose build` sem erro; `docker run --rm aurora-api:local ls -a /app` sem `.env` nem `var/` com dados; `id -u` diferente de 0; escrita em `/app/dados` falha |
 
 ### Fumaça
 
@@ -78,7 +85,8 @@ Se em 5 h nenhuma combinação passar S-1 e S-3, parar de variar a versão e dec
 
 ```bash
 uv sync
-uv run pytest -m "estatico or unit"   # C-01 a C-03, U-01
+uv run pytest -m "estatico or unit"   # C-01 a C-03, C-11, U-01
+docker compose build                   # CT-01 (ver scripts/testes-container.sh)
 uv run python spike/matriz.py          # varre a matriz com o modelo falso
 uv run python spike/matriz.py --gemini --repeticoes 3 --cenarios S-1,S-2,S-3
 ```

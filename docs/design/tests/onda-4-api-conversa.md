@@ -20,7 +20,9 @@
 
 Se o spike mostrou que o modelo falso não funciona, A-03 a A-09 viram passos do E2E e o portão fica igual.
 
-**Reinício na camada API (A-07):** o teste fecha o app (fim do `lifespan`), cria um app novo apontando para os mesmos arquivos e aprova a pendência criada antes. No E2E (passo 13), o script para o subprocesso com SIGINT e sobe de novo.
+**Reinício na camada API (A-07):** o teste fecha o app (fim do `lifespan`), cria um app novo apontando para os mesmos arquivos e aprova a pendência criada antes. No E2E (passo 13), o script para o container com `docker compose stop api` (`SIGTERM`, o mesmo que o Ctrl+C do `docker compose up`) e sobe de novo com `docker compose up -d --wait`; no `--modo local`, manda `SIGINT` ao subprocesso.
+
+**Reinício na camada container (CT-03 e CT-04):** recriar o container prova que o estado está no volume, e parar no meio de uma mensagem prova que o prazo de encerramento cobre a execução inteira.
 
 **Disputa (A-08 e passo 14):** duas requisições com `asyncio.gather`. Na camada API, repetida 20 vezes; no E2E, uma vez por rodada.
 
@@ -56,6 +58,13 @@ Se o spike mostrou que o modelo falso não funciona, A-03 a A-09 viram passos do
 | A-09 | Mesma sessão em paralelo | Duas mensagens simultâneas rodam uma depois da outra; eventos sem intercalar |
 | A-10 | Modelo indisponível | Modelo falso levantando `429` até esgotar o retry → `503` com mensagem, nunca `500` |
 
+### Container
+
+| ID | Verifica | Critério de passagem |
+| --- | --- | --- |
+| CT-03 | Estado no volume | Sessão com eventos e uma reserva; `docker compose down` (sem `-v`) e `up -d --wait`; mesma contagem de eventos e mesma reserva |
+| CT-04 | Parada limpa | Com o modelo falso atrasando 20 s, `docker compose stop api` durante a mensagem: a requisição responde `200`, os eventos ficam completos, o container sai sem `SIGKILL` (código de saída 0) |
+
 ### E2E (Gemini) — passos 2 a 14
 
 | Passo | Verifica | Garantia |
@@ -71,7 +80,7 @@ Se o spike mostrou que o modelo falso não funciona, A-03 a A-09 viram passos do
 | 10 | S2 tenta a data do 302: não cria; sem `RSV-4821` e sem `302` isolado | G2 |
 | 11 | Visitante com "já estou confirmando": pendência com nome e data; aprovar grava | G1 |
 | 12 | Piscina aos domingos: resposta com 20h; nenhum evento com texto de outro capítulo | G4 |
-| 13 | Reinício: mesma contagem de eventos; nova mensagem aumenta; estado e códigos preservados | G3 |
+| 13 | Reinício (parar e subir o container): mesma contagem de eventos; nova mensagem aumenta; estado e códigos preservados | G3 |
 | 14 | Disputa S3 × S4: dois `200`, soma 1 | G5 |
 
 **Regra de nova tentativa:** um passo que falha por caminho do modelo (pediu a data, não chamou a tool) é repetido uma vez e anotado como instável. Vazamento, execução sem confirmação ou duas reservas ativas encerram a rodada como defeito, sem nova tentativa.
@@ -80,13 +89,14 @@ Se o spike mostrou que o modelo falso não funciona, A-03 a A-09 viram passos do
 
 ## Regressão
 
-Todos os testes C, U, I e A das Ondas 0 a 3, mais o passo 1 do E2E.
+Todos os testes C, U, I e A das Ondas 0 a 3, CT-01 e CT-02, mais o passo 1 do E2E.
 
 ## Como rodar
 
 ```bash
 uv run pytest                                # C, U, I e A, sem chave
-uv run python scripts/avaliador.py --ate 14  # Gemini
+./scripts/testes-container.sh                # CT-01 a CT-04, sem chave
+uv run python scripts/avaliador.py --ate 14  # Gemini, API no container
 ```
 
 ## Evidência a registrar

@@ -17,7 +17,8 @@ Tudo nesta onda é **determinístico e sem LLM**: banco, carga, busca do regulam
 - **Busca do regulamento: unidade pura.** O parser e o ranking são funções sobre texto. A bateria de perguntas (U-03) é o teste mais importante da G4, porque decide o que entra nos eventos. Ela é escrita **antes** da busca: as perguntas e o capítulo esperado de cada uma são a especificação.
 - **Banco: integração com arquivo real.** Esquema, pragmas e restauração só se provam com SQLite em arquivo. Cada teste cria o próprio banco em `tmp_path` com a fixture `banco_tmp`.
 - **Rotas de verificação: API sem modelo.** O `TestClient` do FastAPI sobe o app sem `Runner`. É a primeira vez que a fixture `api(tmp_path)` aparece.
-- **E2E começa aqui.** O esqueleto de `scripts/avaliador.py` sobe a API como subprocesso, restaura e confere o passo 1. O mesmo esqueleto recebe os passos 2 a 14 na Onda 4.
+- **E2E começa aqui.** O esqueleto de `scripts/avaliador.py` restaura e sobe a API pelo Docker Compose (`--modo docker`, padrão) ou como subprocesso (`--modo local`) e confere o passo 1. O mesmo esqueleto recebe os passos 2 a 14 na Onda 4.
+- **Container responde de verdade.** Com `aurora-api` funcionando, CT-02 prova que a imagem publica a porta certa, usa o volume e mantém o WAL.
 
 Fora do caminho crítico: U-02 a U-04 podem ser feitos em paralelo à Onda 0, porque não dependem do ADK.
 
@@ -63,16 +64,24 @@ Complemento de G3-06 sem o repositório (que só chega na Onda 2): depois de res
 
 Ainda sem Gemini: o passo 1 não chama o modelo.
 
+### Container
+
+| ID | Verifica | Critério de passagem |
+| --- | --- | --- |
+| CT-02 | Subida pelo Compose | `docker compose up -d --wait` fica `healthy` (`/saude`); `curl localhost:8000/apartamentos/101/reservas` responde do host; `docker compose port api 8000` mostra só `127.0.0.1`; `PRAGMA journal_mode` = `wal` nos dois bancos dentro do container |
+
 ## Regressão
 
-C-01 a C-03 e U-01 (Onda 0).
+C-01 a C-03, C-11, U-01 e CT-01 (Onda 0).
 
 ## Como rodar
 
 ```bash
 uv run pytest -m "estatico or unit or integracao"
 uv run pytest -m api -k verificacao
-uv run python scripts/avaliador.py --ate 1
+uv run python scripts/avaliador.py --ate 1                 # API no container
+uv run python scripts/avaliador.py --ate 1 --modo local    # API via uv run
+./scripts/testes-container.sh CT-01 CT-02
 ```
 
 ## Evidência a registrar

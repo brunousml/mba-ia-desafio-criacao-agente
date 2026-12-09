@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Planejado (08/12/2026). Nenhum teste implementado ou executado |
+| Status | Planejado (08/12/2026; camada de container acrescentada em 09/12/2026). Nenhum teste implementado ou executado |
 | Fontes | Critérios de aceite dos [FDDs](../fdd/README.md), [design/09](../09-validacao-readme.md), [plano do spike](../spike/README.md) |
 | Arquivos por onda | [Onda 0](onda-0-fundacao-risco.md) · [Onda 1](onda-1-dados-conhecimento.md) · [Onda 2](onda-2-tools-garantias.md) · [Onda 3](onda-3-agentes-runtime.md) · [Onda 4](onda-4-api-conversa.md) · [Onda 5](onda-5-validacao-entrega.md) |
 
@@ -36,7 +36,7 @@ O enunciado e o HLD deixam **testes automatizados fora do escopo**: nada aqui é
 
 | Camada | Prefixo | Cenários | Dublês | Precisa de chave? | Quando roda |
 | --- | --- | --- | --- | --- | --- |
-| Estático | C | 10 | nenhum | não | a cada mudança |
+| Estático | C | 11 | nenhum | não | a cada mudança |
 | Unidade | U | 7 | eventos gravados (fixture) | não | a cada mudança |
 | Integração | I | 13 | `ToolContext` falso | não | a cada mudança |
 | API | A | 11 | modelo falso (`BaseLlm` roteirizado) | não | antes de commit |
@@ -51,13 +51,14 @@ Fora da pirâmide, com papel definido:
 | Spike | S | Experimento descartável que decide versão do ADK e topologia | 0 |
 | Fumaça | SM | Provar que o ambiente funciona (modelo responde, tool é chamada) | 0 |
 | Manual exploratório | M | Ver transferências e confirmações no `adk web`, testar redação | 3 |
+| Container | CT | Provar que a imagem e o Compose sustentam o contrato e as garantias (porta, volume, sinal de parada, segredos fora da imagem). Precisa de Docker; não usa chave | 0, 1, 4 |
 
 ## Dublês
 
 | Dublê | Substitui | Usado em | Por quê |
 | --- | --- | --- | --- |
 | `ToolContext` falso | contexto do ADK | I | Chama a tool direto, com `state={"apartamento": "101"}` ou vazio, sem `Runner` |
-| Modelo falso | Gemini | A, S | Devolve sempre as mesmas chamadas de função. Separa "o ADK não retomou" de "o modelo errou a tool" **[spike: confirmar que o ADK aceita um `BaseLlm` próprio]** |
+| Modelo falso | Gemini | A, S | Devolve sempre as mesmas chamadas de função. Separa "o ADK não retomou" de "o modelo errou a tool" (confirmado no spike: ADK 2.2.0 aceita subclasse de `BaseLlm`) |
 | Eventos gravados | sessão real | U | JSON de eventos capturados no spike; testa `confirmacoes_pendentes` sem rodar nada |
 
 Se o ADK não aceitar o modelo falso, os cenários A passam para o E2E e a Onda 4 fica mais cara em cota.
@@ -67,7 +68,7 @@ Se o ADK não aceitar o modelo falso, os cenários A passam para o E2E e a Onda 
 - Fixture `banco_tmp`: cria o esquema e roda `restaurar()` num arquivo em `tmp_path`. Arquivo, não `:memory:`, porque WAL e disputa entre conexões só existem em arquivo.
 - Fixture `contexto(apartamento)`: devolve um `ToolContext` falso com o state pedido.
 - Fixture `api(tmp_path)`: sobe o app FastAPI com `CONDOMINIO_DB` e `SESSOES_DB` em `tmp_path` e o modelo falso.
-- O E2E usa `var/` de verdade e começa com `aurora-restaurar`; o spike usa `var/spike/`, apagado entre combinações.
+- O E2E usa os bancos de verdade e começa com `aurora-restaurar`: no modo docker, o volume `aurora-var`; no modo local, `var/`. O spike usa `var/spike/`, apagado entre combinações.
 
 ## Catálogo
 
@@ -85,6 +86,7 @@ Se o ADK não aceitar o modelo falso, os cenários A passam para o E2E e a Onda 
 | C-08 | Índice `ux_reserva_ativa` existe no banco | 1 |
 | C-09 | Cada `arquivo:símbolo` citado na seção Garantias do README existe | 5 |
 | C-10 | `"adk_request_confirmation"` só é **escrito** em `montar_resposta` | 4 |
+| C-11 | `.dockerignore` lista `.env` e `var/`; `compose.yaml` publica a porta em `127.0.0.1`, monta volume nomeado em `/app/var` (nunca bind mount), tem um único serviço da API e `stop_grace_period` ≥ 60 s; `Dockerfile` sem `ARG`/`ENV` de chave e com `USER` não root | 0 |
 
 ### Unidade (U)
 
@@ -132,21 +134,31 @@ Se o ADK não aceitar o modelo falso, os cenários A passam para o E2E e a Onda 
 | A-10 | Falha do modelo esgotando retry vira `503`, não `500` | — | 4 |
 | A-11 | Rotas de verificação: só reservas ativas, ordem por data, formato exato, leitura direta do banco | 1 | 1 |
 
+### Container (CT)
+
+| ID | Verifica | Onda |
+| --- | --- | --- |
+| CT-01 | `docker compose build` sem erro; imagem sem `.env` nem `var/` com dados; processo como usuário não root; `dados/` sem permissão de escrita | 0 |
+| CT-02 | `docker compose up -d --wait`: `healthcheck` em `/saude` fica `healthy`; `localhost:8000` responde do host; a porta só está em `127.0.0.1`; `PRAGMA journal_mode` devolve `wal` dentro do container | 1 |
+| CT-03 | Recriar o container (`docker compose down` sem `-v` + `up`) mantém sessões, eventos, reservas e visitantes | 4 |
+| CT-04 | `docker compose stop` durante uma mensagem em andamento (modelo falso lento): a requisição termina com `200`, a sessão fica com os eventos completos, nenhum `SIGKILL` | 4 |
+
 ### E2E (E)
 
-Os 15 passos do fluxo do avaliador, em `scripts/avaliador.py`, com Gemini. Detalhe por passo em [design/09](../09-validacao-readme.md). O script cresce: passo 1 na Onda 1, passos 2 a 14 na Onda 4, passo 15 na Onda 5.
+Os 15 passos do fluxo do avaliador, em `scripts/avaliador.py`, com Gemini. Por padrão a API roda no container (`--modo docker`); `--modo local` usa `uv run`. Detalhe por passo em [design/09](../09-validacao-readme.md). O script cresce: passo 1 na Onda 1, passos 2 a 14 na Onda 4, passo 15 na Onda 5.
 
 ## Organização no repositório
 
 ```
 tests/
   conftest.py          # banco_tmp, contexto(apartamento), api(tmp_path), modelo_falso
-  estatico/            # C-01 a C-10
+  estatico/            # C-01 a C-11
   unit/                # U-01 a U-07
   integracao/          # I-01 a I-13
   api/                 # A-01 a A-11
   fixtures/eventos/    # eventos gravados no spike (U-06, U-07)
-scripts/avaliador.py   # E2E, 15 passos
+scripts/avaliador.py   # E2E, 15 passos (--modo docker | --modo local)
+scripts/testes-container.sh  # CT-01 a CT-04
 ```
 
 Marcadores do `pytest`: `estatico`, `unit`, `integracao`, `api`. Nenhum teste em `tests/` usa a chave do Gemini.
@@ -159,7 +171,9 @@ Exige `pytest` no grupo `dev` (entra na Onda 0; ainda não está na lista do [de
 uv run pytest -m "estatico or unit or integracao"   # rápido, sem chave
 uv run pytest -m api                                # modelo falso, sem chave
 uv run pytest                                       # tudo que não usa LLM
-uv run python scripts/avaliador.py                  # Gemini, precisa de GOOGLE_API_KEY
+./scripts/testes-container.sh                       # CT-01 a CT-04, precisa de Docker, sem chave
+uv run python scripts/avaliador.py                  # Gemini, API no container (padrão), precisa de GOOGLE_API_KEY
+uv run python scripts/avaliador.py --modo local     # Gemini, API via uv run
 uv run python scripts/avaliador.py --variante       # mensagens reescritas
 ```
 

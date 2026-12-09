@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Rascunho (08/12/2026). Itens **[spike]** dependem da Onda 0 |
+| Status | Atualizado pós-spike (08/12/2026) — pendente apenas confirmação final com Gemini |
 | Garantia | G5 — dois moradores, uma reserva; regras de negócio 1 e 5 |
 | Requisitos EARS e tarefas | [design/03](../03-g5-exclusividade.md) (G5-01 a G5-05) |
 | HLD | §4.4 Disputa pela mesma data, §5 Banco do condomínio, §8 ameaça A6 |
@@ -47,7 +47,7 @@ Dois detalhes do SQLite que mudam o desenho:
 **Fica de fora**
 
 - **Bloquear a data durante a pendência** (pré-reserva). Não reservamos nada no pedido: a primeira aprovação vence. Bloquear exigiria expirar pendências abandonadas, o que o enunciado não pede.
-- Lock distribuído e vários processos da API. O índice continua valendo entre processos (o lock do SQLite é de arquivo), mas as travas por sessão da API não ([FDD 04](04-api-http.md)).
+- Lock distribuído e vários processos ou réplicas da API. O índice continua valendo entre processos do mesmo container ou nó (o lock do SQLite é de arquivo), mas as travas por sessão da API não ([FDD 04](04-api-http.md)). No Kubernetes, uma réplica até a troca por Postgres ([HLD §7](../hld.md#7-escalabilidade)).
 - Postgres. O mesmo índice parcial existe lá (`CREATE UNIQUE INDEX ... WHERE status = 'ativa'`) e seria a troca em produção.
 - Regras de antecedência, datas passadas e horário (fora do escopo do enunciado).
 
@@ -84,7 +84,7 @@ As funções do repositório são **síncronas** e fazem a transação inteira (
 - Se o ADK executa tools síncronas **no loop de eventos**, duas transações do mesmo processo nunca se intercalam: uma termina antes da outra começar. O índice e o `BEGIN IMMEDIATE` continuam lá para o caso de outro processo (por exemplo, `aurora-restaurar` rodando junto).
 - Se o ADK executa tools síncronas **numa thread separada**, as transações podem disputar o lock de verdade, e o `BEGIN IMMEDIATE` com `busy_timeout` resolve.
 
-O desenho é correto nos dois casos; qual deles acontece é **[spike]**. O teste T-G5-03 usa threads de propósito, para exercitar o pior caso.
+Confirmado no spike (ADK 2.2.0, `function_tool.py:295-298` e log de `thread_name`): tools síncronas rodam **diretamente no loop de eventos (`MainThread`)**, sem `to_thread`. O desenho continua protegido por `BEGIN IMMEDIATE` e índice único para acessos multi-processo, e o teste T-G5-03 usa threads de propósito para exercitar o pior caso.
 
 Já o `sessoes.db` é acessado de forma assíncrona (`aiosqlite`), então as duas aprovações gravam eventos de forma realmente concorrente. É ali que WAL e tempo de espera são indispensáveis.
 
@@ -199,7 +199,7 @@ Os códigos da semente (`RSV-1377`, `RSV-4821`, `RSV-2950`) entram em `codigos_e
 | Tamanho do código | `repositorio.py` | 6 | — |
 | Tentativas de código | `repositorio.py` | 5 | Colisão é quase impossível; o limite evita laço infinito |
 
-`sessoes.db`: o WAL é ligado antes de o ADK abrir o arquivo (o modo fica gravado nele). O tempo de espera por conexão precisa chegar ao engine do SQLAlchemy usado pelo `DatabaseSessionService` (`connect_args={"timeout": 5}`) **[spike: se o serviço repassa argumentos ao engine na versão fixada]**.
+`sessoes.db`: o WAL é ligado via `sqlite3` antes de o ADK abrir o arquivo (o modo fica gravado nele). Confirmado no spike (ADK 2.2.0, `database_session_service.py:208-221` + S-8): `DatabaseSessionService(db_url=..., connect_args={"timeout": 5})` repassa `connect_args` diretamente ao `create_async_engine` do SQLAlchemy.
 
 Validação recomendada: na subida, conferir que `PRAGMA journal_mode` devolve `wal` nos dois arquivos e logar `WARNING` se não (por exemplo, banco num sistema de arquivos de rede, onde o WAL não funciona).
 
@@ -254,10 +254,10 @@ def _e_violacao_reserva_ativa(e: sqlite3.IntegrityError) -> bool:
 | --- | --- | --- |
 | `sqlite3` (biblioteca padrão) | Banco do condomínio | Python 3.12+ (já traz `sqlite_errorname`, que entrou na 3.11) |
 | SQLite embutido no Python | Índice parcial (desde SQLite 3.8.0) e WAL | O que vem com o Python 3.12 atende |
-| `aiosqlite` + SQLAlchemy | `DatabaseSessionService` em SQLite | As exigidas pelo ADK fixado **[spike]** |
+| `aiosqlite` + `sqlalchemy[asyncio]` | `DatabaseSessionService` em SQLite | `google-adk[db]==2.2.0` + `sqlalchemy[asyncio]` (`greenlet`) + `aiosqlite` |
 | [FDD 01](01-isolamento-apartamento.md) | Apartamento da sessão | — |
 
-Compatibilidade: macOS e Linux, disco local. **Não usar** o banco em sistema de arquivos de rede (NFS, SMB, pastas sincronizadas): o WAL depende de memória compartilhada entre processos e não funciona nesses ambientes.
+Compatibilidade: container Linux com o banco num volume nomeado do Docker (ou, fora do container, macOS e Linux em disco local). **Não usar** o banco em sistema de arquivos de rede ou compartilhado (NFS, SMB, pastas sincronizadas, bind mount do host no Docker Desktop do macOS e, no Kubernetes, PVC sobre NFS, EFS ou Azure Files): o WAL depende de memória compartilhada entre processos e não funciona nesses ambientes. No Kubernetes, PVC `ReadWriteOnce` em disco de bloco.
 
 ## 10. Critérios de aceitação técnicos
 
@@ -277,7 +277,7 @@ Compatibilidade: macOS e Linux, disco local. **Não usar** o banco em sistema de
 | Texto da mensagem de `IntegrityError` muda entre versões do SQLite | Disputa vira `500` | Checagem pelo `sqlite_errorname` + teste que força a violação; o teste quebra se o texto mudar |
 | Tool síncrona esperando lock bloqueia o loop de eventos | Até 5 s de latência para todas as sessões | Só acontece com outro processo segurando o lock (restauração); README recomenda restaurar com a API parada |
 | Morador ganha pendência e perde a disputa na aprovação | Experiência ruim, mas correta | Mensagem clara; fora do escopo bloquear a data na pendência |
-| Banco em pasta sincronizada ou de rede | WAL inativo, locks imprevisíveis | Log `db.wal_inativo` na subida; README pede disco local |
+| Banco em pasta sincronizada, de rede ou bind mount do host | WAL inativo, locks imprevisíveis | Volume nomeado no `compose.yaml` (nunca `./var`); PVC em disco de bloco no Kubernetes; log `db.wal_inativo` na subida |
 
 ## 12. Anexos e referências
 

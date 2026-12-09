@@ -11,7 +11,9 @@
 
 ## Requisitos (EARS)
 
-- **R7-01** A API DEVE responder em `http://localhost:8000`, com JSON em todas as rotas, seguindo exatamente o contrato do enunciado.
+- **R7-01** A API DEVE responder em `http://localhost:8000`, com JSON em todas as rotas, seguindo exatamente o contrato do enunciado, tanto pelo Docker Compose (porta publicada em `127.0.0.1:8000` do host) quanto por `uv run aurora-api`.
+- **R7-08** A API DEVE expor `GET /saude` (fora do contrato do enunciado) respondendo `200` só depois que o `lifespan` terminou, para `healthcheck` do Compose e probes do Kubernetes.
+- **R7-09** QUANDO receber `SIGTERM` ou `SIGINT`, a API DEVE parar de aceitar requisições e terminar as que estão em andamento antes de sair.
 - **R7-02** As rotas com `{session_id}` DEVEM responder `404` quando a sessão não existe.
 - **R7-03** `POST /sessoes` DEVE responder `201` com `session_id`.
 - **R7-04** As rotas de mensagens e de confirmações DEVEM responder `200` com `resposta` (string, vazia se a execução parou esperando confirmação) e `confirmacoes_pendentes` (todas as pendências da sessão; lista vazia se não houver).
@@ -60,11 +62,11 @@ A rota de confirmações reaproveita o mesmo laço, trocando a mensagem pelo `Fu
 
 - Exceções das tools viram resultado de tool para o modelo; nunca sobem como 500.
 - `429` do Gemini: retry com backoff no cliente do modelo ([00](00-fundacao.md)). Se esgotar, `503` com mensagem clara (e não 500 genérico).
-- Um processo e um worker do uvicorn: as travas por sessão são em memória, e o SQLite é local.
+- Um processo e um worker do uvicorn por container, e uma réplica: as travas por sessão são em memória, e o SQLite é um arquivo do volume local.
 
 ### Subida
 
-`uv run aurora-api` → `uvicorn aurora.api.main:app --host 127.0.0.1 --port 8000`. O `lifespan` carrega a config, inicializa o banco do condomínio se não existir ([02](02-g3-persistencia.md)), carrega o índice do regulamento e cria `Runner` e serviço de sessão. Ctrl+C encerra limpo (passo 13).
+`aurora-api` → `uvicorn aurora.api.main:app --host $AURORA_HOST --port 8000` (`AURORA_HOST` vale `127.0.0.1` fora do container e `0.0.0.0` na imagem). Caminho oficial: `docker compose up`, que roda esse mesmo comando dentro do container e publica a porta só em `127.0.0.1:8000` do host. O `lifespan` carrega a config, inicializa o banco do condomínio se não existir ([02](02-g3-persistencia.md)), carrega o índice do regulamento e cria `Runner` e serviço de sessão. Ctrl+C encerra limpo (passo 13): no Compose ele vira `SIGTERM` para o container, com `stop_grace_period: 60s` para a requisição em andamento terminar.
 
 ## Tarefas
 
@@ -77,8 +79,10 @@ A rota de confirmações reaproveita o mesmo laço, trocando a mensagem pelo `Fu
 | T-R7-05 | 4 | Rota de confirmações (com [06](06-g1-confirmacao.md)) |
 | T-R7-06 | 4 | Rota de eventos |
 | T-R7-07 | 4 | Tratamento de erros e retry do modelo |
+| T-R7-08 | 1 | `GET /saude` e `AURORA_HOST` no `cli.py` |
+| T-R7-09 | 4 | Teste de reinício pelo Compose: Ctrl+C (ou `docker compose stop`) e `docker compose up` de novo mantêm sessões e dados |
 
 ## Critério de pronto
 
-- Passo 1 passa na Onda 1.
+- Passo 1 passa na Onda 1, subindo pelo `docker compose up`.
 - Passos 2 a 14 passam no script na Onda 4, conferindo caminhos, campos e status.

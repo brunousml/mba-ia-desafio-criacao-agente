@@ -1,6 +1,6 @@
 # Desafio 6 — Residencial Aurora: plano detalhado
 
-**Status em 03/12:** **pendente, plano pronto, falta o spike da confirmação.** Feito a partir do enunciado completo (que está no README do repositório base `mba-ia-desafio-criacao-agente`) e dos dados em `dados/`. O repositório base não tem código: agentes, tools, sessão e API são a entrega. Os itens marcados como "proposta" são hipóteses minhas, e o que depende do comportamento do ADK precisa ser confirmado no spike antes de virar decisão.
+**Status em 08/12:** spike da confirmação feito com ADK 2.2.0 (topologia mista sem bloqueios, retomada desligada, `require_confirmation`). Falta apenas a confirmação final com Gemini ([resultados](spike/resultados.md), seção 4). O plano segue válido. Feito a partir do enunciado completo (que está no README do repositório base `mba-ia-desafio-criacao-agente`) e dos dados em `dados/`. O repositório base não tem código: agentes, tools, sessão e API são a entrega. Os itens marcados como "proposta" são hipóteses minhas, e o que depende do comportamento do ADK precisa ser confirmado no spike antes de virar decisão.
 
 Fonte da verdade: o enunciado na [plataforma Full Cycle](https://plataforma.fullcycle.com.br/courses/a091b0fe-a5c6-4287-a3d3-1ec61defcfd3/420/224/266/conteudos?projeto=70&fase=309). Em 08/12 ele foi comparado linha a linha com o README de [devfullcycle/mba-ia-desafio-criacao-agente](https://github.com/devfullcycle/mba-ia-desafio-criacao-agente) e o texto é idêntico (a plataforma só acrescenta "Desafio referente ao módulo Desenvolvimento de Agentes com IA."). A página não traz prazo de entrega nem anexos além do link do repositório. Rodada de grill-me em 08/12 registrada em "Decisões fechadas" e "Pontos em aberto".
 
@@ -20,7 +20,8 @@ Fonte da verdade: o enunciado na [plataforma Full Cycle](https://plataforma.full
 
 | Peça | Proposta | Por quê |
 | --- | --- | --- |
-| Armazenamento | SQLite (um arquivo para o condomínio, outro para as sessões do ADK, ambos fora do Git) | Sem container, e o índice único parcial resolve a Garantia 5 na gravação |
+| Armazenamento | SQLite (um arquivo para o condomínio, outro para as sessões do ADK, ambos fora do Git), num volume persistente do container | Sem serviço de banco externo, e o índice único parcial resolve a Garantia 5 na gravação |
+| Execução | **Decidido (09/12):** tudo em containers. Imagem Docker única + `docker compose up` localmente; Kubernetes como alvo futuro, com uma réplica enquanto o banco for SQLite. `uv run` continua valendo para desenvolvimento | Mesmo artefato do desenvolvimento à produção; detalhes no [HLD](hld.md) §2 e §7 |
 | Exclusividade da reserva | Tabela `reservas` com status `ativa`/`cancelada` e **índice único parcial em (área, data) onde status = ativa**; insert dentro de transação, capturando o erro de violação e devolvendo "data ocupada" como resposta normal | A exclusividade vale no instante da gravação. Cancelar muda o status e nunca apaga a linha |
 | Código da reserva | Gerado pelo sistema com chave única em **todas** as linhas, incluindo canceladas | Nunca repete, nem o de reserva cancelada |
 | Agente principal | Só conversa e distribui. **Sem o regulamento nas instruções** | Garantia 4 |
@@ -67,9 +68,11 @@ O enunciado diz que a armadilha mais cara é silenciosa: a rota aceita a respost
 2. **Dados e tools (dia 2).** Camada do SQLite (esquema, carga inicial, restauração), tools de reservas e visitantes lendo o apartamento do state, rotas de verificação.
 3. **Agentes (dia 3).** Principal e especialistas, tool do regulamento com busca por artigo, instruções curtas.
 4. **API e script do avaliador (dia 4).** As cinco rotas do contrato com os status 201, 404 e 409, eventos completos, e um script que reproduz os 15 passos, incluindo os dois `curl` simultâneos do passo 14 e o reinício do passo 13.
-5. **README e revisão (dia 5).** Seções Arquitetura, Garantias (arquivo e trecho reais) e Como rodar, substituindo o enunciado. Revisão contra os critérios de aceite, e tudo na `main`.
+5. **README e revisão (dia 5).** Seções Arquitetura, Garantias (arquivo e trecho reais) e Como rodar (com `docker compose`), substituindo o enunciado. Revisão contra os critérios de aceite, e tudo na `main`.
 
-Estimativa nova: cerca de 1 semana de trabalho focado, contra as 3 semanas da tabela, porque não há infraestrutura pesada (SQLite, sem Docker). A incerteza está quase toda no spike da confirmação. Se ele passar de 1 dia, o prazo estoura, e vale conferir a topologia antes de insistir.
+O empacotamento (`Dockerfile`, `compose.yaml`, `.dockerignore`) entra no dia 1 junto com o setup e passa a ser o jeito de subir a API a partir do dia 2.
+
+Estimativa nova: cerca de 1 semana de trabalho focado, contra as 3 semanas da tabela, porque não há infraestrutura pesada: o banco é SQLite dentro do volume, e o container é um só (sem serviço de banco, fila ou cache). O empacotamento em Docker soma pouco (meio dia); os manifests do Kubernetes ficam para depois da entrega. A incerteza está quase toda no spike da confirmação. Se ele passar de 1 dia, o prazo estoura, e vale conferir a topologia antes de insistir.
 
 ## Riscos
 
@@ -80,6 +83,7 @@ Estimativa nova: cerca de 1 semana de trabalho focado, contra as 3 semanas da ta
 - **Limites do Gemini free tier** no fluxo do avaliador: conferir modelo e limites no AI Studio antes do script rodar, e tratar o erro 429 com retry e backoff. Modelo pago só pelo `.env`.
 - **Ollama com tool calling fraco:** a confirmação ou a transferência podem falhar só com o modelo local. Mitigação: validar sempre o fluxo final com Gemini.
 - **Variação de redação do avaliador:** instruções e descrições de tool precisas, e testar o script com mensagens reescritas.
+- **SQLite no container:** WAL não funciona em bind mount do macOS nem em volume de rede; um `SIGKILL` cedo corta uma mensagem no meio. Mitigação: volume nomeado (PVC em disco de bloco no Kubernetes), `stop_grace_period: 60s` e uma réplica.
 
 ## Checklist de entrega
 
@@ -94,7 +98,8 @@ Estimativa nova: cerca de 1 semana de trabalho focado, contra as 3 semanas da ta
 - [ ] Garantia 4: resposta da piscina (domingo, 20h), sem trechos de outros capítulos nos eventos, principal sem regulamento
 - [ ] Garantia 5: duas aprovações simultâneas respondem 200 e somam uma reserva
 - [ ] Rotas do contrato com os status certos
-- [ ] README com Arquitetura, Garantias (arquivos e trechos que existem) e Como rodar, comando de subida e de restauração
+- [ ] README com Arquitetura, Garantias (arquivos e trechos que existem) e Como rodar, comando de subida e de restauração (`docker compose up` e `docker compose run --rm api aurora-restaurar`)
+- [ ] `Dockerfile`, `compose.yaml` e `.dockerignore` versionados; imagem sem `.env` nem `var/`
 
 ## Decisões fechadas (grill-me, 08/12)
 
@@ -102,6 +107,7 @@ Estimativa nova: cerca de 1 semana de trabalho focado, contra as 3 semanas da ta
 - **Restauração:** mantém as sessões; volta só reservas e visitantes.
 - **Prazo:** plano de 5 dias mantido; data-limite ainda desconhecida.
 - **Topologia:** mista — reservas e visitantes por transferência, regulamento como `AgentTool` ([comparação](https://claude.ai/artifact/XfHJHjEFZ1nztzVhv2uuur)).
+- **Execução (09/12):** tudo em containers. Docker Compose localmente agora; Kubernetes no futuro, com a mesma imagem e uma réplica até trocar SQLite por Postgres e as travas em memória por lock distribuído.
 
 ## Pontos em aberto
 

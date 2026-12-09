@@ -18,7 +18,7 @@ Para as features críticas (G2, G5, G1 e API), os contratos, fluxos detalhados, 
 
 | Doc | Requisito do enunciado | Ondas |
 | --- | --- | --- |
-| [00-fundacao.md](00-fundacao.md) | Tecnologias obrigatórias, `.env`, modelo | 0 |
+| [00-fundacao.md](00-fundacao.md) | Tecnologias obrigatórias, `.env`, modelo, imagem Docker e Compose | 0 |
 | [01-spike-confirmacao.md](01-spike-confirmacao.md) | Fatia vertical que tira o risco da Garantia 1 | 0 |
 | [02-g3-persistencia.md](02-g3-persistencia.md) | Req. 4 — Garantia 3: nada se perde no reinício | 1, 4 |
 | [03-g5-exclusividade.md](03-g5-exclusividade.md) | Req. 6 — Garantia 5: dois moradores, uma reserva | 1, 2, 4 |
@@ -43,8 +43,8 @@ A ordem do enunciado (agentes → G1 → G2 → G3 → G4 → G5 → API) não s
 
 | Onda | Objetivo | Docs | Testes | Portão para a próxima onda |
 | --- | --- | --- | --- | --- |
-| **0 — Fundação e risco** | Projeto instalável e prova de que a confirmação retoma na API própria | 00, 01 | [onda 0](tests/onda-0-fundacao-risco.md) | Spike passa: aprovar executa 1 vez, negar não executa, **com SQLite e depois de reiniciar**. Versão do ADK e topologia fixadas |
-| **1 — Dados e conhecimento** | Banco do condomínio, sessões persistidas, índice do regulamento, rotas de verificação | 02, 03 (esquema), 04 (índice e busca), 08 (verificação) | [onda 1](tests/onda-1-dados-conhecimento.md) | Passo 1 do avaliador passa; busca do regulamento devolve o Art. 22 para a pergunta da piscina; índice único recusa a 2ª reserva ativa |
+| **0 — Fundação e risco** | Projeto instalável, imagem Docker construída e prova de que a confirmação retoma na API própria | 00, 01 | [onda 0](tests/onda-0-fundacao-risco.md) | Spike passa: aprovar executa 1 vez, negar não executa, **com SQLite e depois de reiniciar**. Versão do ADK e topologia fixadas |
+| **1 — Dados e conhecimento** | Banco do condomínio, sessões persistidas, índice do regulamento, rotas de verificação | 02, 03 (esquema), 04 (índice e busca), 08 (verificação) | [onda 1](tests/onda-1-dados-conhecimento.md) | Passo 1 do avaliador passa com a API no container; busca do regulamento devolve o Art. 22 para a pergunta da piscina; índice único recusa a 2ª reserva ativa |
 | **2 — Tools com garantias** | Tools de reservas, visitantes e regulamento, já com G1, G2 e G5 dentro delas | 05, 06 (tools), 03 (gravação), 04 (tool) | [onda 2](tests/onda-2-tools-garantias.md) | Tools testadas chamando as funções direto (com `ToolContext` falso): nenhuma recebe apartamento, nenhuma devolve dado de outro apartamento |
 | **3 — Agentes e runtime** | Principal + especialistas, instruções, `App` e `Runner` definitivos | 07 | [onda 3](tests/onda-3-agentes-runtime.md) | Fluxo completo funciona no `adk web` (transferências, confirmações, regulamento) |
 | **4 — API de conversa** | Rotas de sessão, mensagens, confirmações e eventos; reinício; concorrência | 08, 06 (rota), 02 (reinício), 03 (disputa) | [onda 4](tests/onda-4-api-conversa.md) | Script do avaliador passa nos passos 2 a 14 |
@@ -82,7 +82,7 @@ flowchart TD
 
 | Requisito | Passos do avaliador | Doc | Onda em que fica pronto |
 | --- | --- | --- | --- |
-| Tecnologias e entrega | 1, 15 | 00, 09 | 0 / 5 |
+| Tecnologias, container e entrega | 1, 13, 15 | 00, 09 | 0 / 5 |
 | R1 — Agentes e especialistas | 5, 6, 8, 11, 15 | 07 | 3 |
 | G1 — Confirmação | 6, 7, 8, 9, 11 | 01, 06 | 4 |
 | G2 — Sessão ↔ apartamento | 3, 4, 5, 10, 15 | 05 | 2 (validado na 4) |
@@ -94,7 +94,8 @@ flowchart TD
 
 ## Decisões transversais (já fechadas no plano)
 
-- **Armazenamento:** dois SQLite fora do Git (`var/condominio.db`, `var/sessoes.db`), modo WAL e tempo de espera em ambos.
+- **Execução:** tudo em containers. Imagem Docker única e `docker compose up` localmente; Kubernetes como alvo futuro, com a mesma imagem e uma réplica enquanto o banco for SQLite ([HLD §2 e §7](hld.md#2-arquitetura-geral)). `uv run` continua valendo para desenvolvimento.
+- **Armazenamento:** dois SQLite fora do Git (`var/condominio.db`, `var/sessoes.db`; no container, `/app/var/` num volume nomeado), modo WAL e tempo de espera em ambos.
 - **Topologia:** reservas e visitantes como `sub_agents` (transferência); regulamento como `AgentTool`. Plano B se o spike falhar: tudo por transferência.
 - **Modelo:** escolhido por `.env`. Padrão Gemini Flash-Lite com free tier; Ollama via `LiteLlm` para desenvolver.
 - **Restauração:** volta reservas e visitantes a `dados/` e **mantém as sessões**.
@@ -114,8 +115,13 @@ src/aurora/
   runtime.py           # App, Runner, serviço de sessão
   api/                 # main.py, rotas.py, confirmacoes.py, schemas.py
   cli.py               # aurora-api, aurora-restaurar
-scripts/avaliador.py   # os 15 passos
-var/                   # bancos SQLite (fora do Git)
+scripts/avaliador.py   # os 15 passos (--modo docker | --modo local)
+scripts/testes-container.sh  # CT-01 a CT-04
+Dockerfile             # imagem de execução da API
+compose.yaml           # serviço api, volume aurora-var, porta 127.0.0.1:8000
+.dockerignore          # .env, var/ e o que não vai para a imagem
+deploy/k8s/            # manifests do Kubernetes (futuro, fora da entrega)
+var/                   # bancos SQLite do modo uv run (fora do Git)
 ```
 
 ## Pontos em aberto

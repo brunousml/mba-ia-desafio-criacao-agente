@@ -87,15 +87,25 @@ CREATE TABLE IF NOT EXISTS codigos_emitidos (
 | Momento | Comportamento |
 | --- | --- |
 | Subida da API (`lifespan`) | Se `CONDOMINIO_DB` não existe: `restaurar()`. Se existe: só garante o esquema. Nunca recarrega dados |
-| `uv run aurora-restaurar` | Sempre `restaurar()`. Não toca em `SESSOES_DB` (decisão de 08/12) |
+| `aurora-restaurar` (`docker compose run --rm api aurora-restaurar` ou `uv run aurora-restaurar`) | Sempre `restaurar()`. Não toca em `SESSOES_DB` (decisão de 08/12) |
 
 `var/` é criado se não existir. Recomendação no README: restaurar com a API parada (a transação torna seguro, mas sessões abertas podem citar reservas que deixaram de existir).
 
+### Onde os arquivos moram
+
+| Execução | Caminho | Persistência |
+| --- | --- | --- |
+| Docker Compose (oficial) | `/app/var/` no volume nomeado `aurora-var` | Sobrevive a parar, recriar o container e reconstruir a imagem. Só `docker compose down -v` apaga |
+| `uv run` (desenvolvimento) | `var/` do diretório de trabalho | Arquivos locais, fora do Git |
+| Kubernetes (futuro) | `/app/var/` num `PersistentVolumeClaim` `ReadWriteOnce` em disco de bloco | Sobrevive à troca do pod; uma réplica só |
+
+Os dois modos não compartilham bancos: o container nunca monta o `var/` do host (bind mount quebra o WAL no Docker Desktop do macOS). Rodar os dois ao mesmo tempo não corrompe nada, mas são condomínios diferentes.
+
 ### Sessões (`src/aurora/runtime.py`)
 
-- `DatabaseSessionService` com `sqlite+aiosqlite:///<SESSOES_DB>` **[spike: URL e driver na versão fixada]**.
-- WAL ligado antes do ADK abrir o arquivo (o modo WAL fica gravado no arquivo) e tempo de espera por conexão passado ao engine do SQLAlchemy **[spike: se o `DatabaseSessionService` repassa argumentos ao engine]**. Motivo: no passo 14 duas sessões gravam eventos ao mesmo tempo, e um `database is locked` vira erro 500.
-- Uma instância de `Runner` e de `App` por processo, criada no `lifespan`. Nada de estado da conversa em memória: tudo que importa está nos dois arquivos.
+- `DatabaseSessionService` com `sqlite+aiosqlite:///<SESSOES_DB>` (requer `google-adk[db]==2.2.0`, `sqlalchemy[asyncio]` e `aiosqlite`).
+- WAL ligado via `sqlite3` antes do ADK abrir o arquivo (o modo WAL fica gravado no arquivo) e `connect_args={"timeout": 5}` repassado ao engine pelo `DatabaseSessionService(db_url=..., connect_args={"timeout": 5})` (confirmado no spike S-8 sem `database is locked`). Motivo: no passo 14 duas sessões gravam eventos ao mesmo tempo, e um `database is locked` vira erro 500.
+- Uma instância de `Runner` e de `App` por processo (um processo por container, uma réplica), criada no `lifespan`. Nada de estado da conversa em memória: tudo que importa está nos dois arquivos do volume.
 
 ## Tarefas
 
@@ -107,10 +117,11 @@ CREATE TABLE IF NOT EXISTS codigos_emitidos (
 | T-G3-04 | 1 | `aurora-restaurar` no `cli.py` |
 | T-G3-05 | 1 | Inicialização no `lifespan` (cria e carrega só se não existir) |
 | T-G3-06 | 1 | Serviço de sessão com WAL e tempo de espera (usa a saída do spike) |
-| T-G3-07 | 4 | Teste de reinício: anotar nº de eventos, parar com Ctrl+C, subir, comparar, mandar mensagem, conferir rotas de verificação (passo 13) |
+| T-G3-07 | 4 | Teste de reinício: anotar nº de eventos, parar com Ctrl+C no `docker compose up`, subir com o mesmo comando, comparar, mandar mensagem, conferir rotas de verificação (passo 13). Repetir recriando o container (`docker compose down` sem `-v` + `up`) para provar que o estado está no volume |
 
 ## Critério de pronto
 
 - Restaurar duas vezes seguidas dá o mesmo estado; subir com banco existente não muda nada.
-- Passo 1 do avaliador passa (Onda 1); passo 13 passa (Onda 4).
+- Passo 1 do avaliador passa (Onda 1); passo 13 passa (Onda 4), pelo Docker Compose.
+- Recriar o container mantém sessões, eventos, reservas e visitantes; `PRAGMA journal_mode` devolve `wal` dentro do container.
 - Uma reserva criada, restaurar, nova reserva: o código novo é diferente do anterior.

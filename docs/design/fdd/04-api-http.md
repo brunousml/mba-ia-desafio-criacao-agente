@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Rascunho (08/12/2026). Itens **[spike]** dependem da Onda 0 |
+| Status | Atualizado pós-spike (08/12/2026) — pendente apenas confirmação final com Gemini. Revisado em 09/12/2026 para execução em container (Docker Compose local, Kubernetes futuro) |
 | Requisito | R7 — a API e o contrato do enunciado |
 | Requisitos EARS e tarefas | [design/08](../08-r7-api.md) (R7-01 a R7-07) |
 | HLD | §2 Modelo de execução, §4 Fluxos, §6.1 API HTTP, §7 Escalabilidade |
@@ -32,7 +32,8 @@ O trabalho técnico desta feature é ser a **ponte entre um pedido HTTP síncron
 | O4 | **Eventos fiéis** | `GET /eventos` devolve todos os eventos, em ordem, com o conteúdo completo, em JSON válido |
 | O5 | **Verificação sem modelo** | Rotas de verificação leem o banco direto, em milissegundos |
 | O6 | **Zero 5xx de negócio** | Data indisponível, reserva não encontrada e disputa perdida respondem `200` |
-| O7 | **Subida e parada limpas** | `uv run aurora-api` sobe em `127.0.0.1:8000`; Ctrl+C encerra sem perder nada |
+| O7 | **Subida e parada limpas** | `docker compose up` (ou `uv run aurora-api`) deixa a API em `localhost:8000`; Ctrl+C (`SIGTERM` no container, `SIGINT` fora dele) termina as requisições em andamento e encerra sem perder nada |
+| O8 | **Pronta para orquestrador** | `GET /saude` para `healthcheck` e probes; mesma imagem no Compose e no Kubernetes |
 
 ## 3. Escopo e exclusões
 
@@ -40,16 +41,18 @@ O trabalho técnico desta feature é ser a **ponte entre um pedido HTTP síncron
 
 - As 6 rotas do contrato, os schemas Pydantic e o tratamento de erros.
 - `lifespan` (subida e parada), travas por sessão, middleware de log.
+- Rota `GET /saude`, fora do contrato do enunciado (rota a mais não quebra o contrato).
 - Montagem de `resposta` a partir dos eventos.
 - Serialização dos eventos.
-- Comando `aurora-api`.
+- Comando `aurora-api`, com host vindo de `AURORA_HOST`.
+- Comportamento dentro do container (porta, host, sinal de parada); o empacotamento em si (`Dockerfile`, `compose.yaml`) está em [design/00](../00-fundacao.md#container).
 
 **Fica de fora**
 
-- Autenticação, CORS, rate limiting e TLS (fora do escopo; a API escuta só em `127.0.0.1`).
+- Autenticação, CORS, rate limiting e TLS (fora do escopo; a porta é publicada só em `127.0.0.1` do host, e no Kubernetes o TLS fica no `Ingress`).
 - Paginação de eventos e streaming (SSE ou WebSocket). O contrato pede a lista inteira numa resposta.
 - Prefixo de versão (`/v1`): o contrato define os caminhos exatos.
-- Vários workers ou processos: as travas por sessão vivem em memória.
+- Vários workers, processos ou réplicas: as travas por sessão vivem em memória. No Kubernetes, `replicas: 1` com `strategy: Recreate` ([HLD §7](../hld.md#7-escalabilidade)).
 - Timeout de requisição na rota (ver §7: cancelar uma execução no meio grava eventos pela metade).
 
 ## 4. Fluxos detalhados e diagramas
@@ -72,7 +75,7 @@ sequenceDiagram
     L->>IDX: ler dados/regulamento.md (14 capítulos, 96 artigos)
     L->>RT: criar DatabaseSessionService, App, Runner
     L-->>U: pronto → aceita requisições
-    Note over U,RT: Ctrl+C → shutdown: fecha o serviço de sessão. Nada a descarregar
+    Note over U,RT: SIGTERM (docker stop / Ctrl+C no Compose / Kubernetes) ou SIGINT → para de aceitar,<br/>termina as requisições em andamento, fecha o serviço de sessão. Nada a descarregar
 ```
 
 ### 4.2 Enviar mensagem
@@ -111,7 +114,7 @@ A rota de confirmações usa o mesmo laço, trocando a mensagem de texto por `mo
 - Partes de "pensamento" do modelo (`part.thought = True`), se houver, ficam de fora.
 - Vários textos são unidos com `\n`.
 - Execução pausada para confirmação pode terminar sem texto: `resposta = ""`, como o contrato permite.
-- Com o regulamento como `AgentTool`, os eventos internos do especialista não aparecem no laço; só a resposta final do principal **[spike S-7]**.
+- Com o regulamento como `AgentTool` (confirmado no spike S-7), os eventos internos do especialista (`consultar_regulamento`) não aparecem na sessão do morador; só a chamada e a resposta final do `AgentTool`.
 
 ### 4.4 Travas por sessão
 
@@ -201,7 +204,7 @@ Cada evento é serializado com `event.model_dump(mode="json", exclude_none=True,
 
 - `mode="json"` garante JSON válido (datas, enums e bytes viram texto).
 - `exclude_none=True` tira os campos vazios sem perder conteúdo.
-- `by_alias=True` usa os nomes de campo do próprio ADK (camelCase, como `functionCall`, `invocationId`) **[spike: conferir os aliases na versão fixada]**.
+- `by_alias=True` usa os nomes de campo do próprio ADK em camelCase (`functionCall`, `functionResponse`, `invocationId`, `longRunningToolIds`, `nodeInfo`, confirmado no spike). `mode="json"` é obrigatório porque `long_running_tool_ids` é um `set`.
 
 Exemplo resumido de um evento de pedido de confirmação:
 
@@ -219,7 +222,7 @@ Exemplo resumido de um evento de pedido de confirmação:
 }
 ```
 
-Os nomes dentro de `args` são ilustrativos **[spike]**.
+Os nomes dentro de `args` (`originalFunctionCall` e `toolConfirmation`) foram confirmados no spike com ADK 2.2.0.
 
 ### 5.5 `GET /apartamentos/{numero}/reservas`
 
@@ -236,6 +239,14 @@ Só reservas `ativa`, ordenadas por `(data, codigo)`. Apartamento inexistente �
 | `200` | `[{"nome": "Marina Duarte", "data": "2030-03-16"}]` |
 
 Ordenados por `(data, nome)`. Apartamento inexistente → `200 []`.
+
+### 5.6.1 `GET /saude` (fora do contrato do enunciado)
+
+| Status | Corpo | Quando |
+| --- | --- | --- |
+| `200` | `{"status": "ok"}` | `lifespan` terminou (config válida, banco aberto, índice carregado, `Runner` criado) |
+
+Não chama o modelo nem o banco: serve para o orquestrador saber que o processo está de pé, não para testar o Gemini. Usada pelo `healthcheck` do Compose e, no Kubernetes, por `readinessProbe` e `livenessProbe`.
 
 ### 5.7 Schemas (`src/aurora/api/schemas.py`)
 
@@ -278,19 +289,30 @@ Campos extras na entrada são ignorados (padrão do Pydantic), para não reprova
 
 | Comando | Efeito |
 | --- | --- |
-| `uv run aurora-api` | `uvicorn.run("aurora.api.main:app", host="127.0.0.1", port=8000, workers=1, reload=False)` |
-| `uv run aurora-restaurar` | Ver [design/02](../02-g3-persistencia.md) |
+| `aurora-api` | `uvicorn.run("aurora.api.main:app", host=os.getenv("AURORA_HOST", "127.0.0.1"), port=8000, workers=1, reload=False, timeout_graceful_shutdown=55)` |
+| `aurora-restaurar` | Ver [design/02](../02-g3-persistencia.md) |
+
+Como rodar cada um:
+
+| Onde | Subir | Restaurar |
+| --- | --- | --- |
+| Docker Compose (oficial) | `docker compose up` | `docker compose run --rm api aurora-restaurar` |
+| Fora do container (desenvolvimento) | `uv run aurora-api` | `uv run aurora-restaurar` |
+| Kubernetes (futuro) | `Deployment` com `CMD` padrão | `Job` com `args: ["aurora-restaurar"]`, deployment em zero réplicas |
 
 ## 6. Configurações e opções
 
 | Opção | Onde | Valor | Observação |
 | --- | --- | --- | --- |
-| Host e porta | `cli.py` | `127.0.0.1:8000` | Fixos: o contrato diz `localhost:8000`. Sem variável de ambiente para não abrir espaço a erro |
+| Host | `AURORA_HOST` (ambiente) | `127.0.0.1`; a imagem define `0.0.0.0` | Dentro do container, `127.0.0.1` não é alcançável pelo host. O isolamento fica na publicação da porta (`127.0.0.1:8000:8000` no Compose; `Service` interno no Kubernetes) |
+| Porta | `cli.py` | `8000` | Fixa: o contrato diz `localhost:8000`. Sem variável de ambiente para não abrir espaço a erro |
 | Workers | `cli.py` | `1` | Travas por sessão em memória (ADR 010) |
 | `reload` | `cli.py` | `False` | O reload sobe um processo filho; com dois processos as travas deixam de valer |
+| Encerramento | `cli.py` + `compose.yaml` | `timeout_graceful_shutdown=55`; `stop_grace_period: 60s` (Kubernetes: `terminationGracePeriodSeconds: 60`) | O uvicorn espera as requisições em andamento até 55 s; o orquestrador só manda `SIGKILL` depois de 60 s. Sem isso, o padrão do Docker (10 s) corta uma mensagem no meio |
+| Réplicas | `compose.yaml`; futuro `deploy/k8s/` | `1` | ADR 010; um único serviço `api` no Compose, `replicas: 1` + `strategy: Recreate` no Kubernetes |
 | `LOG_LEVEL` | `.env` (proposta, opcional) | `INFO` | Entra no `.env.example` sem valor |
 | Variáveis do modelo e dos bancos | `.env` | Ver [design/00](../00-fundacao.md) | Validadas no `lifespan` |
-| Retry do modelo | cliente do modelo | backoff exponencial contra `429` e `5xx` **[spike: opções do `google-genai` na versão fixada]** | Nunca em volta do `Runner` (§7) |
+| Retry do modelo | cliente do modelo | `Gemini(retry_options=types.HttpRetryOptions(attempts=4, initial_delay=1.0, max_delay=30.0))` (confirmado em ADK 2.2.0) | Nunca em volta do `Runner` (§7) |
 
 ## 7. Erros, exceções e fallbacks
 
@@ -306,7 +328,7 @@ Campos extras na entrada são ignorados (padrão do Pydantic), para não reprova
 | Modelo indisponível depois dos retries (`429` esgotado, `5xx` do Gemini, timeout do cliente) | `503` | `Modelo indisponível no momento. Tente de novo.` |
 | Qualquer outra exceção | `500` | `Erro interno.` (sem stack trace na resposta; stack no log) |
 
-As classes de exceção do cliente Gemini que viram `503` são definidas no spike **[spike: `google.genai.errors` na versão fixada]**.
+As classes de exceção do cliente Gemini (`google.genai.errors` 2.34.0) que viram `503` são `APIError` (base), `ClientError` (4xx, incluindo `429` esgotado) e `ServerError` (5xx).
 
 ### Por que não há retry nem timeout em volta do `Runner`
 
@@ -323,7 +345,7 @@ Cada evento é gravado no `sessoes.db` assim que acontece. Repetir uma execuçã
 
 ### Nova mensagem com pendência aberta
 
-Comportamento livre pelo enunciado. A API processa a mensagem normalmente; nada executa sem confirmação, porque a rota de mensagens só envia texto. As pendências abertas continuam na resposta enquanto não forem respondidas **[spike: se o ADK abandona a invocação pausada]**.
+Comportamento livre pelo enunciado. A API processa a mensagem normalmente; nada executa sem confirmação, porque a rota de mensagens só envia texto. As pendências abertas continuam na resposta enquanto não forem respondidas (confirmado no spike S-10: se a mensagem intermediária não transferir para outro agente, a aprovação posterior funciona; se transferir, `verificar_retomada` registra `ERROR` e nada executa).
 
 ## 8. Observabilidade
 
@@ -359,7 +381,7 @@ Comportamento livre pelo enunciado. A API processa a mensagem normalmente; nada 
 
 ### Tracing
 
-Span raiz por requisição (`http.route`, `http.status_code`, `aurora.session_id`), pai dos spans que o ADK emite para modelo e tools **[spike: OpenTelemetry na versão fixada]**. Sem coletor configurado no escopo; em produção, um coletor OTel mostraria rota → runner → agente → tool → banco.
+Span raiz por requisição (`http.route`, `http.status_code`, `aurora.session_id`), pai dos spans OTel emitidos pelo ADK 2.2.0 (`invocation`, `call_llm`, `generate_content`, `execute_tool (merged)`). Sem coletor configurado no escopo; em produção, um coletor OTel mostraria rota → runner → agente → tool → banco.
 
 ## 9. Dependências e compatibilidade
 
@@ -369,10 +391,10 @@ Span raiz por requisição (`http.route`, `http.status_code`, `aurora.session_id
 | `fastapi` | Rotas, validação, `lifespan` | A do `uv.lock` |
 | `uvicorn[standard]` | Servidor ASGI | A do `uv.lock` |
 | `pydantic` v2 | Schemas, `StrictStr`, `StrictBool`, `model_dump` dos eventos | A exigida pelo ADK e pelo FastAPI |
-| `google-adk` | `Runner`, `App`, `DatabaseSessionService`, `Event` | Série 2, exata **[spike]** |
+| `google-adk` | `Runner`, `App`, `DatabaseSessionService`, `Event` | `google-adk[db]==2.2.0` + `sqlalchemy[asyncio]` |
 | `httpx` (grupo `dev`) | Script do avaliador | A do `uv.lock` |
 
-Ambientes: macOS e Linux, em `localhost`. Windows não é testado (o encerramento com Ctrl+C e o subprocesso do script do avaliador se comportam diferente).
+Ambientes: container Linux (Docker Engine ou Docker Desktop no macOS) como alvo; execução direta em macOS e Linux para desenvolvimento. No futuro, Kubernetes com a mesma imagem. Windows sem container não é testado (o encerramento com Ctrl+C e o subprocesso do script do avaliador se comportam diferente).
 
 ## 10. Critérios de aceitação técnicos
 
@@ -384,7 +406,9 @@ Ambientes: macOS e Linux, em `localhost`. Windows não é testado (o encerrament
 - [ ] Teste de concorrência na mesma sessão: duas mensagens simultâneas na mesma sessão rodam uma depois da outra (eventos não intercalados).
 - [ ] Passo 14: duas aprovações em sessões diferentes, ao mesmo tempo, respondem `200`.
 - [ ] Nenhum `500` em todo o script do avaliador.
-- [ ] Ctrl+C encerra em menos de 5 s, sem stack trace; a subida seguinte não recarrega dados.
+- [ ] Ctrl+C (no `docker compose up` e no `uv run aurora-api`) encerra sem stack trace: em menos de 5 s sem requisição em andamento, e só depois de terminar a requisição em andamento quando há uma; a subida seguinte não recarrega dados.
+- [ ] Pelo Compose, `curl localhost:8000/apartamentos/101/reservas` responde do host; a porta não aparece em outras interfaces do host (`127.0.0.1:8000`).
+- [ ] `GET /saude` responde `200` só depois do `lifespan`; o `healthcheck` do Compose fica `healthy`.
 - [ ] Checagem de contrato no script: para cada rota, os campos da resposta são exatamente os do enunciado.
 
 ## 11. Riscos e mitigação
@@ -393,7 +417,9 @@ Ambientes: macOS e Linux, em `localhost`. Windows não é testado (o encerrament
 | --- | --- | --- |
 | `model_dump` do evento falha ou gera algo que não é JSON (bytes, objetos do SDK) | `500` no passo 12 | `mode="json"`; teste com uma sessão real que passou por transferência, tool, confirmação e `AgentTool` |
 | Nomes dos campos dos eventos mudam entre versões do ADK | Script do avaliador e `confirmacoes.py` quebram | Versão exata fixada; fixtures de eventos reais nos testes |
-| Rodar com `reload` ou mais de um worker por engano | Travas deixam de valer; corrida na mesma sessão | `cli.py` fixa `workers=1` e `reload=False`; README não sugere outro comando |
+| Rodar com `reload`, mais de um worker ou mais de uma réplica por engano (incluindo `uv run aurora-api` junto com o container no mesmo `var/`) | Travas deixam de valer; corrida na mesma sessão | `cli.py` fixa `workers=1` e `reload=False`; Compose com um serviço; Kubernetes com `replicas: 1` e `Recreate`; o container usa volume nomeado, não o `var/` do host |
+| API escutando em `127.0.0.1` dentro do container | Host não alcança a API; passo 1 falha | `AURORA_HOST=0.0.0.0` no `Dockerfile`; teste de fumaça do container |
+| `SIGKILL` antes de a requisição terminar | Eventos pela metade | `timeout_graceful_shutdown` < `stop_grace_period` / `terminationGracePeriodSeconds` |
 | Resposta lenta (2 a 4 chamadas ao modelo por mensagem) | Cliente com timeout curto desiste | Documentar no README; script do avaliador com timeout de 120 s por requisição |
 | `503` frequente por cota do free tier | Passos falham de forma intermitente | Retry com backoff no cliente; conferir limites antes da rodada final; trocar de modelo só pelo `.env` |
 | Lista de eventos grande demais | Resposta pesada | Aceito no escopo (sessões curtas); em produção, paginação |

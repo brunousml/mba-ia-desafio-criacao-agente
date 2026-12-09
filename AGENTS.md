@@ -9,15 +9,16 @@ Este repositório contém o projeto **Residencial Aurora** (Desafio de Criação
 ## 1. Regras invioláveis
 
 1. **Nunca altere `dados/`**: os arquivos em `dados/` (`apartamentos.json`, `areas.json`, `reservas.json`, `visitantes.json`, `regulamento.md`) são somente leitura e representam o estado inicial exigido pelo avaliador.
-2. **Nunca versione segredos nem bancos locais**: `.env` e `var/` ficam fora do Git. Versione apenas `.env.example` (somente nomes das variáveis, sem valores).
+2. **Nunca versione segredos nem bancos locais**: `.env` e `var/` ficam fora do Git **e fora da imagem Docker** (`.dockerignore`; chave só em tempo de execução, nunca em `ARG`/`ENV`). Versione apenas `.env.example` (somente nomes das variáveis, sem valores).
 3. **Stack obrigatória**:
    - Python **3.12+** gerenciado com **`uv`** (`pyproject.toml` e `uv.lock` versionados).
    - **`google-adk`** na série 2, `>= 2.2.0`, com **versão exata fixada** (`==2.x.y`).
    - Modelos Gemini via Google AI Studio (com suporte opcional a Ollama via `LiteLlm` controlado por `.env`).
+   - **Execução em containers**: imagem Docker única (`Dockerfile` na raiz) e `compose.yaml` como caminho oficial para subir a API localmente; Kubernetes é o alvo futuro, com a mesma imagem. Por isso a imagem segue o modelo doze-fatores (config por ambiente, estado só em `/app/var` no volume, log em `stdout`, parada limpa por `SIGTERM`) e roda **uma réplica, um processo** enquanto o banco for SQLite e as travas por sessão forem em memória.
 4. **As 5 garantias devem estar em código (nunca apenas em prompt)**:
    - **G1 (Confirmação):** ações com cobrança (`taxa > 0`) ou liberação de acesso (visitantes) ficam pendentes até resposta em `POST /sessoes/{session_id}/confirmacoes`. Reenvio ou `id` inexistente retorna `409`. Ações sem cobrança/acesso (ex.: quadra com taxa `0`, cancelamento) não pedem confirmação.
    - **G2 (Isolamento por apartamento):** o apartamento é fixado na criação da sessão (`POST /sessoes`) e lido pelas tools exclusivamente do `state` da sessão. Nenhuma tool pode aceitar um apartamento escolhido pelo modelo sem validar contra a sessão, nem vazar dados de outros apartamentos na resposta ou nos eventos.
-   - **G3 (Persistência no reinício):** dados do condomínio (`var/condominio.db`) e sessões ADK (`var/sessoes.db`) persistem em SQLite com `WAL` e `busy_timeout`. Reiniciar a API mantém sessões, eventos, reservas e visitantes. `aurora-restaurar` restaura reservas/visitantes a partir de `dados/`, preserva sessões e nunca reutiliza códigos de reserva já emitidos.
+   - **G3 (Persistência no reinício):** dados do condomínio (`var/condominio.db`) e sessões ADK (`var/sessoes.db`) persistem em SQLite com `WAL` e `busy_timeout` (no container, em `/app/var` num volume nomeado; nunca bind mount nem volume de rede). Reiniciar a API mantém sessões, eventos, reservas e visitantes. `aurora-restaurar` restaura reservas/visitantes a partir de `dados/`, preserva sessões e nunca reutiliza códigos de reserva já emitidos.
    - **G4 (Regulamento consultado, não carregado):** o agente principal não recebe o regulamento nas instruções; dúvidas são respondidas consultando apenas trechos relevantes de `dados/regulamento.md`, sem poluir eventos da sessão com capítulos de outros assuntos.
    - **G5 (Exclusividade sob concorrência):** no máximo uma reserva `ativa` por `(area, data)`, garantida no momento da gravação (índice único parcial `WHERE status = 'ativa'` + transação `BEGIN IMMEDIATE`). Em disputa simultânea, ambas as requisições retornam `200`, uma vence e a outra é recusada normalmente.
 
@@ -25,7 +26,7 @@ Este repositório contém o projeto **Residencial Aurora** (Desafio de Criação
 
 ## 2. Ambiente e execução
 
-O projeto possui Dev Container em `.devcontainer/` (Python 3.12, `uv`, `sqlite3`, `jq`, portas `8000` e `8001`, e `host.docker.internal` para Ollama no host).
+O projeto possui Dev Container em `.devcontainer/` (Python 3.12, `uv`, `sqlite3`, `jq`, portas `8000` e `8001`, e `host.docker.internal` para Ollama no host). O Dev Container é o **ambiente de desenvolvimento**; a **imagem de execução** da API é outra, definida pelo `Dockerfile` da raiz e subida pelo `compose.yaml`.
 
 ```bash
 # Subir o Dev Container (constrói a imagem e roda `uv sync` quando houver `pyproject.toml`)
@@ -43,9 +44,18 @@ Comandos previstos do pacote `aurora` (após Onda 0/1):
 
 ```bash
 uv sync
+
+# Caminho oficial: API em container (Docker Compose)
+docker compose run --rm api aurora-restaurar   # restaura reservas e visitantes no volume
+docker compose up                              # sobe a API em http://localhost:8000 (Ctrl+C para)
+docker compose down -v                         # para e apaga o volume dos bancos
+
+# Desenvolvimento sem container
 uv run aurora-restaurar   # restaura reservas e visitantes para o estado de dados/
 uv run aurora-api         # sobe a API em http://localhost:8000
 ```
+
+Não rode os dois modos apontando para os mesmos bancos: o container usa o volume `aurora-var`, o `uv run` usa `var/` local.
 
 ---
 
@@ -86,8 +96,13 @@ src/aurora/
   cli.py               # aurora-api, aurora-restaurar
 scripts/
   devcontainer-*.sh    # scripts do Dev Container
-  avaliador.py         # validação dos 15 passos (Onda 5)
-var/                   # bancos SQLite em runtime (fora do Git)
+  avaliador.py         # validação dos 15 passos (Onda 5; --modo docker | --modo local)
+  testes-container.sh  # testes CT da imagem e do Compose
+Dockerfile             # imagem de execução da API (multi-stage, usuário não root)
+compose.yaml           # serviço api, volume aurora-var, porta 127.0.0.1:8000
+.dockerignore          # .env, var/ e o que não vai para a imagem
+deploy/k8s/            # manifests do Kubernetes (futuro)
+var/                   # bancos SQLite do modo uv run (fora do Git)
 ```
 
 ---
