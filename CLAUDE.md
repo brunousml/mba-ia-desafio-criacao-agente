@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Fluxo obrigatório de desenvolvimento (Claude e agentes)
 
-- **Worktrees:** use sempre uma `git worktree` dedicada (com branch própria) durante o desenvolvimento de cada onda/entrega.
+- **Worktrees:** use sempre uma `git worktree` dedicada (com branch própria) criada dentro de `.worktrees/<nome>` na raiz do projeto, seguindo a skill `git-worktrees` (`.agents/skills/git-worktrees/SKILL.md`). Scripts, buscas e testes na raiz devem sempre ignorar `.worktrees/`.
 - **Testes e validações com subagentes:** execute os testes e validações utilizando subagentes dedicados.
 - **Code review com subagente:** ao concluir qualquer desenvolvimento, sempre rode um code review com subagente independente antes de encerrar ou avançar.
 
