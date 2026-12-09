@@ -43,7 +43,7 @@ A ordem do enunciado (agentes → G1 → G2 → G3 → G4 → G5 → API) não s
 
 | Onda | Status | Objetivo | Docs | Arquivos | Testes | Portão para a próxima onda |
 | --- | --- | --- | --- | --- | --- | --- |
-| **0 — Fundação e risco** | Concluída | Projeto instalável, imagem Docker construída, CI em PR e prova de que a confirmação retoma na API própria | [00](00-fundacao.md), [01](01-spike-confirmacao.md) | [config.py](../../src/aurora/config.py), [modelo.py](../../src/aurora/modelo.py), [cli.py](../../src/aurora/cli.py), [Dockerfile](../../Dockerfile), [compose.yaml](../../compose.yaml), [testes-container.sh](../../scripts/testes-container.sh), [ci.yml](../../.github/workflows/ci.yml) | [onda 0](tests/onda-0-fundacao-risco.md) | Spike passa: aprovar executa 1 vez, negar não executa, **com SQLite e depois de reiniciar**. Versão do ADK e topologia fixadas |
+| **0 — Fundação e risco** | Concluída | Projeto instalável, imagem Docker construída, CI modular em PR (`scripts/ci/` + *reusable workflows*) e prova de que a confirmação retoma na API própria | [00](00-fundacao.md), [01](01-spike-confirmacao.md) | [config.py](../../src/aurora/config.py), [modelo.py](../../src/aurora/modelo.py), [cli.py](../../src/aurora/cli.py), [Dockerfile](../../Dockerfile), [compose.yaml](../../compose.yaml), [testes-container.sh](../../scripts/testes-container.sh), [scripts/ci/](../../scripts/ci/), [ci.yml](../../.github/workflows/ci.yml) | [onda 0](tests/onda-0-fundacao-risco.md) | Spike passa: aprovar executa 1 vez, negar não executa, **com SQLite e depois de reiniciar**. Versão do ADK e topologia fixadas |
 | **1 — Dados e conhecimento** | Concluída | Clean Architecture (`domain/`, `application/`, `infrastructure/`, `interfaces/`), SQLAlchemy ORM + Alembic, sessões persistidas, regulamento e rotas de verificação | [02](02-g3-persistencia.md), [03](03-g5-exclusividade.md) (esquema/migration), [04](04-g4-regulamento.md) (índice e busca), [08](08-r7-api.md) (verificação) | [entities.py](../../src/aurora/domain/entities.py), [ports.py](../../src/aurora/domain/ports.py), [exceptions.py](../../src/aurora/domain/exceptions.py), [restore_data.py](../../src/aurora/application/use_cases/restore_data.py), [verification.py](../../src/aurora/application/use_cases/verification.py), [regulation.py](../../src/aurora/application/use_cases/regulation.py), [connection.py](../../src/aurora/infrastructure/persistence/connection.py), [models.py](../../src/aurora/infrastructure/persistence/models.py), [migrations/](../../src/aurora/infrastructure/persistence/migrations/), [repository.py](../../src/aurora/infrastructure/persistence/repository.py), [seed_loader.py](../../src/aurora/infrastructure/persistence/seed_loader.py), [markdown_parser.py](../../src/aurora/infrastructure/regulation/markdown_parser.py), [bm25_search.py](../../src/aurora/infrastructure/regulation/bm25_search.py), [session_service.py](../../src/aurora/infrastructure/adk/session_service.py), [schemas.py](../../src/aurora/interfaces/http/schemas.py), [routes.py](../../src/aurora/interfaces/http/routes.py), [app.py](../../src/aurora/interfaces/http/app.py), [cli.py](../../src/aurora/interfaces/cli.py), [avaliador.py](../../scripts/avaliador.py), [testes-container.sh](../../scripts/testes-container.sh) | [onda 1](tests/onda-1-dados-conhecimento.md) | Passo 1 do avaliador passa com a API no container; busca do regulamento devolve o Art. 22 para a pergunta da piscina; índice único recusa a 2ª reserva ativa |
 | **2 — Tools com garantias** | Pendente | Casos de uso e tools ADK de reservas, visitantes e regulamento com G1, G2 e G5 embutidos | [05](05-g2-sessao-apartamento.md), [06](06-g1-confirmacao.md) (tools), [03](03-g5-exclusividade.md) (gravação), [04](04-g4-regulamento.md) (tool) | [repository.py](../../src/aurora/infrastructure/persistence/repository.py), [reservations.py](../../src/aurora/application/use_cases/reservations.py), [visitors.py](../../src/aurora/application/use_cases/visitors.py), [context.py](../../src/aurora/infrastructure/adk/tools/context.py), [reservations.py](../../src/aurora/infrastructure/adk/tools/reservations.py), [visitors.py](../../src/aurora/infrastructure/adk/tools/visitors.py), [regulation.py](../../src/aurora/infrastructure/adk/tools/regulation.py) | [onda 2](tests/onda-2-tools-garantias.md) | Tools testadas chamando as funções direto (com `ToolContext` falso): nenhuma recebe apartamento, nenhuma devolve dado de outro apartamento |
 | **3 — Agentes e runtime** | Pendente | Principal + especialistas, instruções, `App` e `Runner` definitivos | [07](07-r1-agentes.md) | [root.py](../../src/aurora/infrastructure/adk/agents/root.py), [reservations.py](../../src/aurora/infrastructure/adk/agents/reservations.py), [visitors.py](../../src/aurora/infrastructure/adk/agents/visitors.py), [regulation.py](../../src/aurora/infrastructure/adk/agents/regulation.py), [runtime.py](../../src/aurora/infrastructure/adk/runtime.py) | [onda 3](tests/onda-3-agentes-runtime.md) | Fluxo completo funciona no `adk web` (transferências, confirmações, regulamento) |
@@ -118,14 +118,17 @@ src/aurora/
     http/                # schemas.py, routes.py, confirmations.py, app.py (composition root)
     cli.py               # aurora-api, aurora-restaurar
   config.py, modelo.py, cli.py  # re-exports de compatibilidade (Onda 0 / pyproject.toml)
-scripts/avaliador.py     # os 15 passos (--modo docker | --modo local)
+scripts/ci/                  # validações locais e de CI (all.sh, hygiene.sh, quality.sh, security.sh, tests.sh)
+scripts/avaliador.py         # os 15 passos (--modo docker | --modo local)
 scripts/testes-container.sh  # CT-01 a CT-04
-.github/workflows/ci.yml     # CI no GitHub Actions em PR (estático, pytest e container)
-Dockerfile               # imagem de execução da API
-compose.yaml             # serviço api, volume aurora-var, porta 127.0.0.1:8000
-.dockerignore            # .env, var/ e o que não vai para a imagem
-deploy/k8s/              # manifests do Kubernetes (futuro, fora da entrega)
-var/                     # bancos SQLite do modo uv run (fora do Git)
+.github/workflows/           # ci.yml orquestrando hygiene.yml, quality.yml, security.yml, tests.yml, container.yml
+.agents/skills/              # skills do projeto (ex.: git-worktrees)
+.worktrees/                  # git worktrees locais (fora do Git/Docker)
+Dockerfile                   # imagem de execução da API
+compose.yaml                 # serviço api, volume aurora-var, porta 127.0.0.1:8000
+.dockerignore                # .env, var/, .worktrees/ e o que não vai para a imagem
+deploy/k8s/                  # manifests do Kubernetes (futuro, fora da entrega)
+var/                         # bancos SQLite do modo uv run (fora do Git)
 ```
 
 > **Convenção de idioma:** toda a documentação permanece em português (PT-BR), enquanto todo o código, módulos, ferramentas (`tools`), testes e contratos internos são escritos em inglês (EN), preservando em português apenas o contrato externo exigido pelo avaliador (rotas HTTP, chaves JSON da API, comandos CLI e arquivos em `dados/`).
@@ -134,4 +137,4 @@ var/                     # bancos SQLite do modo uv run (fora do Git)
 
 - Data-limite de entrega (não aparece no enunciado).
 - ~~ID exato do Gemini Flash-Lite no AI Studio~~ Resolvido na Onda 0: `gemini-3.1-flash-lite-preview` (ver [spike/resultados.md](spike/resultados.md)).
-- Todos os itens **[spike]** dos docs 01, 02, 06, 07 e 08.
+- ~~Itens **[spike]** da Onda 0 (ADK 2.2.0, topologia mista, SQLite WAL, retomada)~~ Resolvidos na Onda 0 (ver [spike/resultados.md](spike/resultados.md)); itens restantes de integração entram nas Ondas 2–4.
