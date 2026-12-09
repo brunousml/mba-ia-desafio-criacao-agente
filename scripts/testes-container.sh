@@ -49,7 +49,7 @@ ct02() {
   local wal_condo wal_sess
   wal_condo=$(docker compose exec -T api python -c "import sqlite3; c=sqlite3.connect('/app/var/condominio.db'); print(c.execute('PRAGMA journal_mode').fetchone()[0])" 2>/dev/null || true)
   wal_sess=$(docker compose exec -T api python -c "import sqlite3; c=sqlite3.connect('/app/var/sessoes.db'); print(c.execute('PRAGMA journal_mode').fetchone()[0])" 2>/dev/null || true)
-  [ "${wal_condo,,}" = "wal" ] && [ "${wal_sess,,}" = "wal" ] \
+  [ "$wal_condo" = "wal" ] && [ "$wal_sess" = "wal" ] \
     && ok "PRAGMA journal_mode = wal nos dois bancos" || erro "journal_mode inesperado (condo=$wal_condo, sess=$wal_sess)"
 
   docker compose stop >/dev/null 2>&1 || true
