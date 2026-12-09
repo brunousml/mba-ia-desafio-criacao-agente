@@ -9,3 +9,6 @@ tests/
 .idea/
 .devcontainer/
 .pytest_cache/
+.worktrees/
+.agents/
+.claude/
