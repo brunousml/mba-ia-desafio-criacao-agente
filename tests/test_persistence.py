@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import sqlite3
 from pathlib import Path
 
@@ -161,6 +162,50 @@ def test_i03_partial_unique_index_enforces_single_active_reservation(tmp_db: Pat
 
 
 @pytest.mark.integracao
+def test_foreign_keys_rollback_and_empty_db_file(tmp_db: Path, tmp_path: Path) -> None:
+    """FK enforcement, automatic rollback on error, and 0-byte DB file initialization."""
+    engine = create_sqlite_engine(tmp_db)
+    try:
+        # Unknown apartment must be rejected by PRAGMA foreign_keys = ON.
+        with pytest.raises(IntegrityError):
+            with session_scope(engine, immediate=True) as session:
+                session.add(
+                    ReservationModel(
+                        code="RSV-BADFK1",
+                        apartment="999",
+                        area="quadra",
+                        date="2030-07-01",
+                        status="ativa",
+                    )
+                )
+
+        # Exception inside session_scope rolls back earlier inserts in the same transaction.
+        with pytest.raises(RuntimeError, match="forced-rollback"):
+            with session_scope(engine, immediate=True) as session:
+                session.add(IssuedCodeModel(code="RSV-ROLL01"))
+                session.flush()
+                raise RuntimeError("forced-rollback")
+
+        with session_scope(engine, immediate=False) as session:
+            row = session.get(IssuedCodeModel, "RSV-ROLL01")
+            assert row is None
+    finally:
+        engine.dispose()
+
+    # A 0-byte DB file must be treated as uninitialized and receive the initial seed.
+    empty_db = tmp_path / "empty.db"
+    empty_db.touch()
+    assert empty_db.stat().st_size == 0
+    repo = SqlAlchemyCondominiumRepository(empty_db)
+    try:
+        seeded = InitializeCondominiumData(repo, JsonSeedDataSource()).execute()
+        assert seeded is True
+        assert any(r.code == "RSV-1377" for r in repo.list_active_reservations("101"))
+    finally:
+        repo.dispose()
+
+
+@pytest.mark.integracao
 def test_i11_wal_mode_enabled_on_both_databases(tmp_db: Path, tmp_path: Path) -> None:
     """I-11: PRAGMA journal_mode returns 'wal' on both condominio.db and sessoes.db."""
     conn = sqlite3.connect(str(tmp_db))
@@ -172,7 +217,10 @@ def test_i11_wal_mode_enabled_on_both_databases(tmp_db: Path, tmp_path: Path) ->
 
     sessoes_db = tmp_path / "sessoes.db"
     service = create_session_service(sessoes_db)
-    assert service is not None
+    try:
+        assert service is not None
+    finally:
+        asyncio.run(service.close())
 
     conn = sqlite3.connect(str(sessoes_db))
     try:
@@ -213,6 +261,9 @@ def test_clean_architecture_layer_boundaries() -> None:
                 for alias in node.names:
                     top = alias.name.split(".")[0]
                     assert top not in forbidden_frameworks, f"{py_file} imports {alias.name}"
+                    assert not alias.name.startswith(("aurora.infrastructure", "aurora.interfaces", "aurora.application")), (
+                        f"{py_file} violates domain boundary by importing {alias.name}"
+                    )
             elif isinstance(node, ast.ImportFrom) and node.module:
                 top = node.module.split(".")[0]
                 assert top not in forbidden_frameworks, f"{py_file} imports {node.module}"
@@ -227,6 +278,9 @@ def test_clean_architecture_layer_boundaries() -> None:
                 for alias in node.names:
                     top = alias.name.split(".")[0]
                     assert top not in forbidden_frameworks, f"{py_file} imports {alias.name}"
+                    assert not alias.name.startswith(("aurora.infrastructure", "aurora.interfaces", "aurora.application")), (
+                        f"{py_file} violates domain boundary by importing {alias.name}"
+                    )
                     assert not alias.name.startswith(("aurora.infrastructure", "aurora.interfaces")), (
                         f"{py_file} violates application boundary by importing {alias.name}"
                     )

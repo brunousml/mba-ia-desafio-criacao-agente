@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from aurora.interfaces.http.app import create_app
+
 pytestmark = pytest.mark.api
 
 
@@ -66,3 +68,35 @@ def test_a11_verificacao_saude_e_rotas_diretas(
         {"nome": "Carlos Silva", "data": "2030-03-10"},
         {"nome": "Marina Duarte", "data": "2030-03-16"},
     ]
+
+
+def test_verificacao_apartamento_inexistente_e_rota_404(
+    api_client: tuple[TestClient, Path, Path],
+) -> None:
+    """Unknown apartment returns 200 empty lists; unknown path returns 404."""
+    client, _condominio_db, _sessoes_db = api_client
+
+    assert client.get("/apartamentos/999/reservas").status_code == 200
+    assert client.get("/apartamentos/999/reservas").json() == []
+    assert client.get("/apartamentos/999/visitantes").status_code == 200
+    assert client.get("/apartamentos/999/visitantes").json() == []
+    assert client.get("/rota-inexistente").status_code == 404
+
+
+def test_verificacao_saude_503_e_shutdown_lifespan(tmp_path: Path) -> None:
+    """GET /saude returns 503 when not ready and lifespan resets ready=False on shutdown."""
+    app = create_app(
+        condominio_db=tmp_path / "condominio.db",
+        sessoes_db=tmp_path / "sessoes.db",
+    )
+
+    with TestClient(app) as client:
+        assert app.state.ready is True
+        assert client.get("/saude").status_code == 200
+
+        app.state.ready = False
+        resp_503 = client.get("/saude")
+        assert resp_503.status_code == 503
+        app.state.ready = True
+
+    assert app.state.ready is False

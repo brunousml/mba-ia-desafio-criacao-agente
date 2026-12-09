@@ -59,41 +59,46 @@ def create_app(
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.ready = False
-        resolved_condo, resolved_sessions = _resolve_db_paths(condominio_db, sessoes_db)
-        resolved_data = resolve_data_dir(data_dir)
-
-        repository = SqlAlchemyCondominiumRepository(resolved_condo)
-        seed_source = JsonSeedDataSource(resolved_data)
-        seeded = InitializeCondominiumData(repository, seed_source).execute()
-        logger.info(
-            "Condominium database ready at %s (initial_seed=%s)",
-            resolved_condo,
-            seeded,
-        )
-
-        regulation_index = load_regulation_index(resolved_data / "regulamento.md")
-        regulation_repo = Bm25RegulationRepository(regulation_index)
-        session_service = create_session_service(resolved_sessions)
-        logger.info(
-            "Loaded regulation (%d chapters, %d articles) and session store at %s",
-            len(regulation_index.chapters),
-            regulation_index.total_articles,
-            resolved_sessions,
-        )
-
-        application.state.condominium_repository = repository
-        application.state.list_apartment_reservations = ListApartmentReservations(repository)
-        application.state.list_apartment_visitors = ListApartmentVisitors(repository)
-        application.state.regulation_repository = regulation_repo
-        application.state.search_regulation = SearchRegulation(regulation_repo)
-        application.state.session_service = session_service
-        application.state.ready = True
-
+        repository: SqlAlchemyCondominiumRepository | None = None
+        session_service = None
         try:
+            resolved_condo, resolved_sessions = _resolve_db_paths(condominio_db, sessoes_db)
+            resolved_data = resolve_data_dir(data_dir)
+
+            repository = SqlAlchemyCondominiumRepository(resolved_condo)
+            seed_source = JsonSeedDataSource(resolved_data)
+            seeded = InitializeCondominiumData(repository, seed_source).execute()
+            logger.info(
+                "Condominium database ready at %s (initial_seed=%s)",
+                resolved_condo,
+                seeded,
+            )
+
+            regulation_index = load_regulation_index(resolved_data / "regulamento.md")
+            regulation_repo = Bm25RegulationRepository(regulation_index)
+            session_service = create_session_service(resolved_sessions)
+            logger.info(
+                "Loaded regulation (%d chapters, %d articles) and session store at %s",
+                len(regulation_index.chapters),
+                regulation_index.total_articles,
+                resolved_sessions,
+            )
+
+            application.state.condominium_repository = repository
+            application.state.list_apartment_reservations = ListApartmentReservations(repository)
+            application.state.list_apartment_visitors = ListApartmentVisitors(repository)
+            application.state.regulation_repository = regulation_repo
+            application.state.search_regulation = SearchRegulation(regulation_repo)
+            application.state.session_service = session_service
+            application.state.ready = True
+
             yield
         finally:
             application.state.ready = False
-            repository.dispose()
+            if session_service is not None:
+                await session_service.close()
+            if repository is not None:
+                repository.dispose()
 
     application = FastAPI(
         title="Residencial Aurora API",

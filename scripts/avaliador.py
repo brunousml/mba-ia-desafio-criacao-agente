@@ -12,6 +12,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -63,25 +64,34 @@ def _run_local(ate: int) -> None:
         check=True,
     )
 
-    proc = subprocess.Popen(
-        ["uv", "run", "aurora-api"],
-        cwd=REPO_ROOT,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    try:
-        _wait_for_health(BASE_URL, timeout_s=30.0)
-        if ate >= 1:
-            _run_step_1(BASE_URL)
-    finally:
-        proc.send_signal(signal.SIGTERM)
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as log_file:
+        proc = subprocess.Popen(
+            ["uv", "run", "aurora-api"],
+            cwd=REPO_ROOT,
+            env=env,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         try:
-            proc.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=5)
+            _wait_for_health(BASE_URL, timeout_s=30.0)
+            if ate >= 1:
+                _run_step_1(BASE_URL)
+        except Exception:
+            log_file.seek(0)
+            output = log_file.read().strip()
+            if output:
+                print("--- Logs da aurora-api ---", file=sys.stderr)
+                print(output, file=sys.stderr)
+            raise
+        finally:
+            if proc.poll() is None:
+                proc.send_signal(signal.SIGTERM)
+                try:
+                    proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=5)
 
 
 def _run_docker(ate: int) -> None:

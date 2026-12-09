@@ -50,7 +50,7 @@ class SqlAlchemyCondominiumRepository:
                 self._engine = None
 
     def database_exists(self) -> bool:
-        return self._db_path.is_file()
+        return self._db_path.is_file() and self._db_path.stat().st_size > 0
 
     def ensure_schema(self) -> None:
         run_migrations(self._db_path)

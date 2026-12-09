@@ -241,7 +241,7 @@ class Bm25RegulationRepository:
         self._chapter_body_tokens: list[Counter[str]] = []
         chapter_doc_sets: list[set[str]] = []
 
-        self._article_tokens_by_number: dict[int, tuple[Counter[str], int]] = {}
+        self._article_tokens_by_key: dict[tuple[str, int], tuple[Counter[str], int]] = {}
         article_doc_sets: list[set[str]] = []
         article_lengths: list[int] = []
 
@@ -251,7 +251,7 @@ class Bm25RegulationRepository:
             for article in chapter.articles:
                 a_tokens = tokenize(article.text)
                 b_tokens.extend(a_tokens)
-                self._article_tokens_by_number[article.number] = (
+                self._article_tokens_by_key[(chapter.number, article.number)] = (
                     Counter(a_tokens),
                     len(a_tokens),
                 )
@@ -320,7 +320,7 @@ class Bm25RegulationRepository:
 
         scored: list[tuple[float, Article]] = []
         for article in chapter.articles:
-            counts, length = self._article_tokens_by_number[article.number]
+            counts, length = self._article_tokens_by_key[(chapter.number, article.number)]
             score = _bm25_score(
                 query_weights,
                 counts,
@@ -337,10 +337,9 @@ class Bm25RegulationRepository:
             return (chapter.articles[0],)
 
         selected = [top_article]
-        if max_articles >= 2 and len(scored) >= 2:
-            second_score, second_article = scored[1]
-            if second_score > 0.0 and second_score >= _SECOND_ARTICLE_RATIO * top_score:
-                selected.append(second_article)
+        for candidate_score, candidate_article in scored[1:max_articles]:
+            if candidate_score > 0.0 and candidate_score >= _SECOND_ARTICLE_RATIO * top_score:
+                selected.append(candidate_article)
 
         return tuple(selected)
 

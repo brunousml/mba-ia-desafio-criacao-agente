@@ -146,5 +146,16 @@ def test_u04_limits_and_unrelated_queries(
         "Qual a capital da França?",
         "Receita de bolo de cenoura com chocolate",
         "Previsão do tempo em Tóquio amanhã",
+        "",
+        "   ",
+        "o a de para com",
     ):
         assert search_use_case.execute(unrelated) is None
+
+    # max_articles boundary checks
+    single = search_use_case.execute("Até que horas a piscina funciona aos domingos?", max_articles=1)
+    assert single is not None
+    assert len(single.articles) == 1
+    assert single.articles[0].number == 22
+
+    assert search_use_case.execute("piscina domingo", max_articles=0) is None

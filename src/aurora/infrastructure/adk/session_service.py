@@ -9,7 +9,11 @@ from google.adk.sessions import DatabaseSessionService
 
 
 def enable_sqlite_wal(db_path: Path) -> None:
-    """Ensure the SQLite file exists with WAL journal mode and busy_timeout persisted."""
+    """Ensure the SQLite file exists with WAL journal mode persisted in the database header.
+
+    Note: `busy_timeout` is per-connection in SQLite; ADK connections receive their
+    lock wait timeout via `connect_args={"timeout": 5}` in `create_session_service`.
+    """
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), timeout=5.0)
     try:
