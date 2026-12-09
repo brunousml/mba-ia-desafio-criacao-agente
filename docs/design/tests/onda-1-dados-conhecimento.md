@@ -1,5 +1,7 @@
 # Testes da Onda 1 — Dados e conhecimento
 
+> **Status:** Onda 1 — ✅ concluída e mergeada em `main` (`d044089`): 72/72 testes verdes via `./scripts/ci/all.sh` (`estatico`: 2, `unit`: 63, `integracao`: 4, `api`: 3) e `CT-01`/`CT-02` passando.
+
 | | |
 | --- | --- |
 | Design docs | [02 G3](../02-g3-persistencia.md), [03 G5](../03-g5-exclusividade.md) (esquema), [04 G4](../04-g4-regulamento.md) (índice e busca), [08 API](../08-r7-api.md) (verificação) |
@@ -77,8 +79,8 @@ C-01 a C-03, C-11, U-01 e CT-01 (Onda 0).
 ## Como rodar
 
 ```bash
-uv run pytest -m "estatico or unit or integracao"
-uv run pytest -m api -k verificacao
+./scripts/ci/all.sh                                        # higiene, qualidade, segurança e todas as 4 camadas
+./scripts/ci/tests.sh all                                  # estatico, unit, integracao e api separados
 uv run python scripts/avaliador.py --ate 1                 # API no container
 uv run python scripts/avaliador.py --ate 1 --modo local    # API via uv run
 ./scripts/testes-container.sh CT-01 CT-02

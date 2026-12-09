@@ -1,6 +1,6 @@
 # 00 — Fundação
 
-> **Status:** Onda 0 — ✅ concluída em 09/12/2026 (CT-01 passa; CT-02 depende do corpo de `aurora-api`, Onda 1).
+> **Status:** Onda 0 — ✅ concluída em 09/12/2026 (CT-01 e CT-02 passam; CI modularizado com `scripts/ci/` e *reusable workflows*).
 
 | | |
 | --- | --- |
