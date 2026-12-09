@@ -1,6 +1,6 @@
 # 04 — Garantia 4: o regulamento é consultado, não carregado
 
-> **Status:** Onda 1 — ✅ concluída · Onda 2 — ⏳ pendente.
+> **Status:** Onda 1 — ✅ concluída · Onda 2 — ✅ concluída (tool; agente `regulamento` + `AgentTool` na Onda 3).
 
 | | |
 | --- | --- |

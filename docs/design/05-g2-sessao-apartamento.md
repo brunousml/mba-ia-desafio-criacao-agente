@@ -1,6 +1,6 @@
 # 05 — Garantia 2: cada sessão pertence a um apartamento
 
-> **Status:** Onda 2 — ⏳ pendente.
+> **Status:** Onda 2 — ✅ concluída.
 
 | | |
 | --- | --- |

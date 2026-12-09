@@ -17,3 +17,11 @@ class AreaUnavailableError(AuroraDomainError):
 
 class ReservationNotFoundError(AuroraDomainError):
     """Raised when no matching active reservation is found for cancellation."""
+
+
+class SessionMissingApartmentError(AuroraDomainError):
+    """Raised when a session state does not contain an apartment identifier (G2-03)."""
+
+
+class DatabaseLockTimeoutError(AuroraDomainError):
+    """Raised when the SQLite write lock could not be acquired within busy_timeout."""

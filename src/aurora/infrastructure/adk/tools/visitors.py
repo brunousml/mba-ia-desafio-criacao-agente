@@ -1,0 +1,99 @@
+"""ADK tools for visitor authorizations with G1 and G2 guarantees."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from typing import Any
+
+from google.adk.tools import FunctionTool, ToolContext
+
+from aurora.application.use_cases.validation import validate_iso_date, validate_visitor_name
+from aurora.application.use_cases.visitors import AuthorizeVisitor, ListMyVisitors
+from aurora.domain.exceptions import SessionMissingApartmentError
+from aurora.domain.ports import CondominiumRepository
+from aurora.infrastructure.adk.tools.context import get_session_apartment, safe_tool
+from aurora.infrastructure.adk.tools.messages import (
+    INVALID_DATE_MSG,
+    INVALID_VISITOR_NAME_MSG,
+)
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class VisitorToolSet:
+    """Bundle of ADK FunctionTools for visitor authorization operations."""
+
+    authorize_visitor: FunctionTool
+    list_my_visitors: FunctionTool
+
+    @property
+    def all_tools(self) -> tuple[FunctionTool, ...]:
+        return (self.authorize_visitor, self.list_my_visitors)
+
+
+def build_visitor_tools(repository: CondominiumRepository) -> VisitorToolSet:
+    """Create visitor FunctionTools bound to the provided CondominiumRepository."""
+    authorize_visitor_uc = AuthorizeVisitor(repository)
+    list_my_visitors_uc = ListMyVisitors(repository)
+
+    def _needs_visitor_confirmation(
+        name: str,
+        date: str,
+        tool_context: ToolContext,
+    ) -> bool:
+        try:
+            get_session_apartment(tool_context)
+        except SessionMissingApartmentError:
+            return False
+        if tool_context.tool_confirmation is not None:
+            return True
+        return validate_visitor_name(name) is not None and validate_iso_date(date) is not None
+
+    @safe_tool
+    def authorize_visitor(
+        name: str,
+        date: str,
+        tool_context: ToolContext,
+    ) -> dict[str, Any]:
+        """Authorize a visitor entry on an ISO date (YYYY-MM-DD) for the session apartment."""
+        apartment = get_session_apartment(tool_context)
+        outcome = authorize_visitor_uc.execute(apartment, name, date)
+        if outcome.status == "invalid_name":
+            return {"status": "erro", "mensagem": INVALID_VISITOR_NAME_MSG}
+        if outcome.status == "invalid_date":
+            return {"status": "erro", "mensagem": INVALID_DATE_MSG}
+        if outcome.visitor is None:
+            return {"status": "erro", "mensagem": INVALID_VISITOR_NAME_MSG}
+        logger.info(
+            "tool.executada tool=authorize_visitor status=autorizada apartamento=%s",
+            apartment,
+        )
+        return {
+            "status": "autorizada",
+            "nome": outcome.visitor.name,
+            "data": outcome.visitor.date,
+        }
+
+    @safe_tool
+    def list_my_visitors(tool_context: ToolContext) -> dict[str, Any]:
+        """List authorized visitors belonging to the current session apartment."""
+        apartment = get_session_apartment(tool_context)
+        visitors = list_my_visitors_uc.execute(apartment)
+        logger.info(
+            "tool.executada tool=list_my_visitors status=ok apartamento=%s",
+            apartment,
+        )
+        return {
+            "status": "ok",
+            "visitantes": [{"nome": item.name, "data": item.date} for item in visitors],
+        }
+
+    return VisitorToolSet(
+        authorize_visitor=FunctionTool(
+            authorize_visitor,
+            require_confirmation=_needs_visitor_confirmation,
+        ),
+        list_my_visitors=FunctionTool(list_my_visitors),
+    )

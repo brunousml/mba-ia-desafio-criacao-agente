@@ -34,6 +34,14 @@ class Reservation:
 
 
 @dataclass(frozen=True)
+class Unavailable:
+    """Indicates an area already has an active reservation on the requested date (G5).
+
+    Intentionally carries no owner or reservation code to preserve apartment isolation (G2).
+    """
+
+
+@dataclass(frozen=True)
 class Visitor:
     """Authorized visitor entry for an apartment on a specific date."""
 

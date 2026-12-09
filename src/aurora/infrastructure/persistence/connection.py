@@ -58,6 +58,9 @@ def session_scope(
         conn.info["immediate"] = immediate
         try:
             with Session(bind=conn, expire_on_commit=False) as session, session.begin():
+                if immediate:
+                    # Force eager BEGIN IMMEDIATE so write-lock acquisition happens immediately.
+                    session.connection()
                 yield session
         finally:
             conn.info.pop("immediate", None)

@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import logging
+import secrets
 import threading
+import time
 from pathlib import Path
+from typing import Any, cast
 
-from sqlalchemy import Engine, delete, select
+from sqlalchemy import CursorResult, Engine, delete, func, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.orm import Session
 
-from aurora.domain.entities import Reservation, SeedSnapshot, Visitor
+from aurora.domain.entities import Area, Reservation, SeedSnapshot, Unavailable, Visitor
+from aurora.domain.exceptions import DatabaseLockTimeoutError
 from aurora.infrastructure.persistence.connection import (
     create_sqlite_engine,
     session_scope,
@@ -21,6 +28,27 @@ from aurora.infrastructure.persistence.models import (
     ReservationModel,
     VisitorModel,
 )
+
+logger = logging.getLogger(__name__)
+
+_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+_CODE_LENGTH = 6
+_MAX_CODE_ATTEMPTS = 5
+
+
+def _generate_reservation_code() -> str:
+    suffix = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(_CODE_LENGTH))
+    return f"RSV-{suffix}"
+
+
+def _is_active_reservation_conflict(exc: IntegrityError) -> bool:
+    orig = exc.orig
+    error_name = getattr(orig, "sqlite_errorname", None)
+    return error_name == "SQLITE_CONSTRAINT_UNIQUE" and "reservas.area, reservas.data" in str(orig)
+
+
+def _is_lock_timeout(exc: OperationalError) -> bool:
+    return "locked" in str(exc.orig).lower()
 
 
 class SqlAlchemyCondominiumRepository:
@@ -155,3 +183,159 @@ class SqlAlchemyCondominiumRepository:
                 )
                 for row in rows
             ]
+
+    def list_areas(self) -> list[Area]:
+        engine = self._get_engine()
+        with session_scope(engine, immediate=False) as session:
+            stmt = select(AreaModel).order_by(AreaModel.id.asc())
+            rows = session.scalars(stmt).all()
+            return [Area(id=row.id, name=row.name, fee=row.fee) for row in rows]
+
+    def get_area(self, area_id: str) -> Area | None:
+        engine = self._get_engine()
+        with session_scope(engine, immediate=False) as session:
+            row = session.get(AreaModel, area_id)
+            if row is None:
+                return None
+            return Area(id=row.id, name=row.name, fee=row.fee)
+
+    def is_area_available(self, area_id: str, date: str) -> bool:
+        engine = self._get_engine()
+        with session_scope(engine, immediate=False) as session:
+            stmt = select(ReservationModel.code).where(
+                ReservationModel.area == area_id,
+                ReservationModel.date == date,
+                ReservationModel.status == "ativa",
+            )
+            return session.scalars(stmt).first() is None
+
+    def _issue_code(self, session: Session) -> str:
+        for _ in range(_MAX_CODE_ATTEMPTS):
+            code = _generate_reservation_code()
+            try:
+                with session.begin_nested():
+                    session.add(IssuedCodeModel(code=code))
+                    session.flush()
+                return code
+            except IntegrityError:
+                continue
+        raise RuntimeError(
+            f"Failed to issue a unique reservation code after {_MAX_CODE_ATTEMPTS} attempts"
+        )
+
+    def create_reservation(
+        self,
+        apartment: str,
+        area_id: str,
+        date: str,
+    ) -> Reservation | Unavailable:
+        engine = self._get_engine()
+        started_at = time.monotonic()
+        try:
+            with session_scope(engine, immediate=True) as session:
+                lock_wait_ms = round((time.monotonic() - started_at) * 1000, 2)
+                code = self._issue_code(session)
+                try:
+                    session.add(
+                        ReservationModel(
+                            code=code,
+                            apartment=apartment,
+                            area=area_id,
+                            date=date,
+                            status="ativa",
+                        )
+                    )
+                    session.flush()
+                except IntegrityError as exc:
+                    if _is_active_reservation_conflict(exc):
+                        session.rollback()
+                        logger.info(
+                            "reserva.disputa_perdida area=%s data=%s "
+                            "apartamento=%s espera_lock_ms=%s",
+                            area_id,
+                            date,
+                            apartment,
+                            lock_wait_ms,
+                        )
+                        return Unavailable()
+                    logger.error(
+                        "db.integridade_inesperada banco=condominio erro=%s",
+                        getattr(exc.orig, "sqlite_errorname", type(exc.orig).__name__),
+                    )
+                    raise
+                logger.info(
+                    "reserva.criada codigo=%s area=%s data=%s apartamento=%s espera_lock_ms=%s",
+                    code,
+                    area_id,
+                    date,
+                    apartment,
+                    lock_wait_ms,
+                )
+                return Reservation(
+                    code=code,
+                    apartment=apartment,
+                    area=area_id,
+                    date=date,
+                    status="ativa",
+                )
+        except OperationalError as exc:
+            if _is_lock_timeout(exc):
+                logger.warning("db.lock_timeout banco=condominio operacao=create_reservation")
+                raise DatabaseLockTimeoutError(
+                    "Could not acquire write lock within busy_timeout"
+                ) from exc
+            raise
+
+    def cancel_reservation(self, apartment: str, area_id: str, date: str) -> bool:
+        engine = self._get_engine()
+        try:
+            with session_scope(engine, immediate=True) as session:
+                stmt = (
+                    update(ReservationModel)
+                    .where(
+                        ReservationModel.apartment == apartment,
+                        ReservationModel.area == area_id,
+                        ReservationModel.date == date,
+                        ReservationModel.status == "ativa",
+                    )
+                    .values(
+                        status="cancelada",
+                        cancelled_at=func.datetime("now"),
+                    )
+                )
+                result = cast(CursorResult[Any], session.execute(stmt))
+                cancelled = (result.rowcount or 0) > 0
+                if cancelled:
+                    logger.info(
+                        "reserva.cancelada area=%s data=%s apartamento=%s",
+                        area_id,
+                        date,
+                        apartment,
+                    )
+                return cancelled
+        except OperationalError as exc:
+            if _is_lock_timeout(exc):
+                logger.warning("db.lock_timeout banco=condominio operacao=cancel_reservation")
+                raise DatabaseLockTimeoutError(
+                    "Could not acquire write lock within busy_timeout"
+                ) from exc
+            raise
+
+    def authorize_visitor(self, apartment: str, name: str, date: str) -> Visitor:
+        engine = self._get_engine()
+        try:
+            with session_scope(engine, immediate=True) as session:
+                stmt = (
+                    sqlite_insert(VisitorModel)
+                    .values(apartamento=apartment, nome=name, data=date)
+                    .on_conflict_do_nothing(index_elements=["apartamento", "nome", "data"])
+                )
+                session.execute(stmt)
+                return Visitor(apartment=apartment, name=name, date=date)
+        except OperationalError as exc:
+            if _is_lock_timeout(exc):
+                logger.warning("db.lock_timeout banco=condominio operacao=authorize_visitor")
+                raise DatabaseLockTimeoutError(
+                    "Could not acquire write lock within busy_timeout"
+                ) from exc
+            raise

@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Protocol
 
 from aurora.domain.entities import (
+    Area,
     RegulationSearchResult,
     Reservation,
     SeedSnapshot,
+    Unavailable,
     Visitor,
 )
 
@@ -44,6 +46,35 @@ class CondominiumRepository(Protocol):
 
     def list_visitors(self, apartment: str) -> list[Visitor]:
         """Return authorized visitors for an apartment, ordered by date and name."""
+        ...
+
+    def list_areas(self) -> list[Area]:
+        """Return all bookable common areas ordered by id."""
+        ...
+
+    def get_area(self, area_id: str) -> Area | None:
+        """Return a single common area by its normalized id, or None."""
+        ...
+
+    def is_area_available(self, area_id: str, date: str) -> bool:
+        """Return True if no active reservation exists for (area_id, date)."""
+        ...
+
+    def create_reservation(
+        self,
+        apartment: str,
+        area_id: str,
+        date: str,
+    ) -> Reservation | Unavailable:
+        """Atomically create an active reservation enforcing G5 uniqueness."""
+        ...
+
+    def cancel_reservation(self, apartment: str, area_id: str, date: str) -> bool:
+        """Cancel an active reservation belonging to apartment; return True if updated."""
+        ...
+
+    def authorize_visitor(self, apartment: str, name: str, date: str) -> Visitor:
+        """Idempotently record a visitor authorization for an apartment on a date."""
         ...
 
 
