@@ -9,8 +9,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Fluxo obrigatório de desenvolvimento (Claude e agentes)
 
 - **Worktrees:** use sempre uma `git worktree` dedicada (com branch própria) criada dentro de `.worktrees/<nome>` na raiz do projeto, seguindo a skill `git-worktrees` (`.agents/skills/git-worktrees/SKILL.md`). Scripts, buscas e testes na raiz devem sempre ignorar `.worktrees/`.
-- **Testes e validações com subagentes:** execute os testes e validações utilizando subagentes dedicados.
-- **Code review com subagente:** ao concluir qualquer desenvolvimento, sempre rode um code review com subagente independente antes de encerrar ou avançar.
+- **Testes e validações locais com subagentes:** antes de enviar o código para revisão ou abrir PR, execute as validações localmente via `./scripts/ci/all.sh` (ou os scripts por camada em `scripts/ci/`) usando subagentes dedicados.
+- **Code review com subagente:** após as validações locais passarem, rode um code review com subagente independente antes de encerrar ou avançar.
 
 ## Estado atual (verifique com `git log` antes de assumir)
 
@@ -21,8 +21,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Comandos
 
 ```bash
-uv sync                                   # instala (inclui grupo dev: pytest, httpx)
-uv run pytest                             # toda a suíte
+uv sync                                   # instala (inclui grupo dev: pytest, httpx, ruff, mypy, import-linter, pip-audit)
+./scripts/ci/all.sh                       # roda todas as validações locais (hygiene, quality, security, tests)
+./scripts/ci/all.sh --container           # inclui testes de container (exige Docker)
+./scripts/ci/tests.sh unit                # roda uma camada específica (estatico, unit, integracao, api, all)
 uv run pytest tests/test_fundacao.py::test_config_gemini_sem_chave_falha   # um teste
 scripts/testes-container.sh [CT-01]       # testes da imagem/Compose (exige Docker; só CT-01 existe)
 
@@ -31,7 +33,7 @@ uv run python -m spike.rodar_real --provider gemini --repeticoes 3
 uv run python -m spike.matriz --gemini --repeticoes 3
 ```
 
-Não há linter/formatter configurado ainda. Fora do Dev Container use `./scripts/devcontainer-shell.sh uv run ...`.
+Linter/formatter (`ruff`), tipagem (`mypy`), contratos de arquitetura (`import-linter`) e auditoria (`pip-audit`) são executados via `scripts/ci/` (mesmos scripts usados pelo GitHub Actions). Fora do Dev Container use `./scripts/devcontainer-shell.sh ...`.
 
 ## Arquitetura e armadilhas que exigem ler vários arquivos
 

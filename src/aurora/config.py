@@ -44,9 +44,8 @@ def carregar_config(*, dotenv_path: str | Path | None = None) -> Config:
     aurora_host = _env("AURORA_HOST", "127.0.0.1")
 
     if llm_provider not in PROVIDERS_VALIDOS:
-        raise ValueError(
-            f"LLM_PROVIDER inválido: {llm_provider!r}. Valores aceitos: {sorted(PROVIDERS_VALIDOS)}."
-        )
+        aceitos = sorted(PROVIDERS_VALIDOS)
+        raise ValueError(f"LLM_PROVIDER inválido: {llm_provider!r}. Valores aceitos: {aceitos}.")
 
     if llm_provider == "gemini" and not google_api_key:
         raise ValueError(
