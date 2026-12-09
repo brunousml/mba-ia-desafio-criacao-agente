@@ -14,6 +14,7 @@ ct01() {
 
   local ls; ls=$(docker run --rm --entrypoint ls "$IMG" -a /app)
   grep -qx '.env' <<<"$ls" && erro "/app contém .env" || ok "sem .env em /app"
+  grep -qx '.worktrees' <<<"$ls" && erro "/app contém .worktrees" || ok "sem .worktrees em /app"
   docker run --rm --entrypoint sh "$IMG" -c 'test -z "$(ls -A /app/var)"' \
     && ok "/app/var vazio" || erro "/app/var com dados"
 

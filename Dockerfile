@@ -9,7 +9,10 @@ COPY src/ src/
 RUN uv sync --frozen --no-dev
 
 FROM python:3.12-slim
-RUN useradd --system --uid 1000 --home-dir /app --shell /usr/sbin/nologin aurora \
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 1000 --home-dir /app --shell /usr/sbin/nologin aurora \
  && mkdir -p /app/var && chown aurora:aurora /app/var
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv

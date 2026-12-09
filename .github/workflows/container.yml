@@ -1,0 +1,29 @@
+name: Container Tests & Image Scan
+
+on:
+  workflow_call:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare .env from .env.example
+        run: cp .env.example .env
+
+      - name: Run container tests
+        run: ./scripts/testes-container.sh
+
+      - name: Scan Docker image for CVEs (Trivy image)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: aurora-api:local
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

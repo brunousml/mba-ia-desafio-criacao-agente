@@ -39,7 +39,11 @@
 | `aiosqlite` | driver async usado pelo `DatabaseSessionService` com SQLite (`sqlite+aiosqlite:///`) |
 | `python-dotenv` | carregar o `.env` |
 | `litellm` | só para o provider Ollama |
-| `httpx` (grupo `dev`) | script do avaliador |
+| `httpx`, `pytest` (grupo `dev`) | testes automatizados e script do avaliador |
+| `ruff` (grupo `dev`) | lint, formatação e regras SAST (`S` / `flake8-bandit`) |
+| `mypy` (grupo `dev`) | checagem estática de tipos em `src/` |
+| `import-linter` (grupo `dev`) | validação automática das fronteiras de Clean Architecture |
+| `pip-audit` (grupo `dev`) | auditoria de vulnerabilidades (CVEs) em dependências Python |
 
 - Comandos expostos em `[project.scripts]`:
 
@@ -135,13 +139,27 @@ Por que volume nomeado e não bind mount de `./var`: no macOS o Docker Desktop c
 - `.dockerignore` espelha o `.gitignore` para segredos e bancos (F-11).
 - Proteção de `dados/`: o script do avaliador roda `git diff --exit-code be87e1d -- dados/` (commit do enunciado).
 
-### CI (GitHub Actions)
+### Qualidade estática, arquitetura e segurança
 
-O workflow `.github/workflows/ci.yml` roda automaticamente em todo `pull_request` (e manualmente via `workflow_dispatch`), sem precisar de `GOOGLE_API_KEY`:
+Além dos testes automatizados, o projeto mantém ferramentas estáticas configuradas em `pyproject.toml`:
 
-- **`static-checks`**: valida `uv lock --check`, integridade de `dados/` contra `be87e1d` (C-02), ausência de `.env`, `var/` e chaves `AIza...` versionadas (C-03), pin exato `google-adk==2.x.y >= 2.2.0` (C-01) e higiene de empacotamento em `.dockerignore`, `Dockerfile` e `compose.yaml` (C-11).
-- **`tests`**: instala o ambiente com `uv sync --frozen` em Python 3.12 e executa `uv run pytest -v` (cobrindo a pirâmide sem LLM de todas as ondas).
-- **`container`**: prepara `.env` a partir de `.env.example` e executa `./scripts/testes-container.sh` (CT-01 e futuros CT-02..CT-04).
+- **Ruff** (`ruff check .` e `ruff format --check .`): lint, formatação e regras de segurança `S` (`flake8-bandit`), com `target-version = "py312"` e `line-length = 100`.
+- **Mypy** (`mypy src`): checagem estática de tipos no pacote `src/aurora`.
+- **Import Linter** (`lint-imports`): impõe em código as fronteiras de Clean Architecture (`aurora.domain` independente de frameworks e camadas externas; `aurora.application` dependendo apenas de `aurora.domain`) assim que as camadas existirem em `src/aurora/`.
+- **Pytest `--strict-markers`**: impede markers não declarados; todo teste deve pertencer a pelo menos uma das 4 camadas (`estatico`, `unit`, `integracao`, `api`).
+- **Segurança no CI**: **Gitleaks** (detecção de segredos), **pip-audit** (CVEs em pacotes Python) e **Trivy** (`fs`/`config` em `uv.lock`, `Dockerfile` e `compose.yaml`, além de `image` na imagem Docker construída, bloqueando severidades `HIGH,CRITICAL`).
+
+### CI (GitHub Actions) e scripts locais (`scripts/ci/`)
+
+Toda lógica de validação vive em scripts dedicados em `scripts/ci/` (`hygiene.sh`, `quality.sh`, `security.sh`, `tests.sh` e o orquestrador local `all.sh`). Assim, tanto o GitHub Actions quanto os agentes/subagentes localmente rodam exatamente as mesmas checagens antes de code review ou abertura de PR.
+
+O workflow principal `.github/workflows/ci.yml` roda automaticamente em todo `pull_request` (e manualmente via `workflow_dispatch`), sem precisar de `GOOGLE_API_KEY`, orquestrando em paralelo um *reusable workflow* (`workflow_call`) dedicado por camada:
+
+- **`hygiene.yml`** (`scripts/ci/hygiene.sh`): valida `uv lock --check`, integridade de `dados/` contra `be87e1d` (C-02), ausência de `.env`, `var/` e chaves `AIza...` versionadas (C-03), pin exato `google-adk==2.x.y >= 2.2.0` (C-01) e higiene de empacotamento em `.dockerignore`, `Dockerfile` e `compose.yaml` (C-11).
+- **`quality.yml`** (`scripts/ci/quality.sh`): executa `ruff check .`, `ruff format --check .`, `mypy src`, `lint-imports` (quando `src/aurora/domain` existir) e garante que nenhum teste em `tests/` fique sem marker de camada.
+- **`security.yml`** (`scripts/ci/security.sh` + Actions): executa **Gitleaks**, `pip-audit` e **Trivy** (`fs` + `config`, severidades `HIGH,CRITICAL`).
+- **`tests.yml`** (`scripts/ci/tests.sh`, matriz por camada): executa separadamente cada camada de teste sem LLM (`estatico`, `unit`, `integracao`, `api`) via `uv run pytest -v -m <camada>` (tolerando camadas ainda vazias na Onda 0).
+- **`container.yml`** (`scripts/testes-container.sh` + Trivy): prepara `.env` a partir de `.env.example`, executa `./scripts/testes-container.sh` (CT-01 e futuros CT-02..CT-04) e roda **Trivy** (`image`, severidades `HIGH,CRITICAL`) na imagem `aurora-api:local`.
 
 ## Tarefas
 
@@ -156,7 +174,7 @@ O workflow `.github/workflows/ci.yml` roda automaticamente em todo `pull_request
 | T-F-07 | `cli.py` com os dois comandos (corpo real nas ondas 1 e 4); `aurora-api` lê `AURORA_HOST` |
 | T-F-08 | `Dockerfile` multi-stage, `.dockerignore` e `compose.yaml` com volume nomeado, porta em `127.0.0.1` e `stop_grace_period` |
 | T-F-09 | Teste de fumaça da imagem (CT-01): `docker compose build`, imagem sem `.env` nem `var/` (`docker run --rm aurora-api:local ls -a /app`), processo como não root. Subir e responder no host entra na Onda 1 (CT-02), quando `aurora-api` tiver corpo |
-| T-F-10 | Automação de CI no GitHub Actions (`.github/workflows/ci.yml`) disparada em `pull_request` para checagens estáticas (C-01..C-03, C-11), `pytest` e testes de container (`scripts/testes-container.sh`) |
+| T-F-10 | Automação de CI no GitHub Actions (`.github/workflows/ci.yml` + *reusable workflows* por camada: `hygiene.yml`, `quality.yml`, `security.yml`, `tests.yml` nas 4 camadas e `container.yml`) disparada em `pull_request` |
 
 ## Critério de pronto
 

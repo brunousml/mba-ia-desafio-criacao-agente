@@ -9,7 +9,7 @@ Este repositório contém o projeto **Residencial Aurora** (Desafio de Criação
 ## 1. Regras invioláveis
 
 1. **Nunca altere `dados/`**: os arquivos em `dados/` (`apartamentos.json`, `areas.json`, `reservas.json`, `visitantes.json`, `regulamento.md`) são somente leitura e representam o estado inicial exigido pelo avaliador.
-2. **Nunca versione segredos nem bancos locais**: `.env` e `var/` ficam fora do Git **e fora da imagem Docker** (`.dockerignore`; chave só em tempo de execução, nunca em `ARG`/`ENV`). Versione apenas `.env.example` (somente nomes das variáveis, sem valores).
+2. **Nunca versione segredos, bancos locais nem worktrees**: `.env`, `var/` e `.worktrees/` ficam fora do Git **e fora da imagem Docker** (`.dockerignore`; chave só em tempo de execução, nunca em `ARG`/`ENV`). Versione apenas `.env.example` (somente nomes das variáveis, sem valores).
 3. **Stack obrigatória**:
    - Python **3.12+** gerenciado com **`uv`** (`pyproject.toml` e `uv.lock` versionados).
    - **`google-adk`** na série 2, `>= 2.2.0`, com **versão exata fixada** (`==2.x.y`).
@@ -135,12 +135,20 @@ src/aurora/
   modelo.py                    # Re-export de compatibilidade da Onda 0
   cli.py                       # Re-export para pyproject.toml (aurora-api, aurora-restaurar)
 scripts/
+  ci/                          # Scripts de validação por camada (usados localmente e no CI)
+    all.sh                     # Orquestrador local (hygiene + quality + security + tests [--container])
+    hygiene.sh                 # Lockfile, C-01..C-03, C-11
+    quality.sh                 # Ruff, Mypy, Import Linter e cobertura de markers
+    security.sh                # pip-audit (+ gitleaks/trivy locais quando disponíveis)
+    tests.sh                   # Execução de pytest por camada (estatico, unit, integracao, api, all)
   devcontainer-*.sh            # Scripts do Dev Container
   avaliador.py                 # Validação dos 15 passos (--modo docker | --modo local)
   testes-container.sh          # Testes CT da imagem e do Compose
 Dockerfile                     # Imagem de execução da API (multi-stage, usuário não root)
 compose.yaml                   # Serviço api, volume aurora-var, porta 127.0.0.1:8000
-.dockerignore                  # .env, var/ e o que não vai para a imagem
+.dockerignore                  # .env, var/, .worktrees/ e o que não vai para a imagem
+.agents/skills/                # Skills do projeto para agentes (ex.: git-worktrees)
+.worktrees/                    # Git worktrees locais de desenvolvimento (fora do Git/Docker)
 deploy/k8s/                    # Manifests do Kubernetes (futuro)
 var/                           # Bancos SQLite do modo uv run (fora do Git)
 ```
@@ -153,10 +161,10 @@ var/                           # Bancos SQLite do modo uv run (fora do Git)
 - **Ignore `docs/v2/` na v1:** não leia nem consulte arquivos em `docs/v2/` durante o desenvolvimento da v1; essa pasta guarda apenas pendências e planejamento para a v2/produção, fora do escopo atual.
 - **Respeite os portões de onda:** não avance para uma onda dependente sem validar o critério de pronto da onda atual (em especial o spike da Onda 0).
 - **Itens `[spike]`:** tudo marcado com `[spike]` nos design docs é hipótese até ser validado empiricamente na versão fixada do ADK; ao confirmar, atualize o respectivo doc.
-- **Testes e validação com subagentes:** sempre execute os testes e validações relevantes usando subagentes dedicados (preferencialmente via `uv run` dentro do Dev Container ou ambiente Python 3.12+) após alterações.
-- **Code review obrigatório com subagente:** ao concluir qualquer desenvolvimento ou onda, sempre execute uma revisão de código (code review) com subagente independente antes de finalizar ou avançar para a próxima etapa.
-- **Uso de Git worktrees:** use sempre `git worktree` dedicada (com branch própria) durante o desenvolvimento de cada onda ou entrega, mantendo a branch base limpa.
+- **Testes e validação local com subagentes (obrigatório antes de revisão/PR):** antes de enviar código para code review ou abrir PR, execute as validações localmente via `scripts/ci/` (`./scripts/ci/all.sh` ou por camada: `hygiene.sh`, `quality.sh`, `security.sh`, `tests.sh`) usando subagentes dedicados (preferencialmente via `uv run` dentro do Dev Container ou ambiente Python 3.12+).
+- **Code review obrigatório com subagente:** ao concluir qualquer desenvolvimento ou onda — sempre após as validações locais passarem —, execute uma revisão de código (code review) com subagente independente antes de finalizar ou avançar para a próxima etapa.
+- **Uso de Git worktrees:** use sempre `git worktree` dedicada (com branch própria) durante o desenvolvimento de cada onda ou entrega, mantendo a branch base limpa. Toda worktree **deve ser criada em `.worktrees/<nome>` dentro do projeto** (siga a skill `git-worktrees` em `.agents/skills/git-worktrees/SKILL.md`). A pasta corrente, o `pytest`, o build Docker e qualquer script/checagem executada na raiz devem ignorar `.worktrees/`.
 - **Idioma:**
   - **Comunicação e documentação:** em português (PT-BR).
-  - **Código, ferramentas e contratos internos:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, tools, contratos internos, variáveis, tipos, testes, comentários, docstrings e logs internos.
+  - **Código, ferramentas, skills e contratos internos:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, tools, skills (`.agents/skills/`), contratos internos, variáveis, tipos, testes, comentários, docstrings e logs internos.
   - **Contrato externo do avaliador:** manter em português (PT-BR) apenas o que é exigido literalmente pelo enunciado/avaliador (rotas HTTP, chaves JSON serializadas da API via aliases/campos, arquivos somente leitura em `dados/`, comandos CLI previstos e interações/prompts voltados ao morador).

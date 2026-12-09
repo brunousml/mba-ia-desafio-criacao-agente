@@ -153,7 +153,9 @@ def test_u04_limits_and_unrelated_queries(
         assert search_use_case.execute(unrelated) is None
 
     # max_articles boundary checks
-    single = search_use_case.execute("Até que horas a piscina funciona aos domingos?", max_articles=1)
+    single = search_use_case.execute(
+        "Até que horas a piscina funciona aos domingos?", max_articles=1
+    )
     assert single is not None
     assert len(single.articles) == 1
     assert single.articles[0].number == 22

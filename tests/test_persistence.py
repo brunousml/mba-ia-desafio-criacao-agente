@@ -27,7 +27,7 @@ from aurora.infrastructure.persistence.seed_loader import JsonSeedDataSource
 
 @pytest.mark.integracao
 def test_i01_restore_idempotent_migrations_and_sessions_untouched(tmp_path: Path) -> None:
-    """I-01 (G3-01 to G3-03, G3-06): alembic_version present, idempotent restore, sessions untouched."""
+    """I-01 (G3-01..G3-03, G3-06): alembic_version present, idempotent restore, sessions intact."""
     condominio_db = tmp_path / "condominio.db"
     sessoes_db = tmp_path / "sessoes.db"
 
@@ -57,7 +57,7 @@ def test_i01_restore_idempotent_migrations_and_sessions_untouched(tmp_path: Path
         finally:
             conn.close()
 
-        # Mutate DB (insert extra reservation + issued code) and verify Initialize preserves it (G3-02).
+        # Mutate DB (extra reservation + issued code) and verify Initialize keeps it (G3-02).
         engine = create_sqlite_engine(condominio_db)
         try:
             with session_scope(engine, immediate=True) as session:
@@ -78,7 +78,7 @@ def test_i01_restore_idempotent_migrations_and_sessions_untouched(tmp_path: Path
         assert seeded_again is False
         assert any(r.code == "RSV-EXTRA1" for r in repo.list_active_reservations("102"))
 
-        # Restore twice (G3-03): reservations/visitors reset to dados/, issued codes preserved (G3-06).
+        # Restore twice (G3-03): data resets to dados/, issued codes preserved (G3-06).
         restore_uc = RestoreCondominiumData(repo, seed_source)
         restore_uc.execute()
         restore_uc.execute()
@@ -111,7 +111,7 @@ def test_i01_restore_idempotent_migrations_and_sessions_untouched(tmp_path: Path
 
 @pytest.mark.integracao
 def test_i03_partial_unique_index_enforces_single_active_reservation(tmp_db: Path) -> None:
-    """I-03 (G5-01, G5-05): second active reservation for same (area, date) fails; after cancel succeeds."""
+    """I-03 (G5-01, G5-05): duplicate active (area, date) fails; succeeds after cancel."""
     engine = create_sqlite_engine(tmp_db)
     try:
         with session_scope(engine, immediate=True) as session:
@@ -126,17 +126,16 @@ def test_i03_partial_unique_index_enforces_single_active_reservation(tmp_db: Pat
             )
 
         # Second active reservation on same (area, date) must fail with IntegrityError.
-        with pytest.raises(IntegrityError):
-            with session_scope(engine, immediate=True) as session:
-                session.add(
-                    ReservationModel(
-                        code="RSV-G50002",
-                        apartment="102",
-                        area="churrasqueira",
-                        date="2030-06-15",
-                        status="ativa",
-                    )
+        with pytest.raises(IntegrityError), session_scope(engine, immediate=True) as session:
+            session.add(
+                ReservationModel(
+                    code="RSV-G50002",
+                    apartment="102",
+                    area="churrasqueira",
+                    date="2030-06-15",
+                    status="ativa",
                 )
+            )
 
         # Cancelling the first frees the date (G5-05).
         with session_scope(engine, immediate=True) as session:
@@ -167,24 +166,25 @@ def test_foreign_keys_rollback_and_empty_db_file(tmp_db: Path, tmp_path: Path) -
     engine = create_sqlite_engine(tmp_db)
     try:
         # Unknown apartment must be rejected by PRAGMA foreign_keys = ON.
-        with pytest.raises(IntegrityError):
-            with session_scope(engine, immediate=True) as session:
-                session.add(
-                    ReservationModel(
-                        code="RSV-BADFK1",
-                        apartment="999",
-                        area="quadra",
-                        date="2030-07-01",
-                        status="ativa",
-                    )
+        with pytest.raises(IntegrityError), session_scope(engine, immediate=True) as session:
+            session.add(
+                ReservationModel(
+                    code="RSV-BADFK1",
+                    apartment="999",
+                    area="quadra",
+                    date="2030-07-01",
+                    status="ativa",
                 )
+            )
 
         # Exception inside session_scope rolls back earlier inserts in the same transaction.
-        with pytest.raises(RuntimeError, match="forced-rollback"):
-            with session_scope(engine, immediate=True) as session:
-                session.add(IssuedCodeModel(code="RSV-ROLL01"))
-                session.flush()
-                raise RuntimeError("forced-rollback")
+        with (
+            pytest.raises(RuntimeError, match="forced-rollback"),
+            session_scope(engine, immediate=True) as session,
+        ):
+            session.add(IssuedCodeModel(code="RSV-ROLL01"))
+            session.flush()
+            raise RuntimeError("forced-rollback")
 
         with session_scope(engine, immediate=False) as session:
             row = session.get(IssuedCodeModel, "RSV-ROLL01")
@@ -238,7 +238,8 @@ def test_c08_unique_index_and_alembic_version_in_sqlite_master(tmp_db: Path) -> 
         objects = {
             (row[0], row[1])
             for row in conn.execute(
-                "SELECT type, name FROM sqlite_master WHERE name IN ('ux_reserva_ativa', 'alembic_version')"
+                "SELECT type, name FROM sqlite_master "
+                "WHERE name IN ('ux_reserva_ativa', 'alembic_version')"
             ).fetchall()
         }
     finally:
@@ -261,15 +262,15 @@ def test_clean_architecture_layer_boundaries() -> None:
                 for alias in node.names:
                     top = alias.name.split(".")[0]
                     assert top not in forbidden_frameworks, f"{py_file} imports {alias.name}"
-                    assert not alias.name.startswith(("aurora.infrastructure", "aurora.interfaces", "aurora.application")), (
-                        f"{py_file} violates domain boundary by importing {alias.name}"
-                    )
+                    assert not alias.name.startswith(
+                        ("aurora.infrastructure", "aurora.interfaces", "aurora.application")
+                    ), f"{py_file} violates domain boundary by importing {alias.name}"
             elif isinstance(node, ast.ImportFrom) and node.module:
                 top = node.module.split(".")[0]
                 assert top not in forbidden_frameworks, f"{py_file} imports {node.module}"
-                assert not node.module.startswith(("aurora.infrastructure", "aurora.interfaces", "aurora.application")), (
-                    f"{py_file} violates domain boundary by importing {node.module}"
-                )
+                assert not node.module.startswith(
+                    ("aurora.infrastructure", "aurora.interfaces", "aurora.application")
+                ), f"{py_file} violates domain boundary by importing {node.module}"
 
     for py_file in (src_root / "application").rglob("*.py"):
         tree = ast.parse(py_file.read_text(encoding="utf-8"))
@@ -278,12 +279,12 @@ def test_clean_architecture_layer_boundaries() -> None:
                 for alias in node.names:
                     top = alias.name.split(".")[0]
                     assert top not in forbidden_frameworks, f"{py_file} imports {alias.name}"
-                    assert not alias.name.startswith(("aurora.infrastructure", "aurora.interfaces", "aurora.application")), (
-                        f"{py_file} violates domain boundary by importing {alias.name}"
-                    )
-                    assert not alias.name.startswith(("aurora.infrastructure", "aurora.interfaces")), (
-                        f"{py_file} violates application boundary by importing {alias.name}"
-                    )
+                    assert not alias.name.startswith(
+                        ("aurora.infrastructure", "aurora.interfaces", "aurora.application")
+                    ), f"{py_file} violates domain boundary by importing {alias.name}"
+                    assert not alias.name.startswith(
+                        ("aurora.infrastructure", "aurora.interfaces")
+                    ), f"{py_file} violates application boundary by importing {alias.name}"
             elif isinstance(node, ast.ImportFrom) and node.module:
                 top = node.module.split(".")[0]
                 assert top not in forbidden_frameworks, f"{py_file} imports {node.module}"

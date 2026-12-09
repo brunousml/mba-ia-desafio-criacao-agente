@@ -205,8 +205,7 @@ def _compute_idf(doc_tokens_list: list[set[str]]) -> dict[str, float]:
     for doc_tokens in doc_tokens_list:
         df.update(doc_tokens)
     return {
-        term: math.log(1.0 + (num_docs - freq + 0.5) / (freq + 0.5))
-        for term, freq in df.items()
+        term: math.log(1.0 + (num_docs - freq + 0.5) / (freq + 0.5)) for term, freq in df.items()
     }
 
 

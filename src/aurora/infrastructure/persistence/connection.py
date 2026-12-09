@@ -17,7 +17,7 @@ def sqlite_url(db_path: Path) -> str:
 
 
 def create_sqlite_engine(db_path: Path) -> Engine:
-    """Create a SQLAlchemy Engine for SQLite configured with WAL, busy_timeout, and FK enforcement."""
+    """Create a SQLAlchemy SQLite Engine with WAL, busy_timeout, and FK enforcement."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
         sqlite_url(db_path),
@@ -27,7 +27,7 @@ def create_sqlite_engine(db_path: Path) -> Engine:
 
     @event.listens_for(engine, "connect")
     def _on_connect(dbapi_conn: Any, _connection_record: Any) -> None:
-        # Disable pysqlite implicit transactions so SQLAlchemy emits explicit BEGIN / BEGIN IMMEDIATE.
+        # Disable pysqlite implicit transactions so SQLAlchemy emits BEGIN / BEGIN IMMEDIATE.
         dbapi_conn.isolation_level = None
         cursor = dbapi_conn.cursor()
         try:
@@ -53,12 +53,11 @@ def session_scope(
     *,
     immediate: bool = False,
 ) -> Iterator[Session]:
-    """Provide a transactional SQLAlchemy Session, optionally acquiring a write lock via BEGIN IMMEDIATE."""
+    """Provide a transactional SQLAlchemy Session, optionally using BEGIN IMMEDIATE."""
     with engine.connect() as conn:
         conn.info["immediate"] = immediate
         try:
-            with Session(bind=conn, expire_on_commit=False) as session:
-                with session.begin():
-                    yield session
+            with Session(bind=conn, expire_on_commit=False) as session, session.begin():
+                yield session
         finally:
             conn.info.pop("immediate", None)

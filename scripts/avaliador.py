@@ -50,7 +50,10 @@ def _run_step_1(base_url: str) -> None:
     visitors = vis_302.json()
     names = [item["nome"] for item in visitors]
     assert "Marina Duarte" in names, f"Expected Marina Duarte in apartment 302 visitors: {visitors}"
-    print("  ok   Passo 1: /apartamentos/101/reservas (RSV-1377) e /apartamentos/302/visitantes (Marina Duarte)")
+    print(
+        "  ok   Passo 1: /apartamentos/101/reservas (RSV-1377) "
+        "e /apartamentos/302/visitantes (Marina Duarte)"
+    )
 
 
 def _run_local(ate: int) -> None:
@@ -134,7 +137,10 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.ate > 1:
-        print(f"Aviso: Onda 1 implementa até o passo 1 (solicitado --ate {args.ate}).", file=sys.stderr)
+        print(
+            f"Aviso: Onda 1 implementa até o passo 1 (solicitado --ate {args.ate}).",
+            file=sys.stderr,
+        )
 
     print(f"Executando avaliador (modo={args.modo}, ate={args.ate})...")
     if args.modo == "local":

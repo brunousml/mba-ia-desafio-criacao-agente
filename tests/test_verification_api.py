@@ -16,7 +16,7 @@ pytestmark = pytest.mark.api
 def test_a11_verificacao_saude_e_rotas_diretas(
     api_client: tuple[TestClient, Path, Path],
 ) -> None:
-    """A-11: /saude, /apartamentos/{n}/reservas, /apartamentos/{n}/visitantes read SQLite directly."""
+    """A-11: /saude, /apartamentos/{n}/reservas and /visitantes read SQLite directly."""
     client, condominio_db, _sessoes_db = api_client
 
     health = client.get("/saude")
@@ -25,15 +25,11 @@ def test_a11_verificacao_saude_e_rotas_diretas(
 
     res_101 = client.get("/apartamentos/101/reservas")
     assert res_101.status_code == 200
-    assert res_101.json() == [
-        {"codigo": "RSV-1377", "area": "quadra", "data": "2030-03-09"}
-    ]
+    assert res_101.json() == [{"codigo": "RSV-1377", "area": "quadra", "data": "2030-03-09"}]
 
     vis_302 = client.get("/apartamentos/302/visitantes")
     assert vis_302.status_code == 200
-    assert vis_302.json() == [
-        {"nome": "Marina Duarte", "data": "2030-03-16"}
-    ]
+    assert vis_302.json() == [{"nome": "Marina Duarte", "data": "2030-03-16"}]
 
     # Insert an earlier active reservation and a cancelled one directly in SQLite (R7-06).
     conn = sqlite3.connect(str(condominio_db))

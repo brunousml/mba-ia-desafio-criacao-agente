@@ -38,8 +38,7 @@ def get_apartment_reservations(
     use_case: ListApartmentReservations = request.app.state.list_apartment_reservations
     reservations = use_case.execute(apartment)
     return [
-        ReservationResponse(code=res.code, area=res.area, date=res.date)
-        for res in reservations
+        ReservationResponse(code=res.code, area=res.area, date=res.date) for res in reservations
     ]
 
 
@@ -55,7 +54,4 @@ def get_apartment_visitors(
     """Read authorized visitors for an apartment directly from SQLite (R7-06)."""
     use_case: ListApartmentVisitors = request.app.state.list_apartment_visitors
     visitors = use_case.execute(apartment)
-    return [
-        VisitorResponse(name=vis.name, date=vis.date)
-        for vis in visitors
-    ]
+    return [VisitorResponse(name=vis.name, date=vis.date) for vis in visitors]

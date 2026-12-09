@@ -2,6 +2,8 @@
 
 from aurora.infrastructure.llm.factory import (
     DEFAULT_RETRY_OPTIONS as RETRY_OPTIONS_PADRAO,
+)
+from aurora.infrastructure.llm.factory import (
     create_model as criar_modelo,
 )
 
