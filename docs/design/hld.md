@@ -586,14 +586,14 @@ O ADK 2.2.0 emite spans de OpenTelemetry (`invocation`, `call_llm`, `generate_co
 
 | # | Risco | Impacto | Probabilidade | Mitigação |
 | --- | --- | --- | --- | --- |
-| R1 | **Retomada da confirmação falha em silêncio**: a rota aceita, nada executa. Depende de versão do ADK, topologia, bloqueios de transferência, retomada do `App` e serviço de sessão | Alto: derruba G1 e 5 passos do avaliador | Alta | Spike de 1 dia antes de qualquer outra coisa, sempre com SQLite e com reinício; planos B (tudo por transferência) e C (confirmação em duas fases própria) |
-| R2 | **`AgentTool` vaza eventos internos** para a sessão do morador | Médio: enfraquece a G4 | Média | Busca restrita a um capítulo como segunda camada; detector de vazamento no script compara artigo a artigo |
+| R1 | **Retomada da confirmação falha em silêncio**: a rota aceita, nada executa. Depende de versão do ADK, topologia, bloqueios de transferência, retomada do `App` e serviço de sessão | Alto: derruba G1 e 5 passos do avaliador | Baixa *(mitigado no spike)* | **Go em C4** (`google-adk[db]==2.2.0`, `disallow_transfer_*=False`, `resumability_config=None`, `require_confirmation`): 24/24 em S-1 a S-8 com Gemini ([resultados.md](spike/resultados.md)). Residual de S-10 coberto por `verificar_retomada` |
+| R2 | **`AgentTool` vaza eventos internos** para a sessão do morador | Médio: enfraquece a G4 | Baixa *(validado em S-7)* | Validado em S-7 (3/3 com Gemini) sem eventos internos/isca na sessão do pai; busca restrita a 1 capítulo + detector de vazamento no script como segunda camada |
 | R3 | **Modelo repete dado sensível** (por exemplo, "302") na resposta | Alto: reprova os passos 3, 4 e 10 | Baixa | Tools nunca devolvem esses dados, então o modelo não tem de onde tirar; instruções como reforço; script confere respostas e eventos |
-| R4 | **`database is locked`** no SQLite de sessões durante a disputa | Alto: vira 500 no passo 14 | Média | WAL via `sqlite3` antes de abrir + `connect_args={"timeout": 5}` no `DatabaseSessionService` (confirmado em S-8) |
-| R5 | **Rate limit do free tier** durante o fluxo do avaliador | Médio: respostas lentas ou 503 | Média | Modelo Flash-Lite, retry com backoff no cliente, conferir limites antes da rodada final |
+| R4 | **`database is locked`** no SQLite de sessões durante a disputa | Alto: vira 500 no passo 14 | Baixa *(validado em S-8)* | WAL via `sqlite3` antes de abrir + `connect_args={"timeout": 5}` no `DatabaseSessionService` (confirmado em S-8, 3/3 com Gemini) |
+| R5 | **Rate limit do free tier** durante o fluxo do avaliador | Médio: respostas lentas ou 503 | Média | Modelo Flash-Lite (`gemini-3.1-flash-lite-preview`), retry com backoff no cliente (`HttpRetryOptions`), conferir limites antes da rodada final |
 | R6 | **Modelo erra transferência ou tool calling** com redação diferente da esperada | Médio: passo fica sem efeito | Média | Descrições de tool precisas, `--variante` no script com redações alternativas, subir para o próximo Flash-Lite se necessário |
-| R7 | **Indisponibilidade da Gemini API** | Alto enquanto durar | Baixa | Sem fallback automático no escopo; resposta `503` clara em vez de 500. Ollama só para desenvolvimento |
-| R8 | **Pendência criada antes do reinício não retoma** | Alto: G1 + G3 | Média | Cenário S-3 obrigatório no spike |
+| R7 | **Indisponibilidade da Gemini API** | Alto enquanto durar | Baixa | Sem fallback automático no escopo; exceções (`APIError`, `ClientError`, `ServerError`) mapeadas para `503` claro em vez de `500`. Ollama só para desenvolvimento |
+| R8 | **Pendência criada antes do reinício não retoma** | Alto: G1 + G3 | Baixa *(validado em S-3)* | Validado em S-3 (3/3 com Gemini) após recriar `DatabaseSessionService`/`App`/`Runner` |
 | R9 | **Restauração com a API rodando** deixa sessões citando reservas que não existem mais | Baixo | Baixa | Transação única na restauração; README recomenda restaurar com a API parada |
 | R10 | **Upgrade do ADK quebra a confirmação** | Alto | Média ao atualizar | Versão exata fixada no `pyproject.toml` e no `uv.lock`; atualizar só rodando o script completo |
 | R11 | **Encerramento corta uma execução no meio** (`SIGKILL` 10 s depois do `docker stop`) | Médio: eventos pela metade na sessão | Média | `stop_grace_period: 60s` no Compose e `terminationGracePeriodSeconds: 60` no Kubernetes; uvicorn espera as requisições em andamento no `SIGTERM` |
@@ -611,13 +611,13 @@ As decisões abaixo já foram tomadas no plano (08/12) ou estão pendentes do sp
 | --- | --- | --- | --- |
 | 001 | SQLite em dois arquivos (condomínio e sessões), modo WAL, num volume persistente do container (sem serviço de banco externo) | Aceita (revisada em 09/12) | Plano, [02](02-g3-persistencia.md) |
 | 002 | Exclusividade de reserva via índice único parcial + `BEGIN IMMEDIATE` | Aceita | [03](03-g5-exclusividade.md) |
-| 003 | Topologia mista: reservas e visitantes por transferência, regulamento como `AgentTool` | Aceita, sujeita ao spike | Plano, [07](07-r1-agentes.md) |
+| 003 | Topologia mista: reservas e visitantes por transferência (sem `disallow_transfer_*`), regulamento como `AgentTool` | Aceita (confirmada no spike — C4) | Plano, [07](07-r1-agentes.md), [resultados.md](spike/resultados.md) |
 | 004 | Pendências de confirmação calculadas dos eventos da sessão, sem tabela própria | Aceita (confirmada no spike) | [06](06-g1-confirmacao.md) |
 | 005 | Apartamento só no state da sessão; nenhuma tool recebe apartamento; `user_id` fixo | Aceita | [05](05-g2-sessao-apartamento.md), [08](08-r7-api.md) |
 | 006 | Busca no regulamento por palavras, capítulo antes de artigo, sem embeddings | Aceita | [04](04-g4-regulamento.md) |
 | 007 | Restauração mantém as sessões e os códigos emitidos | Aceita | Plano |
 | 008 | Modelo escolhido por `.env`: Gemini Flash-Lite com free tier por padrão; Ollama via `LiteLlm` para desenvolvimento | Aceita | Plano, [00](00-fundacao.md) |
-| 009 | Versão exata do ADK | Pendente do spike | [01](01-spike-confirmacao.md) |
+| 009 | Versão exata do ADK: `google-adk[db]==2.2.0` (`sqlalchemy[asyncio]` + `aiosqlite` + `greenlet`) | Aceita (confirmada no spike) | [01](01-spike-confirmacao.md), [resultados.md](spike/resultados.md) |
 | 010 | Um processo e um worker por container, uma réplica; travas por sessão em memória | Aceita (revisada em 09/12) | [08](08-r7-api.md) |
 | 011 | Execução em containers: imagem Docker única, Docker Compose local como caminho oficial, Kubernetes como alvo futuro (uma réplica até trocar SQLite e travas) | Aceita (09/12) | Este HLD §2 e §7, [00](00-fundacao.md) |
 
@@ -625,7 +625,7 @@ As decisões abaixo já foram tomadas no plano (08/12) ou estão pendentes do sp
 
 ## 12. Pontos em aberto
 
-- Confirmação final em B5 com Gemini (`spike/rodar_real.py --provider gemini --repeticoes 3`), após configurar `GOOGLE_API_KEY` em `.env`.
-- ID exato do Gemini Flash-Lite no AI Studio, limites atuais do free tier e medição de latência real com Gemini (para atualizar a meta proposta da seção 1).
+- Conferir limites ativos do free tier do `gemini-3.1-flash-lite-preview` no AI Studio antes da rodada E2E completa dos 15 passos (ID do modelo e latência real — 0,91 s a 2,59 s, média 1,73 s — já confirmados no spike em 09/12/2026).
 - Data-limite de entrega.
-- Manifests do Kubernetes (`deploy/k8s/`): cluster-alvo, classe de armazenamento do PVC e Ingress ficam para depois da entrega.
+
+*(Itens fora do escopo da v1, como Kubernetes `deploy/k8s/`, rate limiting de entrada e pentest, foram movidos para o planejamento da v2.)*

@@ -117,6 +117,7 @@ var/                   # bancos SQLite do modo uv run (fora do Git)
 ## 4. Convenções para agentes
 
 - **Leia antes de codar:** confira o design doc e o guia de testes da onda correspondente antes de propor ou editar código.
+- **Ignore `docs/v2/` na v1:** não leia nem consulte arquivos em `docs/v2/` durante o desenvolvimento da v1; essa pasta guarda apenas pendências e planejamento para a v2/produção, fora do escopo atual.
 - **Respeite os portões de onda:** não avance para uma onda dependente sem validar o critério de pronto da onda atual (em especial o spike da Onda 0).
 - **Itens `[spike]`:** tudo marcado com `[spike]` nos design docs é hipótese até ser validado empiricamente na versão fixada do ADK; ao confirmar, atualize o respectivo doc.
 - **Testes e validação:** sempre rode os testes relevantes (preferencialmente via `uv run` dentro do Dev Container ou ambiente Python 3.12+) após alterações.
