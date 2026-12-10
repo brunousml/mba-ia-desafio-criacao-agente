@@ -14,7 +14,7 @@ This repository contains the **Residencial Aurora** project (Agent Creation Chal
    - Python **3.12+** managed with **`uv`** (`pyproject.toml` and `uv.lock` versioned).
    - **`google-adk`** on the 2.x series, `>= 2.2.0`, with an **exact pinned version** (`==2.x.y`).
    - Gemini models via Google AI Studio (with optional Ollama support via `LiteLlm` controlled by `.env`).
-   - **Container execution**: single Docker image (`Dockerfile` at the root) and `compose.yaml` as the official way to run the API locally; Kubernetes is the future target using the same image. Therefore, the image follows the twelve-factor model (environment-based config, state only in `/app/var` on a volume, logs to `stdout`, graceful shutdown on `SIGTERM`) and runs **one replica, one process** while the database is SQLite and per-session locks are in memory.
+   - **Container execution**: single Docker image (`Dockerfile` at the root) and `docker-compose.yaml` as the official way to run the API locally; Kubernetes is the future target using the same image. Therefore, the image follows the twelve-factor model (environment-based config, state only in `/app/var` on a volume, logs to `stdout`, graceful shutdown on `SIGTERM`) and runs **one replica, one process** while the database is SQLite and per-session locks are in memory.
 4. **All 5 guarantees must be enforced in code (never only in prompts)**:
    - **G1 (Confirmation):** actions with a fee (`taxa > 0`) or access authorization (visitors) remain pending until answered at `POST /sessoes/{session_id}/confirmacoes`. Resubmission or a nonexistent `id` returns `409`. Actions without a fee/access grant (e.g., court with fee `0`, cancellation) do not ask for confirmation.
    - **G2 (Per-apartment isolation):** the apartment is fixed at session creation (`POST /sessoes`) and read by tools exclusively from session `state`. No tool may accept an apartment chosen by the model without validating it against the session, nor leak data from other apartments in responses or events.
@@ -26,7 +26,7 @@ This repository contains the **Residencial Aurora** project (Agent Creation Chal
 
 ## 2. Environment and Execution
 
-The project includes a Dev Container in `.devcontainer/` (Python 3.12, `uv`, `sqlite3`, `jq`, ports `8000` and `8001`, and `host.docker.internal` for Ollama on the host). The Dev Container is the **development environment**; the API **runtime image** is separate, defined by the root `Dockerfile` and started via `compose.yaml`.
+The project includes a Dev Container in `.devcontainer/` (Python 3.12, `uv`, `sqlite3`, `jq`, ports `8000` and `8001`, and `host.docker.internal` for Ollama on the host). The Dev Container is the **development environment**; the API **runtime image** is separate, defined by the root `Dockerfile` and started via `docker-compose.yaml`.
 
 ```bash
 # Start the Dev Container (builds the image and runs `uv sync` when `pyproject.toml` exists)

@@ -70,7 +70,7 @@ O enunciado diz que a armadilha mais cara é silenciosa: a rota aceita a respost
 4. **API e script do avaliador (dia 4).** As cinco rotas do contrato com os status 201, 404 e 409, eventos completos, e um script que reproduz os 15 passos, incluindo os dois `curl` simultâneos do passo 14 e o reinício do passo 13.
 5. **README e revisão (dia 5).** Seções Arquitetura, Garantias (arquivo e trecho reais) e Como rodar (com `docker compose`), substituindo o enunciado. Revisão contra os critérios de aceite, e tudo na `main`.
 
-O empacotamento (`Dockerfile`, `compose.yaml`, `.dockerignore`) entra no dia 1 junto com o setup e passa a ser o jeito de subir a API a partir do dia 2.
+O empacotamento (`Dockerfile`, `../../docker-compose.yaml`, `.dockerignore`) entra no dia 1 junto com o setup e passa a ser o jeito de subir a API a partir do dia 2.
 
 Estimativa nova: cerca de 1 semana de trabalho focado, contra as 3 semanas da tabela, porque não há infraestrutura pesada: o banco é SQLite dentro do volume, e o container é um só (sem serviço de banco, fila ou cache). O empacotamento em Docker soma pouco (meio dia); os manifests do Kubernetes ficam para depois da entrega. A incerteza está quase toda no spike da confirmação. Se ele passar de 1 dia, o prazo estoura, e vale conferir a topologia antes de insistir.
 
@@ -99,7 +99,7 @@ Estimativa nova: cerca de 1 semana de trabalho focado, contra as 3 semanas da ta
 - [ ] Garantia 5: duas aprovações simultâneas respondem 200 e somam uma reserva
 - [ ] Rotas do contrato com os status certos
 - [ ] README com Arquitetura, Garantias (arquivos e trechos que existem) e Como rodar, comando de subida e de restauração (`docker compose up` e `docker compose run --rm api aurora-restaurar`)
-- [ ] `Dockerfile`, `compose.yaml` e `.dockerignore` versionados; imagem sem `.env` nem `var/`
+- [ ] `Dockerfile`, `../../docker-compose.yaml` e `.dockerignore` versionados; imagem sem `.env` nem `var/`
 
 ## Decisões fechadas (grill-me, 08/12)
 

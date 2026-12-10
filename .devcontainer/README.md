@@ -1,6 +1,6 @@
 # Dev Container — Residencial Aurora
 
-Ambiente de **desenvolvimento** do projeto: Python 3.12, `uv`, `sqlite3`, `jq`, `ripgrep`, Claude Code (`claude`) e Antigravity CLI (`agy`). A imagem de **execução** da API é outra (`Dockerfile` e `compose.yaml` na raiz).
+Ambiente de **desenvolvimento** do projeto: Python 3.12, `uv`, `sqlite3`, `jq`, `ripgrep`, Claude Code (`claude`) e Antigravity CLI (`agy`). A imagem de **execução** da API é outra (`Dockerfile` e `../docker-compose.yaml` na raiz).
 
 Rode os comandos abaixo **a partir da raiz do repositório, no host**. O container se chama `aurora-devcontainer` e monta o repositório em `/workspace`.
 

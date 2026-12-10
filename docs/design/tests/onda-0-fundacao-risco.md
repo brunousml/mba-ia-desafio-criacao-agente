@@ -38,7 +38,7 @@ A ordem é: ler o código do ADK, varrer as combinações com o modelo falso (de
 | C-02 | `dados/` intacto | `git diff --exit-code be87e1d -- dados/` sai com 0 |
 | C-03 | Nada sensível versionado | `git ls-files` sem `.env` e sem `var/`; nenhum `AIza` nos arquivos versionados |
 | U-01 | Configuração | `LLM_PROVIDER=xyz` e `gemini` sem chave falham com mensagem clara antes de aceitar requisições |
-| C-11 | Empacotamento | `.dockerignore` com `.env` e `var/`; `compose.yaml` com porta em `127.0.0.1`, volume nomeado em `/app/var`, um serviço da API, `stop_grace_period` ≥ 60 s; `Dockerfile` sem chave e com `USER` não root |
+| C-11 | Empacotamento | `.dockerignore` com `.env` e `var/`; `../../../docker-compose.yaml` com porta em `127.0.0.1`, volume nomeado em `/app/var`, um serviço da API, `stop_grace_period` ≥ 60 s; `Dockerfile` sem chave e com `USER` não root |
 
 Estes cinco entram em `tests/` e passam a rodar em todas as ondas.
 

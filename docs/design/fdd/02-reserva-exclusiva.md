@@ -283,7 +283,7 @@ Compatibilidade: container Linux com o banco num volume nomeado do Docker (ou, f
 | Texto da mensagem de `IntegrityError` muda entre versões do SQLite | Disputa vira `500` | Checagem pelo `sqlite_errorname` + teste que força a violação; o teste quebra se o texto mudar |
 | Tool síncrona esperando lock bloqueia o loop de eventos | Até 5 s de latência para todas as sessões | Só acontece com outro processo segurando o lock (restauração); README recomenda restaurar com a API parada |
 | Morador ganha pendência e perde a disputa na aprovação | Experiência ruim, mas correta | Mensagem clara; fora do escopo bloquear a data na pendência |
-| Banco em pasta sincronizada, de rede ou bind mount do host | WAL inativo, locks imprevisíveis | Volume nomeado no `compose.yaml` (nunca `./var`); PVC em disco de bloco no Kubernetes; log `db.wal_disabled` na subida |
+| Banco em pasta sincronizada, de rede ou bind mount do host | WAL inativo, locks imprevisíveis | Volume nomeado no `../../../docker-compose.yaml` (nunca `./var`); PVC em disco de bloco no Kubernetes; log `db.wal_disabled` na subida |
 
 ## 12. Anexos e referências
 
