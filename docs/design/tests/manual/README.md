@@ -11,7 +11,7 @@ As tools ainda não têm rota HTTP (agentes na Onda 3, API de conversa na Onda 4
 
 ## Preparação
 
-Exige código com a Onda 2 (`f1459bf` ou posterior). Antes disso o `run_tool.py` falha com `ImportError`; confira com `git log`.
+Exige código com a Onda 2 (`6b63aaa` na `main` ou posterior). Antes disso o `run_tool.py` falha com `ImportError`; confira com `git log`.
 
 Rode na raiz do projeto, no Dev Container. Repita os `export` e a função em **cada terminal**.
 

@@ -39,18 +39,18 @@ Index("ux_active_reservation", "area", "date", unique=True, sqlite_where=text("s
 ### Gravação (`src/aurora/infrastructure/persistence/repository.py`)
 
 ```python
-def create_reservation(db_path: Path, apartment: str, area: str, date: str) -> ReservationRecord | Unavailable:
-    with session_scope(db_path, immediate=True) as session:   # BEGIN IMMEDIATE
-        code = _issue_code(session)                           # insere em issued_codes, tenta de novo se colidir
+def create_reservation(self, apartment: str, area: str, date: str) -> Reservation | Unavailable:
+    with session_scope(self._get_engine(), immediate=True) as session:  # BEGIN IMMEDIATE
+        code = self._issue_code(session)                                # gera RSV-XXXXXX, insere em issued_codes com retry em colisão
         try:
-            session.add(Reservation(code=code, apartment=apartment, area=area, date=date, status="active"))
+            session.add(ReservationModel(code=code, apartment=apartment, area=area, date=date, status="active"))
             session.flush()
         except IntegrityError as exc:
-            if "reservations.area, reservations.date" not in str(exc.orig):
-                raise                                         # outra violação é bug, não disputa
+            if not _is_active_reservation_conflict(exc):
+                raise                                              # outra violação é bug, não disputa
             session.rollback()
             return Unavailable()
-    return ReservationRecord(code=code, area=area, date=date)
+    return Reservation(code=code, apartment=apartment, area=area, date=date, status="active")
 ```
 
 - `BEGIN IMMEDIATE`: o lock de escrita é pego no início da transação (SQL puro necessário no SQLite). A segunda gravação espera (`busy_timeout`) em vez de receber `SQLITE_BUSY` ao tentar promover um lock de leitura. Quando entra, o índice recusa.
@@ -78,8 +78,8 @@ O filtro por apartamento é a Garantia 2 ([05](05-g2-sessao-apartamento.md)); `r
 | ID | Onda | Tarefa |
 | --- | --- | --- |
 | T-G5-01 | 1 | Índice único parcial no esquema (junto com T-G3-02) |
-| T-G5-02 | 2 | `criar_reserva`, `cancelar_reserva`, `area_livre`, `_emitir_codigo` no repositório |
-| T-G5-03 | 2 | Teste do repositório: duas threads gravando a mesma área e data → uma `Reserva`, uma `Indisponivel`, uma linha ativa |
+| T-G5-02 | 2 | `create_reservation`, `cancel_reservation`, `is_area_available`, `_issue_code` no repositório |
+| T-G5-03 | 2 | Teste do repositório: duas threads gravando a mesma área e data → uma `Reservation`, uma `Unavailable`, uma linha ativa |
 | T-G5-04 | 4 | Passo 14 no script: duas sessões, duas pendências, duas aprovações com `asyncio.gather`, dois `200`, soma = 1 |
 
 ## Critério de pronto

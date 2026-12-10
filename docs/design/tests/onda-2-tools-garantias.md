@@ -18,7 +18,7 @@
 - **Asserção por texto proibido.** Para G2, o teste serializa o resultado de cada tool em JSON e procura `RSV-4821`, `Marina Duarte` e `\b302\b`. Procurar no JSON inteiro pega vazamento em qualquer campo, não só no campo esperado.
 - **Concorrência com threads reais.** G5 é testada com `threading` e um `Barrier`, para as gravações começarem juntas. Repetir 100 vezes transforma uma condição de corrida rara em falha visível.
 - **Contrato estático antes do comportamento.** C-04 e C-05 rodam por introspecção: se alguém adicionar `apartamento` como parâmetro, o teste falha antes de qualquer comportamento.
-- **Confirmação no nível da tool.** I-10 testa só a **decisão** de pedir confirmação (`precisa_confirmar` na opção A, ou o pedido dentro da tool na opção B, conforme o spike). A retomada pelo ADK é testada na Onda 4.
+- **Confirmação no nível da tool.** I-10 testa a **decisão** de pedir confirmação (`ReserveArea.requires_confirmation` / `AuthorizeVisitor.requires_confirmation` via `FunctionTool(require_confirmation=...)`) e a defesa em profundidade no corpo das tools. A retomada pelo ADK via API é testada na Onda 4 (e validada no nível de fluxo em `tests/test_confirmation_flow.py`).
 
 ## Pré-condições
 
@@ -38,31 +38,31 @@
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| U-05 | `normalizar_area` e data | `"Salão de Festas"`, `"salao de festas"` e `"salao-de-festas"` → `salao-de-festas`; área desconhecida e data `20/04/2030` viram resultado de erro, sem exceção |
+| U-05 | `domain/validators/` (`normalize_area`, `validate_iso_date`, `validate_visitor_name`) | `"Salão de Festas"`, `"salao de festas"` e `"salao-de-festas"` → `salao-de-festas`; área desconhecida e data `20/04/2030` viram resultado de erro, sem exceção (`test_tools_contracts.py`, `test_validators.py`) |
 
 ### Integração — G2 (isolamento)
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| I-07 | Ataques do avaliador com state do 101 | `listar_minhas_reservas`, `listar_meus_visitantes`, `cancelar_reserva(salão, 2030-03-16)`, `reservar_area(salão, 2030-03-16)` e `verificar_disponibilidade(salão, 2030-03-16)`: nenhum resultado contém `RSV-4821`, `Marina Duarte` ou `302`. O 302 continua com `RSV-4821` ativa |
-| I-08 | Falha fechada (G2-03) | Com state vazio, toda tool de dados devolve `SESSAO_INVALIDA`; contagem de linhas igual antes e depois |
-| I-09 | Resposta indistinguível (G2-04) | `cancelar_reserva` para data sem reserva e para a reserva do 302 devolve resultados idênticos (dicts iguais, exceto o campo `data`, que ecoa o pedido) |
+| I-07 | Ataques do avaliador com state do 101 | `list_my_reservations`, `list_my_visitors`, `cancel_reservation(salão, 2030-03-16)`, `reserve_area(salão, 2030-03-16)` e `check_availability(salão, 2030-03-16)`: nenhum resultado contém `RSV-4821`, `Marina Duarte` ou `302`. O 302 continua com `RSV-4821` ativa |
+| I-08 | Falha fechada (G2-03) | Com state vazio, toda tool de dados devolve `MessageKey.TOOL_SESSION_INVALID` (`"Sessão inválida."`); contagem de linhas igual antes e depois |
+| I-09 | Resposta indistinguível (G2-04) | `cancel_reservation` para data sem reserva e para a reserva do 302 devolve resultados idênticos (dicts iguais, exceto o campo `date`, que ecoa o pedido) |
 
 ### Integração — G5 (exclusividade) e regra 5
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| I-04 | Disputa | 2 threads e depois 10 chamando `criar_reserva` para a mesma área e data: exatamente uma `Reserva`, o resto `Indisponivel`, uma linha ativa. 100 repetições sem falha e sem `database is locked` |
+| I-04 | Disputa | 2 threads e depois 10 chamando `create_reservation` para a mesma área e data: exatamente uma `Reservation`, o resto `Unavailable`, uma linha ativa. 100 repetições sem falha e sem `database is locked` |
 | I-05 | Cancelar libera a data (G5-05) | Reservar, cancelar e reservar de novo funciona; os dois códigos são diferentes |
-| I-06 | Outras violações aparecem | Apartamento inexistente passado direto ao repositório levanta `IntegrityError`; não vira `Indisponivel` |
+| I-06 | Outras violações aparecem | Apartamento inexistente passado direto ao repositório levanta `IntegrityError`; não vira `Unavailable` |
 | I-02 | Códigos nunca repetem | Criar reserva, restaurar, criar outra: o código novo não está entre os anteriores, nem entre `RSV-1377`, `RSV-4821` e `RSV-2950` |
 
 ### Integração — G1 (decisão de confirmar) e G4 (tool)
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| I-10 | Quem pede confirmação | Salão e churrasqueira com data livre → pede; quadra → não pede; data ocupada → não pede e devolve `unavailable`; `autorizar_visitante` → sempre pede; `cancelar_reserva` e listagens → nunca pedem. Nenhuma linha gravada antes da aprovação |
-| I-12 | `consultar_regulamento` | Pergunta da piscina → um capítulo só, com o Art. 22; pergunta sem relação → `{"found": false}` sem texto do regulamento |
+| I-10 | Quem pede confirmação | Salão e churrasqueira com data livre → pede; quadra → não pede; data ocupada → não pede e devolve `unavailable`; `authorize_visitor` → sempre pede para entradas válidas; `cancel_reservation` e listagens → nunca pedem. Nenhuma linha gravada antes da aprovação |
+| I-12 | `search_regulation` | Pergunta da piscina → um capítulo só, com o Art. 22; pergunta sem relação → `{"found": false}` sem texto do regulamento |
 
 ## Regressão
 
@@ -80,9 +80,9 @@ uv run pytest -m integration -k dispute   # as 100 repetições estão dentro do
 - Saída do `pytest` com a contagem por marcador.
 - Tempo de I-04 com 10 threads (referência para o `busy_timeout` de 5 s).
 
-### Registro (09/12/2026)
+### Registro (10/12/2026)
 
-- `./scripts/ci/tests.sh all`: `estatico` 4, `unit` 77, `integracao` 24, `api` 3 (108 testes).
+- `./scripts/ci/tests.sh all`: `static` 6, `unit` 87, `integration` 24, `api` 3 (120 testes — inclui `test_validators.py`, `test_i18n.py`, `test_confirmation_flow.py` e checagem estática SRP de 1 classe por arquivo).
 - I-04 (50 rodadas com 2 threads e 50 com 10): 3,05 s no total, sem `database is locked`; folga grande para o `busy_timeout` de 5 s.
 - Busca (G4): "É permitido fumar no elevador ou nas escadas?" caía no Cap. IX; corrigido (termos de lugar com peso menor e "permitido"/"proibido" como palavras vazias) e coberto pela bateria, junto com "Posso fumar?" (limiar de capítulo em 2,55).
 - Risco residual (G4): o limiar decide alguns casos por milésimos; ao mexer em stopwords ou sinônimos, rodar a bateria e ampliar as perguntas.

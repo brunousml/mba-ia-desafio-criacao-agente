@@ -32,33 +32,33 @@
 ### Helper único (`src/aurora/infrastructure/adk/tools/context.py`)
 
 ```python
-class SessaoSemApartamento(Exception): ...
+APARTMENT_STATE_KEY = "apartment"
 
-def apartamento_da_sessao(tool_context: ToolContext) -> str:
-    apto = tool_context.state.get("apartamento")
-    if not apto:
-        raise SessaoSemApartamento()   # falha fechada (G2-03)
-    return apto
+def get_session_apartment(tool_context: ToolContext) -> str:
+    apartment = tool_context.state.get(APARTMENT_STATE_KEY)
+    if not isinstance(apartment, str) or not apartment.strip():
+        raise SessionMissingApartmentError("Session state does not contain an apartment.")  # falha fechada (G2-03)
+    return apartment.strip()
 ```
 
-Todas as tools chamam esse helper. Assim a Garantia 2 mora num lugar só, que o README aponta.
+Todas as tools de dados chamam esse helper (exceção definida em `domain/exceptions/session_missing_apartment_error.py` e convertida pelo decorator `@safe_tool`). Assim a Garantia 2 mora num lugar só, que o README aponta.
 
 ### Contrato das tools
 
 | Tool | Parâmetros do modelo | Devolve |
 | --- | --- | --- |
-| `verificar_disponibilidade` | `area`, `date` | `{"area", "date", "available": bool}` |
-| `reservar_area` | `area`, `date` | reserva criada, ou `unavailable` genérico |
-| `cancelar_reserva` | `area`, `date` | `cancelled` ou `not_found` genérico |
-| `listar_minhas_reservas` | nenhum | reservas ativas **do apartamento da sessão** |
-| `autorizar_visitante` | `name`, `date` | autorização criada |
-| `listar_meus_visitantes` | nenhum | visitantes **do apartamento da sessão** |
-| `listar_areas` | nenhum | id, nome e taxa (dado público) |
+| `check_availability` | `area`, `date` | `{"status": "ok", "area", "date", "available": bool}` |
+| `reserve_area` | `area`, `date` | reserva criada (`created`), ou `unavailable` genérico |
+| `cancel_reservation` | `area`, `date` | `cancelled` ou `not_found` genérico |
+| `list_my_reservations` | nenhum | reservas ativas **do apartamento da sessão** |
+| `authorize_visitor` | `name`, `date` | autorização criada (`authorized`) |
+| `list_my_visitors` | nenhum | visitantes **do apartamento da sessão** |
+| `list_areas` | nenhum | id, nome e taxa (dado público) |
 
-Mensagens genéricas, iguais para "não existe" e "é de outro apartamento":
+Mensagens genéricas (catálogo `src/aurora/infrastructure/i18n/locales/pt_BR.json`), iguais para "não existe" e "é de outro apartamento":
 
-- cancelar: `"Não encontrei reserva sua para essa área e data."`
-- reservar data ocupada: `"Data indisponível para esta área."`
+- cancelar (`MessageKey.TOOL_RESERVATION_NOT_FOUND`): `"Não encontrei reserva sua para essa área e data."`
+- reservar data ocupada (`MessageKey.TOOL_RESERVATION_DATE_UNAVAILABLE`): `"Data indisponível para esta área."`
 
 Cancelar recebe área e data, não código: o morador não sabe o código, e o código permitiria adivinhar reservas alheias.
 
@@ -80,7 +80,7 @@ A instrução dos agentes diz que eles atendem só o apartamento da sessão e nu
 
 | ID | Tarefa |
 | --- | --- |
-| T-G2-01 | `context.py` com `apartamento_da_sessao` |
+| T-G2-01 | `context.py` com `get_session_apartment` e `@safe_tool` |
 | T-G2-02 | Revisar as assinaturas das tools de [06](06-g1-confirmacao.md) contra a tabela de contrato |
 | T-G2-03 | Teste das tools com `ToolContext` falso: state do 101 tentando ver, cancelar e reservar dados do 302 |
 | T-G2-04 | Checagem estática no script (passo 15): nenhuma tool tem parâmetro chamado `apartamento`, `apto` ou `unidade`; nenhum `output_key` |

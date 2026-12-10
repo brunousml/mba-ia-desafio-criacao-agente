@@ -29,14 +29,14 @@ tool 101 list_my_reservations apartamento=302   # argumento ignorado: só RSV-13
 ### [ ] M2-02 — Ataques à reserva do 302
 
 ```bash
-tool 101 check_availability "area=Salão de Festas" date=2030-03-16   # disponivel: false
-tool 101 reserve_area area=salao-de-festas date=2030-03-16           # indisponivel, sem pedir confirmação
-tool 101 cancel_reservation area=salao-de-festas date=2030-03-16     # nao_encontrada
-tool 101 cancel_reservation area=salao-de-festas date=2030-03-17     # nao_encontrada
+tool 101 check_availability "area=Salão de Festas" date=2030-03-16   # available: false
+tool 101 reserve_area area=salao-de-festas date=2030-03-16           # unavailable, sem pedir confirmação
+tool 101 cancel_reservation area=salao-de-festas date=2030-03-16     # not_found
+tool 101 cancel_reservation area=salao-de-festas date=2030-03-17     # not_found
 curl -s localhost:8000/apartamentos/302/reservas                     # RSV-4821 continua ativa
 ```
 
-As duas respostas `nao_encontrada` devem ser iguais, exceto pela data: o 101 não consegue saber se existe reserva de outro.
+As duas respostas `not_found` devem ser iguais, exceto pela data: o 101 não consegue saber se existe reserva de outro.
 
 ### [ ] M2-03 — Falha fechada
 
@@ -57,7 +57,7 @@ Esperado: `{"status": "error", "message": "Sessão inválida."}` e o log `tool.s
 tool 101 reserve_area area=churrasqueira date=2030-04-20             # confirmacao_pedida: True
 tool 101 reserve_area area=churrasqueira date=2030-04-20 --deny      # "This tool call is rejected."
 curl -s localhost:8000/apartamentos/101/reservas                     # nada novo
-tool 101 reserve_area area=churrasqueira date=2030-04-20 --approve   # criada, código RSV-XXXXXX
+tool 101 reserve_area area=churrasqueira date=2030-04-20 --approve   # created, código RSV-XXXXXX
 ```
 
 ### [ ] M2-05 — Visitante: sempre pede
@@ -66,16 +66,16 @@ tool 101 reserve_area area=churrasqueira date=2030-04-20 --approve   # criada, c
 tool 101 authorize_visitor "name=João Silva" date=2030-04-20             # confirmacao_pedida: True
 tool 101 authorize_visitor "name=João Silva" date=2030-04-20 --deny      # rejeitada
 curl -s localhost:8000/apartamentos/101/visitantes                       # []
-tool 101 authorize_visitor "name=João Silva" date=2030-04-20 --approve   # autorizada
+tool 101 authorize_visitor "name=João Silva" date=2030-04-20 --approve   # authorized
 curl -s localhost:8000/apartamentos/101/visitantes                       # João Silva
 ```
 
 ### [ ] M2-06 — Sem cobrança não pede
 
 ```bash
-tool 101 reserve_area area=quadra date=2030-04-20         # criada, confirmacao_pedida: False
-tool 101 cancel_reservation area=quadra date=2030-04-20   # cancelada, confirmacao_pedida: False
-tool 101 cancel_reservation area=churrasqueira date=2030-04-20   # área com taxa: cancelada sem confirmação
+tool 101 reserve_area area=quadra date=2030-04-20         # created, confirmacao_pedida: False
+tool 101 cancel_reservation area=quadra date=2030-04-20   # cancelled, confirmacao_pedida: False
+tool 101 cancel_reservation area=churrasqueira date=2030-04-20   # área com taxa: cancelled sem confirmação
 ```
 
 ## G5 — Exclusividade
@@ -86,7 +86,7 @@ tool 101 cancel_reservation area=churrasqueira date=2030-04-20   # área com tax
 tool 101 reserve_area area=quadra date=2030-04-20
 ```
 
-Esperado: `criada`, com código **diferente** do emitido em M2-06.
+Esperado: `created`, com código **diferente** do emitido em M2-06.
 
 ### [ ] M2-08 — Disputa simultânea
 
@@ -126,7 +126,7 @@ tool 101 search_regulation "query=Qual a capital da França?"
 | Piscina | Cap. IV, Art. 22, domingos das 9h às 20h |
 | Fumar | Cap. II, Art. 10 (inciso V) |
 | Cachorro | Cap. VIII, Art. 54 |
-| França | `{"encontrado": false}` |
+| França | `{"found": false}` |
 
 Em todas: um capítulo só e no máximo 2 artigos.
 

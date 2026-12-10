@@ -53,33 +53,35 @@ E uma decisão de segurança atravessa tudo: **quem decide se uma ação pede co
 
 ## 4. Fluxos detalhados e diagramas
 
-### 4.1 Decisão de pedir confirmação (`reservar_area`)
+### 4.1 Decisão de pedir confirmação (`reserve_area` / `ReserveArea`)
+
+A validação de entrada fica em `src/aurora/domain/validators/` (`normalize_area`, `validate_iso_date`, `validate_visitor_name`), e a regra de decisão fica em `ReserveArea.requires_confirmation` (`application/use_cases/reservations/reserve_area.py`) e `AuthorizeVisitor.requires_confirmation` (`application/use_cases/visitors/authorize_visitor.py`).
 
 ```mermaid
 flowchart TD
-    A["reservar_area(area, data)"] --> B["apartamento_da_sessao (FDD 01)"]
-    B --> C{"área conhecida?<br/>(normalizar_area)"}
-    C -->|não| E1["{status: erro, 'Área desconhecida'}<br/>sem pendência"]
-    C -->|sim| D{"data AAAA-MM-DD válida?"}
-    D -->|não| E2["{status: erro, 'Data inválida'}<br/>sem pendência"]
-    D -->|sim| F{"area_livre(area, data)?"}
-    F -->|não| E3["{status: indisponivel}<br/>sem pendência (G1-07)"]
-    F -->|sim| G{"taxa > 0?<br/>(lida de areas)"}
-    G -->|não| H["criar_reserva → criada<br/>sem pendência (passo 6)"]
+    A["reserve_area(area, date)"] --> B["get_session_apartment (FDD 01)"]
+    B --> C{"área conhecida?<br/>(normalize_area)"}
+    C -->|não| E1["{status: error, 'Área desconhecida'}<br/>sem pendência"]
+    C -->|sim| D{"data AAAA-MM-DD válida?<br/>(validate_iso_date)"}
+    D -->|não| E2["{status: error, 'Data inválida'}<br/>sem pendência"]
+    D -->|sim| F{"is_area_available(area, date)?"}
+    F -->|não| E3["{status: unavailable}<br/>sem pendência (G1-07)"]
+    F -->|sim| G{"fee > 0?<br/>(lida de areas)"}
+    G -->|não| H["create_reservation → created<br/>sem pendência (passo 6)"]
     G -->|sim| P["PEDE CONFIRMAÇÃO<br/>execução pausa (passo 7)"]
-    P -->|aprovada| I["criar_reserva → criada ou indisponivel<br/>(FDD 02 decide na gravação)"]
+    P -->|aprovada| I["create_reservation → created ou unavailable<br/>(FDD 02 decide na gravação)"]
     P -->|negada| J["nada gravado"]
 ```
 
-`autorizar_visitante` é mais simples: valida nome e data e **sempre** pede confirmação, mesmo que o morador escreva "já estou confirmando aqui". Autorizar o mesmo visitante na mesma data de novo é idempotente na gravação (`UNIQUE (apartamento, nome, data)`), mas ainda pede confirmação, porque é uma liberação de acesso.
+`authorize_visitor` é mais simples: valida nome (`validate_visitor_name`) e data (`validate_iso_date`) e **sempre** pede confirmação quando válidos, mesmo que o morador escreva "já estou confirmando aqui". Autorizar o mesmo visitante na mesma data de novo é idempotente na gravação (`UNIQUE (apartment, name, date)`), mas ainda pede confirmação, porque é uma liberação de acesso.
 
-Como defesa em profundidade, o corpo de `reserve_area` também não grava área com taxa sem `tool_confirmation.confirmed`: se a data estiver livre, devolve `status: erro` pedindo a confirmação; se estiver ocupada, `indisponivel`.
+Como defesa em profundidade, o corpo de `reserve_area` e `authorize_visitor` (via `ReserveArea.execute(..., confirmed=...)` e `AuthorizeVisitor.execute(..., confirmed=...)`) também não grava sem `tool_confirmation.confirmed`: devolve `status: error` pedindo confirmação (ou `unavailable` se a data já estiver ocupada).
 
 ### 4.2 Duas formas de implementar a pausa (decisão: Opção A)
 
 | | Opção A: `require_confirmation` com função | Opção B: `tool_context.request_confirmation` |
 | --- | --- | --- |
-| Como | `FunctionTool(reservar_area, require_confirmation=precisa_confirmar)`; o ADK chama `precisa_confirmar` com os mesmos argumentos antes de executar | Dentro da tool: na 1ª execução valida e chama `request_confirmation(hint, payload)`; na retomada lê `tool_context.tool_confirmation.confirmed` |
+| Como | `FunctionTool(reserve_area, require_confirmation=_needs_reservation_confirmation)`; o ADK chama o predicado (que delega a `ReserveArea.requires_confirmation`) antes de executar | Dentro da tool: na 1ª execução valida e chama `request_confirmation(hint, payload)`; na retomada lê `tool_context.tool_confirmation.confirmed` |
 | Corpo da tool roda | Só depois da aprovação (ou direto, se a função devolver `False`) | Duas vezes: no pedido e na retomada |
 | Negar | O ADK devolve ao modelo `{'error': 'This tool call is rejected.'}` (`function_tool.py:273`) | A tool devolve `{"status": "denied"}` |
 | `detalhes` da pendência | Vêm dos argumentos da chamada original | Vêm do `payload`, que nós montamos |
@@ -202,17 +204,17 @@ O enunciado deixa `acao` e os nomes em `detalhes` livres; os passos 7 e 11 exige
 
 ### 5.3 Resultado das tools com confirmação
 
-`reservar_area`:
+`reserve_area`:
 
 | `status` | Quando | Campos |
 | --- | --- | --- |
 | `created` | Gravou (sem taxa, ou aprovada) | `code`, `area`, `date` |
-| `unavailable` | Data ocupada no pedido ou perdeu a disputa na aprovação | `area`, `date`, `message` = `DATA_INDISPONIVEL` |
-| `denied` | Morador negou (só na opção B) | `area`, `date` |
-| `error` | Área ou data inválida | `message` |
+| `unavailable` | Data ocupada no pedido ou perdeu a disputa na aprovação | `area`, `date`, `message` (`MessageKey.TOOL_RESERVATION_DATE_UNAVAILABLE`) |
+| `denied` | Morador negou (só na opção B; na opção A o ADK devolve `{'error': 'This tool call is rejected.'}`) | `area`, `date` |
+| `error` | Área/data inválida ou ausência de confirmação | `message` |
 | `temporary_error` | Lock do banco não saiu ([FDD 02](02-reserva-exclusiva.md)) | `message` |
 
-`autorizar_visitante`: `authorized` (`name`, `date`), `denied`, `error`.
+`authorize_visitor`: `authorized` (`name`, `date`), `error`, `temporary_error`.
 
 ### 5.4 Interfaces internas (`src/aurora/interfaces/http/confirmations.py`)
 

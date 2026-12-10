@@ -21,9 +21,9 @@
 
 ## Design
 
-### Banco do condomínio (`src/aurora/infrastructure/persistence/` + `domain/ports.py`)
+### Banco do condomínio (`src/aurora/infrastructure/persistence/` + `domain/ports/`)
 
-Camada de persistência estruturada em **Clean Architecture**: `domain/ports.py` define os contratos `CondominiumRepository` e `SeedDataSource` (sem dependência de SQLAlchemy/SQLite), `application/use_cases/restore_data.py` orquestra a restauração/inicialização, e `infrastructure/persistence/` implementa o adaptador usando **SQLAlchemy 2.0 ORM** + **Alembic** para migrations, reservando SQL puro apenas para casos necessários do SQLite (pragmas de conexão e `BEGIN IMMEDIATE`).
+Camada de persistência estruturada em **Clean Architecture**: `domain/ports/` define os contratos `CondominiumRepository` e `SeedDataSource` (sem dependência de SQLAlchemy/SQLite), `application/use_cases/restore_data/` (`RestoreCondominiumData` e `InitializeCondominiumData`) orquestra a restauração/inicialização, e `infrastructure/persistence/` implementa o adaptador usando **SQLAlchemy 2.0 ORM** + **Alembic** para migrations, reservando SQL puro apenas para casos necessários do SQLite (pragmas de conexão e `BEGIN IMMEDIATE`).
 
 `connection.py` cria uma `Engine` síncrona do SQLAlchemy para o `condominium.db` com listener de conexão (`event.listen(engine, "connect", ...)`), executando os pragmas obrigatórios:
 
@@ -66,9 +66,9 @@ Nomes do banco são código, portanto em inglês. O português fica só no contr
 
 Reconstrua a imagem (`docker compose build`) para ela não usar o código antigo. Apagar os arquivos órfãos é opcional.
 
-### Carga e restauração (`application/use_cases/restore_data.py` + `infrastructure/persistence/seed_loader.py`)
+### Carga e restauração (`application/use_cases/restore_data/` + `infrastructure/persistence/seed_loader.py`)
 
-`restore_database()` executa `run_migrations(db_path)` e, numa única transação `BEGIN IMMEDIATE` via SQLAlchemy ORM:
+`RestoreCondominiumData.execute()` (delegando a `repository.restore_from_seed()`) executa `run_migrations(db_path)` e, numa única transação `BEGIN IMMEDIATE` via SQLAlchemy ORM:
 
 1. faz upsert de `apartments` e `areas` a partir de `dados/` (`sqlalchemy.dialects.sqlite.insert(...).on_conflict_do_update(...)`);
 2. limpa `reservations` e `visitors` (`session.execute(delete(Reservation))`, `session.execute(delete(Visitor))`);
@@ -79,8 +79,8 @@ Reconstrua a imagem (`docker compose build`) para ela não usar o código antigo
 
 | Momento | Comportamento |
 | --- | --- |
-| Subida da API (`lifespan`) | Se `CONDOMINIUM_DB` não existe: `restore_database()` (roda migrations + carga inicial). Se existe: só roda `run_migrations()` (upgrade idempotente até `head`). Nunca recarrega dados |
-| `aurora-restaurar` (`docker compose run --rm api aurora-restaurar` ou `uv run aurora-restaurar`) | Sempre `restore_database()`. Não toca em `SESSIONS_DB` (decisão de 08/12) |
+| Subida da API (`lifespan`) | Se `CONDOMINIUM_DB` não existe: `InitializeCondominiumData.execute()` (migrations + carga inicial). Se existe: só roda `run_migrations()` (upgrade idempotente até `head`). Nunca recarrega dados |
+| `aurora-restaurar` (`docker compose run --rm api aurora-restaurar` ou `uv run aurora-restaurar`) | Sempre `RestoreCondominiumData.execute()`. Não toca em `SESSIONS_DB` (decisão de 08/12) |
 
 `var/` é criado se não existir. Recomendação no README: restaurar com a API parada (a transação torna seguro, mas sessões abertas podem citar reservas que deixaram de existir).
 
@@ -106,7 +106,7 @@ Os dois modos não compartilham bancos: o container nunca monta o `var/` do host
 | --- | --- | --- |
 | T-G3-01 | 1 | `connection.py` com Engine SQLAlchemy, pragmas (WAL, busy_timeout, foreign_keys) e `session_scope(immediate=True)` |
 | T-G3-02 | 1 | `models.py` (SQLAlchemy 2.0 ORM) + migration inicial Alembic em `src/aurora/infrastructure/persistence/migrations/` e `run_migrations()` |
-| T-G3-03 | 1 | `seed.py` com `restore_database()` e `initialize_database_if_missing()` via ORM |
+| T-G3-03 | 1 | `application/use_cases/restore_data/` (`RestoreCondominiumData`, `InitializeCondominiumData`) + `seed_loader.py` via ORM |
 | T-G3-04 | 1 | `aurora-restaurar` no `cli.py` |
 | T-G3-05 | 1 | Inicialização no `lifespan` (migrations + carga só se o banco não existir) |
 | T-G3-06 | 1 | Serviço de sessão com WAL e tempo de espera (usa a saída do spike) |
