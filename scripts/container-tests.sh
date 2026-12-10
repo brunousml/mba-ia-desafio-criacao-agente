@@ -36,15 +36,16 @@ ct02() {
   docker compose up -d --wait >/dev/null 2>&1 \
     && ok "docker compose up -d --wait (healthy)" || { fail "docker compose up -d --wait"; return; }
 
+  local api_port="${AURORA_API_PORT:-18000}"
   local body
-  body=$(curl -fsS http://127.0.0.1:8000/apartamentos/101/reservas 2>/dev/null || true)
+  body=$(curl -fsS "http://127.0.0.1:${api_port}/apartamentos/101/reservas" 2>/dev/null || true)
   grep -q 'RSV-1377' <<<"$body" \
     && ok "GET /apartamentos/101/reservas returns RSV-1377" || fail "GET /apartamentos/101/reservas failed ($body)"
 
   local port_out
   port_out=$(docker compose port api 8000 2>/dev/null || true)
-  grep -q '^127\.0\.0\.1:8000$' <<<"$port_out" \
-    && ok "port published only on 127.0.0.1:8000" || fail "unexpected port: $port_out"
+  grep -q "^127\.0\.0\.1:${api_port}$" <<<"$port_out" \
+    && ok "port published only on 127.0.0.1:${api_port}" || fail "unexpected port: $port_out"
 
   local wal_condo wal_sess
   wal_condo=$(docker compose exec -T api python -c "import sqlite3; c=sqlite3.connect('/app/var/condominium.db'); print(c.execute('PRAGMA journal_mode').fetchone()[0])" 2>/dev/null || true)

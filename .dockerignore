@@ -12,3 +12,4 @@ tests/
 .worktrees/
 .agents/
 .claude/
+**/.adk/

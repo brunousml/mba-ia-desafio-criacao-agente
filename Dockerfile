@@ -18,7 +18,8 @@ WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/src /app/src
 COPY dados/ /app/dados/
-RUN chmod -R a-w /app/dados
+RUN chmod -R a-w /app/dados \
+ && chown -R aurora:aurora /app/.venv/lib/python3.12/site-packages/google/adk/cli/browser/assets/config
 ENV PATH=/app/.venv/bin:$PATH \
     AURORA_HOST=0.0.0.0 \
     CONDOMINIUM_DB=/app/var/condominium.db \
