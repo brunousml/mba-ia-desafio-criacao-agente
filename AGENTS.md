@@ -94,20 +94,22 @@ Dependency rule: `interfaces/` and `infrastructure/` depend on `application/` an
 
 ```text
 src/aurora/
-  domain/                      # Domain layer (pure Python, no frameworks)
-    entities.py                # Immutable entities/VOs (Apartment, Area, Reservation, Visitor, Regulation*, ...)
-    ports.py                   # Internal contracts (typing.Protocol): CondominiumRepository, RegulationRepository, SeedDataSource
-    exceptions.py              # Domain exceptions
-  application/                 # Use cases (depends only on domain/)
+  domain/                      # Domain layer (pure Python, no frameworks; 1 class/responsibility per file)
+    entities/                  # Immutable entities/VOs (apartment.py, area.py, reservation.py, visitor.py, ...)
+    ports/                     # Internal contracts (condominium_repository.py, regulation_repository.py, seed_data_source.py)
+    exceptions/                # Domain exceptions (aurora_domain_error.py, ...)
+    validators/                # Pure input normalization & validation (area.py, iso_date.py, visitor_name.py)
+  application/                 # Use cases (depends only on domain/; grouped by folder, 1 class per file)
     use_cases/
-      restore_data.py          # Condominium restore/initialization from SeedDataSource
-      verification.py          # ListApartmentReservations, ListApartmentVisitors
-      regulation.py            # SearchRegulation
-      reservations.py          # (Wave 2) CheckAvailability, ReserveArea, CancelReservation, ListMyReservations
-      visitors.py              # (Wave 2) AuthorizeVisitor, ListMyVisitors
-      conversations.py         # (Wave 4) CreateSession, SendMessage, RespondConfirmation, GetEvents
-  infrastructure/              # Concrete adapters (implement domain/ports.py)
+      restore_data/            # restore_condominium_data.py, initialize_condominium_data.py
+      verification/            # list_apartment_reservations.py, list_apartment_visitors.py
+      regulation/              # search_regulation.py
+      reservations/            # list_areas.py, check_availability.py, reserve_area.py, cancel_reservation.py, list_my_reservations.py, *_outcome.py
+      visitors/                # authorize_visitor.py, authorize_visitor_outcome.py, list_my_visitors.py
+      conversations/           # (Wave 4) create_session.py, send_message.py, respond_confirmation.py, get_events.py
+  infrastructure/              # Concrete adapters (implement domain/ports/)
     config.py                  # Environment variables and startup validation
+    i18n/                      # Localized resident-facing messages (keys.py, loader.py, translator.py, locales/pt_BR.json)
     llm/
       factory.py               # Model factory (Gemini | Ollama LiteLlm)
     persistence/
