@@ -57,6 +57,9 @@ def _resolve_db_paths(
         resolved_sessions = sessions_db if sessions_db is not None else cfg.sessions_db
         return resolved_condo, resolved_sessions
 
+    if condominium_db is not None and sessions_db is not None:
+        return condominium_db, sessions_db
+
     load_dotenv()
     resolved_condo = (
         condominium_db

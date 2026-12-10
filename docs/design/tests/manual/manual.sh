@@ -2,7 +2,7 @@
 # Manual test driver (local or Docker Compose container).
 # `serve` keeps data (the API seeds an empty database on startup).
 # Idempotent: every scenario restores the initial state before seeding.
-# Usage: manual.sh [--docker] serve | seed <inicial|leitura-direta|onda-2-negado|onda-2-aprovado> | tool <args...>
+# Usage: manual.sh [--docker] serve | seed <inicial|leitura-direta|onda-2-negado|onda-2-aprovado|onda-4> | tool <args...>
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here/../../../.."
@@ -107,6 +107,8 @@ case "${1:-}" in
         run_restore
         tool 101 reserve_area area=churrasqueira date=2030-04-20 --approve
         tool 101 authorize_visitor "name=João Silva" date=2030-04-20 --approve ;;
+      onda-4)
+        run_restore ;;
       *)
         grep -m1 '^# Usage' "$here/manual.sh" >&2; exit 2 ;;
     esac

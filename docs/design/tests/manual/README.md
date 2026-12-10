@@ -1,13 +1,15 @@
-# Roteiro de validação manual — Ondas 1 e 2
+# Roteiro de validação manual — Ondas 1 a 4
 
-Complementa os testes automáticos ([Onda 1](../onda-1-dados-conhecimento.md), [Onda 2](../onda-2-tools-garantias.md)): aqui uma pessoa observa o comportamento. Nada precisa de chave de modelo.
+Complementa os testes automáticos ([Onda 1](../onda-1-dados-conhecimento.md), [Onda 2](../onda-2-tools-garantias.md), [Onda 3](../onda-3-agentes-runtime.md), [Onda 4](../onda-4-api-conversa.md)): aqui uma pessoa observa o comportamento. Ondas 1 e 2 não precisam de chave de modelo; Ondas 3 e 4 usam o LLM configurado no `.env`.
 
 | Roteiro | Cobre | Como |
 | --- | --- | --- |
-| [Onda 1](onda-1.md) | Banco, restauração, WAL, rotas de verificação, container | `curl` e `sqlite3` |
-| [Onda 2](onda-2.md) | Tools com G1, G2, G4 e G5 | [`run_tool.py`](run_tool.py) |
+| [Onda 1](onda-1.md) | Banco, restauração, WAL, rotas de verificação, container | `curl`, `.http` e `sqlite3` |
+| [Onda 2](onda-2.md) | Tools com G1, G2, G4 e G5 | [`run_tool.py`](run_tool.py) e `.http` |
+| [Onda 3](onda-3.md) | Agente principal, especialistas e `adk web` | `adk web` e `.http` |
+| [Onda 4](onda-4.md) | API de conversa (`/sessoes`, `/mensagens`, `/confirmacoes`, `/eventos`) | `.http` e `scripts/evaluator.py` |
 
-As tools ainda não têm rota HTTP (agentes na Onda 3, API de conversa na Onda 4). O `run_tool.py` chama o `FunctionTool` real, com um `ToolContext` substituto. Ele **não** prova que o modelo escolhe a tool certa nem que a confirmação é retomada pelo `Runner`.
+No roteiro da Onda 2, o `run_tool.py` chama o `FunctionTool` real com um `ToolContext` substituto para testar as tools de forma isolada, antes de exercitar agentes (Onda 3) e a API de conversa completa (Onda 4).
 
 ## Preparação
 
@@ -35,7 +37,7 @@ Caminho curto: um terminal com `./docs/design/tests/manual/manual.sh serve`, out
 Para executar contra o **container do Docker Compose** (volume `aurora-var`, sem precisar de `uv` local): passe `--docker` (ou `export MANUAL_MODE=docker`):
 
 ```bash
-# Terminal 1: constrói a imagem atual e sobe a API em http://localhost:8000
+# Terminal 1: constrói a imagem atual e sobe a API em http://localhost:18000 (ou AURORA_API_PORT)
 ./docs/design/tests/manual/manual.sh --docker serve
 
 # Terminal 2: prepara o cenário no volume do container e/ou chama tools isoladas
@@ -51,6 +53,8 @@ Para executar contra o **container do Docker Compose** (volume `aurora-var`, sem
 | 2 | `leitura-direta` | [`onda-1-leitura-direta.http`](onda-1-leitura-direta.http) | Onda 1 |
 | 3 | `onda-2-negado` | [`onda-2-negado.http`](onda-2-negado.http) | Onda 2 |
 | 4 | `onda-2-aprovado` | [`onda-2-aprovado.http`](onda-2-aprovado.http) | Onda 2 |
+| 5 | `inicial` | [`onda-3-adk-web.http`](onda-3-adk-web.http) / [`onda-3-verificacao.http`](onda-3-verificacao.http) | Onda 3 |
+| 6 | `onda-4` | [`onda-4-api-conversa.http`](onda-4-api-conversa.http) | Onda 4 |
 
 ## Antes de começar: automáticos
 

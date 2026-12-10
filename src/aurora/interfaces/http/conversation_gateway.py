@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 import time
 from typing import Any
 from weakref import WeakValueDictionary
 
 import httpx
-import litellm
 from google.adk.events import Event
 from google.genai import errors as genai_errors
 from google.genai import types
@@ -34,6 +34,33 @@ from aurora.interfaces.http.confirmations import (
 logger = logging.getLogger(__name__)
 
 RESIDENT_USER_ID = "resident"
+
+
+def _is_model_unavailable_error(exc: BaseException) -> bool:
+    """Return True for transient LLM/provider transport errors that map to HTTP 503."""
+    if isinstance(
+        exc,
+        (
+            genai_errors.APIError,
+            httpx.TimeoutException,
+            httpx.ConnectError,
+            TimeoutError,
+        ),
+    ):
+        return True
+    litellm_mod = sys.modules.get("litellm")
+    if litellm_mod is not None:
+        litellm_exc = getattr(getattr(litellm_mod, "exceptions", None), "APIError", None)
+        if isinstance(litellm_exc, type) and isinstance(exc, litellm_exc):
+            return True
+    return False
+
+
+def _extract_error_status_code(exc: BaseException) -> str:
+    code = getattr(exc, "code", None)
+    if code is None:
+        code = getattr(exc, "status_code", None)
+    return str(code) if code is not None else "-"
 
 
 def _extract_reply_text(events: list[Event]) -> str:
@@ -212,17 +239,14 @@ class AdkConversationGateway:
                 new_message=new_message,
             ):
                 new_events.append(event)
-        except (
-            genai_errors.APIError,
-            litellm.exceptions.APIError,
-            httpx.TimeoutException,
-            httpx.ConnectError,
-            TimeoutError,
-        ) as exc:
+        except Exception as exc:
+            if not _is_model_unavailable_error(exc):
+                raise
             logger.warning(
-                "model.unavailable session_id=%s error=%s",
+                "model.unavailable session_id=%s error=%s status_code=%s",
                 session_id,
                 type(exc).__name__,
+                _extract_error_status_code(exc),
             )
             raise ModelUnavailableError("Model is temporarily unavailable.") from exc
 

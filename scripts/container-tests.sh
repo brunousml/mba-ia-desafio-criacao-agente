@@ -125,6 +125,7 @@ c.close()
     && ok "reservation RSV-CT0301 preserved after container recreation" \
     || fail "reservation lost after recreation ($res_after)"
 
+  compose_nokey exec -T api aurora-restaurar >/dev/null 2>&1 || true
   compose_nokey stop >/dev/null 2>&1 || true
 }
 
@@ -195,7 +196,9 @@ EOF
     || fail "unexpected container ExitCode=$exit_code"
 
   # Restart normally and confirm session events were completely persisted.
-  compose_nokey up -d --wait >/dev/null 2>&1
+  compose_nokey up -d --wait >/dev/null 2>&1 \
+    && ok "API restarted normally after graceful shutdown" \
+    || { fail "API restart failed after graceful shutdown"; compose_nokey stop >/dev/null 2>&1 || true; return; }
   local ev_count
   ev_count=$(curl -fsS "${BASE_URL}/sessoes/${sid}/eventos" 2>/dev/null | python3 -c "import json,sys; print(len(json.load(sys.stdin)))" 2>/dev/null || echo "0")
   [ "${ev_count:-0}" -ge 2 ] \

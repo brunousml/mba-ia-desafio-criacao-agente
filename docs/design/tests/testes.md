@@ -168,8 +168,7 @@ tests/
   test_confirmations.py      # Onda 4 (C-05, C-10, U-06, U-07)
   test_conversation_api.py   # Onda 4 (A-01 a A-10: rotas de conversa, reinício, concorrência)
   fixtures/events/           # s1_approved.json, s2_denied.json
-http/
-  onda-4-api-conversa.http   # Testes manuais da Onda 4 (sessão, mensagens, confirmações, eventos)
+docs/design/tests/manual/    # Roteiros manuais (.md, .http e manual.sh) das Ondas 1 a 4
 scripts/evaluator.py         # E2E, 15 passos (--mode docker | --mode local)
 scripts/container-tests.sh   # CT-01 a CT-04
 .github/workflows/ci.yml     # CI em PR: checagens estáticas, pytest e testes de container

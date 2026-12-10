@@ -36,22 +36,20 @@ class RunMetrics:
 
     latencies_ms: list[float] = field(default_factory=list)
     steps_passed: list[int] = field(default_factory=list)
-    retries: dict[int, int] = field(default_factory=dict)
 
     def record_latency(self, duration_s: float) -> None:
         self.latencies_ms.append(duration_s * 1000.0)
 
     def summary(self) -> str:
         if not self.latencies_ms:
-            return f"steps_passed={len(self.steps_passed)} retries={self.retries}"
+            return f"steps_passed={len(self.steps_passed)}"
         ordered = sorted(self.latencies_ms)
         p50 = statistics.median(ordered)
         p95_idx = max(0, min(len(ordered) - 1, int(0.95 * len(ordered)) - 1))
         p95 = ordered[p95_idx]
         return (
             f"steps_passed={len(self.steps_passed)} "
-            f"requests={len(ordered)} p50_ms={p50:.0f} p95_ms={p95:.0f} "
-            f"retries={self.retries}"
+            f"requests={len(ordered)} p50_ms={p50:.0f} p95_ms={p95:.0f}"
         )
 
 
@@ -478,8 +476,12 @@ async def _run_steps(
             metrics,
         )
         assert r_s3.status_code == 200 and r_s4.status_code == 200
-        c3 = r_s3.json()["confirmacoes_pendentes"][-1]["id"]
-        c4 = r_s4.json()["confirmacoes_pendentes"][-1]["id"]
+        pendings_s3 = r_s3.json()["confirmacoes_pendentes"]
+        pendings_s4 = r_s4.json()["confirmacoes_pendentes"]
+        assert len(pendings_s3) >= 1, f"Step 14 S3 expected pending confirmation: {r_s3.json()}"
+        assert len(pendings_s4) >= 1, f"Step 14 S4 expected pending confirmation: {r_s4.json()}"
+        c3 = pendings_s3[-1]["id"]
+        c4 = pendings_s4[-1]["id"]
 
         a3, a4 = await asyncio.gather(
             _post_json(

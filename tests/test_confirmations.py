@@ -42,19 +42,59 @@ def test_c05_apartment_state_written_only_on_session_creation() -> None:
     for py_file in sorted(SRC_DIR.rglob("*.py")):
         source = py_file.read_text(encoding="utf-8")
         tree = ast.parse(source, filename=str(py_file))
+        parent_map: dict[ast.AST, ast.AST] = {}
+        for parent in ast.walk(tree):
+            for child in ast.iter_child_nodes(parent):
+                parent_map[child] = parent
+
+        def _enclosing_function(node: ast.AST, parents: dict[ast.AST, ast.AST] = parent_map) -> str:
+            curr: ast.AST | None = node
+            while curr is not None:
+                if isinstance(curr, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    return curr.name
+                curr = parents.get(curr)
+            return "<module>"
+
+        def _dict_has_apartment_key(dict_node: ast.Dict) -> bool:
+            return any(
+                isinstance(k, ast.Constant) and k.value == "apartment" for k in dict_node.keys
+            )
+
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
                 for kw in node.keywords:
-                    if kw.arg == "state" and isinstance(kw.value, ast.Dict):
-                        keys = [
-                            k.value
-                            for k in kw.value.keys
-                            if isinstance(k, ast.Constant) and isinstance(k.value, str)
-                        ]
-                        if "apartment" in keys:
-                            assert py_file == allowed_file, (
-                                f"state['apartment'] written outside create_session: {py_file}"
-                            )
+                    if (
+                        kw.arg == "state"
+                        and isinstance(kw.value, ast.Dict)
+                        and _dict_has_apartment_key(kw.value)
+                    ):
+                        enclosing = _enclosing_function(node)
+                        assert py_file == allowed_file and enclosing == "create_session", (
+                            f"state['apartment'] written outside create_session: "
+                            f"{py_file}:{enclosing}"
+                        )
+                if isinstance(node.func, ast.Attribute) and node.func.attr in {
+                    "update",
+                    "setdefault",
+                }:
+                    if (
+                        node.func.attr == "setdefault"
+                        and node.args
+                        and isinstance(node.args[0], ast.Constant)
+                        and node.args[0].value == "apartment"
+                    ):
+                        pytest.fail(f"state.setdefault('apartment', ...) found in {py_file}")
+                    if (
+                        node.func.attr == "update"
+                        and node.args
+                        and isinstance(node.args[0], ast.Dict)
+                        and _dict_has_apartment_key(node.args[0])
+                    ):
+                        pytest.fail(f"state.update({{'apartment': ...}}) found in {py_file}")
+                    if node.func.attr == "update" and any(
+                        kw.arg == "apartment" for kw in node.keywords
+                    ):
+                        pytest.fail(f"state.update(apartment=...) found in {py_file}")
             if isinstance(node, ast.Assign):
                 for target in node.targets:
                     if (
