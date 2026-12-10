@@ -60,7 +60,7 @@ Todos os testes C, U e I das Ondas 0 a 2.
 
 ```bash
 uv run pytest -m "static or unit or integration"
-uv run adk web src/aurora/infrastructure/adk/agents   # roteiros M-01 a M-04
+uv run adk web src/aurora/infrastructure/adk --port 8001   # selecionar `agents` (M-01 a M-04)
 ```
 
 ## Evidência a registrar

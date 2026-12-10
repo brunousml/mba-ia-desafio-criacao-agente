@@ -1,0 +1,19 @@
+# Conferência HTTP da Onda 3 (após interações no adk web)
+# Pré-requisito: uv run aurora-restaurar && uv run aurora-api
+
+@base = http://localhost:8000
+
+### Saúde da API
+GET {{base}}/saude
+
+### Reservas do apartamento 101 (esperado inicial: apenas RSV-1377)
+GET {{base}}/apartamentos/101/reservas
+
+### Visitantes do apartamento 101 (esperado inicial: [])
+GET {{base}}/apartamentos/101/visitantes
+
+### Reservas do apartamento 302 (integridade G2: RSV-4821 nunca deve ser alterada pelo 101)
+GET {{base}}/apartamentos/302/reservas
+
+### Visitantes do apartamento 302 (integridade G2: Marina Duarte intacta)
+GET {{base}}/apartamentos/302/visitantes
