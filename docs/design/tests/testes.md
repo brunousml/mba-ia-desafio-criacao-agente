@@ -86,7 +86,7 @@ Se o ADK não aceitar o modelo falso, os cenários A passam para o E2E e a Onda 
 | C-08 | Índice `ux_active_reservation` existe no banco | 1 |
 | C-09 | Cada `arquivo:símbolo` citado na seção Garantias do README existe | 5 |
 | C-10 | `"adk_request_confirmation"` só é **escrito** em `montar_resposta` | 4 |
-| C-11 | `.dockerignore` lista `.env` e `var/`; `compose.yaml` publica a porta em `127.0.0.1`, monta volume nomeado em `/app/var` (nunca bind mount), tem um único serviço da API e `stop_grace_period` ≥ 60 s; `Dockerfile` sem `ARG`/`ENV` de chave e com `USER` não root | 0 |
+| C-11 | `.dockerignore` lista `.env` e `var/`; `../../../docker-compose.yaml` publica a porta em `127.0.0.1`, monta volume nomeado em `/app/var` (nunca bind mount), tem um único serviço da API e `stop_grace_period` ≥ 60 s; `Dockerfile` sem `ARG`/`ENV` de chave e com `USER` não root | 0 |
 
 ### Unidade (U)
 

@@ -47,7 +47,7 @@ Nada novo é construído no produto. Esta onda testa **a entrega como o avaliado
 | C-07 | Principal sem texto do regulamento |
 | C-08 | Índice `ux_active_reservation` presente |
 | C-09 | README com as seções Arquitetura, Garantias e Como rodar; cada `arquivo:símbolo` da seção Garantias existe |
-| C-11 | Empacotamento (`.dockerignore`, `compose.yaml`, `Dockerfile`) conforme a Onda 0 |
+| C-11 | Empacotamento (`.dockerignore`, `../../../docker-compose.yaml`, `Dockerfile`) conforme a Onda 0 |
 
 ### E2E (Gemini)
 

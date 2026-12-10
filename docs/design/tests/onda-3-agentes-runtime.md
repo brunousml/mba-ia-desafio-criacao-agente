@@ -22,7 +22,7 @@ Esta onda junta tools já testadas com o modelo. O que muda é **o caminho** (qu
 
 - Dublê de modelo pronto em `tests/fake_model.py` (`ScriptedLlm`); exemplo de uso em `tests/confirmation_flow.py`.
 - Ondas 0 a 2 passando. Topologia e bloqueios de transferência fixados no spike.
-- `adk web` apontando para `src/aurora/infrastructure/adk/agents/`, com banco restaurado.
+- `adk web` apontando para `src/aurora/infrastructure/adk` (selecionando `agents`), com banco restaurado.
 - Limites do free tier conferidos antes das sessões manuais.
 
 ## Testes
@@ -60,7 +60,7 @@ Todos os testes C, U e I das Ondas 0 a 2.
 
 ```bash
 uv run pytest -m "static or unit or integration"
-uv run adk web src/aurora/infrastructure/adk/agents   # roteiros M-01 a M-04
+uv run adk web src/aurora/infrastructure/adk --port 8001   # selecionar `agents` (M-01 a M-04)
 ```
 
 ## Evidência a registrar

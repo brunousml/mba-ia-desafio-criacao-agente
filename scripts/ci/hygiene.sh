@@ -54,17 +54,35 @@ assert user_matches and user_matches[-1].split(":")[0] not in ("root", "0"), (
     f"Dockerfile must end with a non-root USER, found: {user_matches}"
 )
 
-compose = Path("compose.yaml").read_text(encoding="utf-8")
-services_block = re.search(r"^services:\n((?:  [^\n]*\n?)*)", compose, re.MULTILINE)
-service_names = re.findall(r"^  ([A-Za-z0-9_-]+):\s*$", services_block.group(1), re.MULTILINE) if services_block else []
-assert len(service_names) == 1, f"compose.yaml must define a single API service, found: {service_names}"
-assert "127.0.0.1:8000:8000" in compose, "compose.yaml must bind port 8000 to 127.0.0.1"
+compose = Path("docker-compose.yaml").read_text(encoding="utf-8")
+services_block = re.search(r"^services:\n((?:  [^\n]*\n?|\n)*)", compose, re.MULTILINE)
+default_services = []
+if services_block:
+    current = None
+    has_profiles = False
+    for line in services_block.group(1).splitlines():
+        svc_match = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
+        if svc_match:
+            if current is not None and not has_profiles:
+                default_services.append(current)
+            current = svc_match.group(1)
+            has_profiles = False
+        elif current is not None and re.match(r"^    profiles:\s*", line):
+            has_profiles = True
+    if current is not None and not has_profiles:
+        default_services.append(current)
+assert default_services == ["api"], (
+    f"docker-compose.yaml must define a single default API service (optional dev services require profiles), found: {default_services}"
+)
+assert re.search(r"127\.0\.0\.1:(?:\d+|\$\{[^}]+\}):8000", compose), (
+    "docker-compose.yaml must bind container port 8000 to 127.0.0.1"
+)
 assert re.search(r"^\s*-\s*[A-Za-z0-9_][A-Za-z0-9_.-]*:/app/var\b", compose, re.MULTILINE), (
-    "compose.yaml must mount a named volume at /app/var (not a bind mount)"
+    "docker-compose.yaml must mount a named volume at /app/var (not a bind mount)"
 )
 grace_match = re.search(r"stop_grace_period:\s*(\d+)s", compose)
 assert grace_match and int(grace_match.group(1)) >= 60, (
-    "compose.yaml must set stop_grace_period >= 60s"
+    "docker-compose.yaml must set stop_grace_period >= 60s"
 )
 print("OK: packaging hygiene (C-11)")
 '

@@ -20,7 +20,7 @@
 - **F-06** QUANDO `LLM_PROVIDER=ollama`, o sistema DEVE usar `LiteLlm` com `ollama_chat/<OLLAMA_MODEL>` em `OLLAMA_API_BASE`.
 - **F-07** SE `LLM_PROVIDER` tiver valor desconhecido, ou `gemini` sem chave, ENTÃO a subida DEVE falhar com mensagem clara, antes de aceitar requisições.
 - **F-08** O sistema NÃO DEVE escrever em `dados/`; os arquivos são só lidos.
-- **F-09** O sistema DEVE rodar como container: uma imagem Docker construída pelo `Dockerfile` da raiz e um `compose.yaml` que sobe a API em `http://localhost:8000` com `docker compose up` e restaura com `docker compose run --rm api aurora-restaurar`.
+- **F-09** O sistema DEVE rodar como container: uma imagem Docker construída pelo `Dockerfile` da raiz e um `../../docker-compose.yaml` que sobe a API em `http://localhost:8000` com `docker compose up` e restaura com `docker compose run --rm api aurora-restaurar`.
 - **F-10** A imagem DEVE seguir o modelo doze-fatores para rodar sem mudança no Kubernetes no futuro: configuração só por variáveis de ambiente, estado só no diretório `var/` montado como volume, log em `stdout` e encerramento limpo por `SIGTERM`.
 - **F-11** A imagem NÃO DEVE conter segredos nem bancos locais: `.env` e `var/` ficam no `.dockerignore`, e a chave entra só em tempo de execução.
 
@@ -95,7 +95,7 @@ O alvo de execução é **container em todo lugar**: Docker Compose na máquina 
 
 Nenhum `ARG`/`ENV` com a chave: ela ficaria gravada nas camadas da imagem.
 
-**`compose.yaml` (raiz)**, um único serviço:
+**`../../docker-compose.yaml` (raiz)**, um único serviço:
 
 ```yaml
 services:
@@ -147,7 +147,7 @@ Além dos testes automatizados, o projeto mantém ferramentas estáticas configu
 - **Mypy** (`mypy src`): checagem estática de tipos no pacote `src/aurora`.
 - **Import Linter** (`lint-imports`): impõe em código as fronteiras de Clean Architecture (`aurora.domain` independente de frameworks e camadas externas; `aurora.application` dependendo apenas de `aurora.domain`) assim que as camadas existirem em `src/aurora/`.
 - **Pytest `--strict-markers`**: impede markers não declarados; todo teste deve pertencer a pelo menos uma das 4 camadas (`static`, `unit`, `integration`, `api`).
-- **Segurança no CI**: **Gitleaks** (detecção de segredos), **pip-audit** (CVEs em pacotes Python) e **Trivy** (`fs`/`config` em `uv.lock`, `Dockerfile` e `compose.yaml`, além de `image` na imagem Docker construída, bloqueando severidades `HIGH,CRITICAL`).
+- **Segurança no CI**: **Gitleaks** (detecção de segredos), **pip-audit** (CVEs em pacotes Python) e **Trivy** (`fs`/`config` em `uv.lock`, `Dockerfile` e `../../docker-compose.yaml`, além de `image` na imagem Docker construída, bloqueando severidades `HIGH,CRITICAL`).
 
 ### CI (GitHub Actions) e scripts locais (`scripts/ci/`)
 
@@ -155,7 +155,7 @@ Toda lógica de validação vive em scripts dedicados em `scripts/ci/` (`hygiene
 
 O workflow principal `.github/workflows/ci.yml` roda automaticamente em todo `pull_request` (e manualmente via `workflow_dispatch`), sem precisar de `GOOGLE_API_KEY`, orquestrando em paralelo um *reusable workflow* (`workflow_call`) dedicado por camada:
 
-- **`hygiene.yml`** (`scripts/ci/hygiene.sh`): valida `uv lock --check`, integridade de `dados/` contra `be87e1d` (C-02), ausência de `.env`, `var/` e chaves `AIza...` versionadas (C-03), pin exato `google-adk==2.x.y >= 2.2.0` (C-01) e higiene de empacotamento em `.dockerignore`, `Dockerfile` e `compose.yaml` (C-11).
+- **`hygiene.yml`** (`scripts/ci/hygiene.sh`): valida `uv lock --check`, integridade de `dados/` contra `be87e1d` (C-02), ausência de `.env`, `var/` e chaves `AIza...` versionadas (C-03), pin exato `google-adk==2.x.y >= 2.2.0` (C-01) e higiene de empacotamento em `.dockerignore`, `Dockerfile` e `../../docker-compose.yaml` (C-11).
 - **`quality.yml`** (`scripts/ci/quality.sh`): executa `ruff check .`, `ruff format --check .`, `mypy src`, `lint-imports` (quando `src/aurora/domain` existir) e garante que nenhum teste em `tests/` fique sem marker de camada.
 - **`security.yml`** (`scripts/ci/security.sh` + Actions): executa **Gitleaks**, `pip-audit` e **Trivy** (`fs` + `config`, severidades `HIGH,CRITICAL`).
 - **`tests.yml`** (`scripts/ci/tests.sh`, matriz por camada): executa separadamente cada camada de teste sem LLM (`static`, `unit`, `integration`, `api`) via `uv run pytest -v -m <camada>` (tolerando camadas ainda vazias na Onda 0).
@@ -172,7 +172,7 @@ O workflow principal `.github/workflows/ci.yml` roda automaticamente em todo `pu
 | T-F-05 | `.gitignore` com `var/` e `.idea/` |
 | T-F-06 | Smoke test: um agente com uma tool de soma, rodado com Gemini e com Ollama; confirma o ID do modelo Gemini e os limites do free tier |
 | T-F-07 | `cli.py` com os dois comandos (corpo real nas ondas 1 e 4); `aurora-api` lê `AURORA_HOST` |
-| T-F-08 | `Dockerfile` multi-stage, `.dockerignore` e `compose.yaml` com volume nomeado, porta em `127.0.0.1` e `stop_grace_period` |
+| T-F-08 | `Dockerfile` multi-stage, `.dockerignore` e `../../docker-compose.yaml` com volume nomeado, porta em `127.0.0.1` e `stop_grace_period` |
 | T-F-09 | Teste de fumaça da imagem (CT-01): `docker compose build`, imagem sem `.env` nem `var/` (`docker run --rm aurora-api:local ls -a /app`), processo como não root. Subir e responder no host entra na Onda 1 (CT-02), quando `aurora-api` tiver corpo |
 | T-F-10 | Automação de CI no GitHub Actions (`.github/workflows/ci.yml` + *reusable workflows* por camada: `hygiene.yml`, `quality.yml`, `security.yml`, `tests.yml` nas 4 camadas e `container.yml`) disparada em `pull_request` |
 

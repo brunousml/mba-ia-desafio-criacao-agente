@@ -45,7 +45,7 @@ O trabalho técnico desta feature é ser a **ponte entre um pedido HTTP síncron
 - Montagem de `resposta` a partir dos eventos.
 - Serialização dos eventos.
 - Comando `aurora-api`, com host vindo de `AURORA_HOST`.
-- Comportamento dentro do container (porta, host, sinal de parada); o empacotamento em si (`Dockerfile`, `compose.yaml`) está em [design/00](../00-fundacao.md#container).
+- Comportamento dentro do container (porta, host, sinal de parada); o empacotamento em si (`Dockerfile`, `../../../docker-compose.yaml`) está em [design/00](../00-fundacao.md#container).
 
 **Fica de fora**
 
@@ -308,8 +308,8 @@ Como rodar cada um:
 | Porta | `cli.py` | `8000` | Fixa: o contrato diz `localhost:8000`. Sem variável de ambiente para não abrir espaço a erro |
 | Workers | `cli.py` | `1` | Travas por sessão em memória (ADR 010) |
 | `reload` | `cli.py` | `False` | O reload sobe um processo filho; com dois processos as travas deixam de valer |
-| Encerramento | `cli.py` + `compose.yaml` | `timeout_graceful_shutdown=55`; `stop_grace_period: 60s` (Kubernetes: `terminationGracePeriodSeconds: 60`) | O uvicorn espera as requisições em andamento até 55 s; o orquestrador só manda `SIGKILL` depois de 60 s. Sem isso, o padrão do Docker (10 s) corta uma mensagem no meio |
-| Réplicas | `compose.yaml`; futuro `deploy/k8s/` | `1` | ADR 010; um único serviço `api` no Compose, `replicas: 1` + `strategy: Recreate` no Kubernetes |
+| Encerramento | `cli.py` + `../../../docker-compose.yaml` | `timeout_graceful_shutdown=55`; `stop_grace_period: 60s` (Kubernetes: `terminationGracePeriodSeconds: 60`) | O uvicorn espera as requisições em andamento até 55 s; o orquestrador só manda `SIGKILL` depois de 60 s. Sem isso, o padrão do Docker (10 s) corta uma mensagem no meio |
+| Réplicas | `../../../docker-compose.yaml`; futuro `deploy/k8s/` | `1` | ADR 010; um único serviço `api` no Compose, `replicas: 1` + `strategy: Recreate` no Kubernetes |
 | `LOG_LEVEL` | `.env` (proposta, opcional) | `INFO` | Entra no `.env.example` sem valor |
 | Variáveis do modelo e dos bancos | `.env` | Ver [design/00](../00-fundacao.md) | Validadas no `lifespan` |
 | Retry do modelo | cliente do modelo | `Gemini(retry_options=types.HttpRetryOptions(attempts=4, initial_delay=1.0, max_delay=30.0))` (confirmado em ADK 2.2.0) | Nunca em volta do `Runner` (§7) |
