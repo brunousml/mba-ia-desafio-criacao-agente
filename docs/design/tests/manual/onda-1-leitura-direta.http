@@ -1,0 +1,14 @@
+# M1-05 e M1-06: reinicie a API e rode de novo, o resultado não muda.
+# Antes: ./docs/design/tests/manual/manual.sh [--docker] seed leitura-direta
+# Com a API no ar (manual.sh [--docker] serve), rode o arquivo inteiro. Só leitura: pode repetir.
+
+@host = http://localhost:8000
+
+### Reserva gravada direto no banco
+GET {{host}}/apartamentos/102/reservas
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("corpo esperado", () => client.assert(JSON.stringify(response.body) === '[{"codigo":"RSV-MANUAL","area":"quadra","data":"2030-05-01"}]', JSON.stringify(response.body)));
+%}
+

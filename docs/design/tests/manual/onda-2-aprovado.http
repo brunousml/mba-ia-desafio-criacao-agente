@@ -1,0 +1,20 @@
+# M2-04, M2-05 e M2-11: aprovações gravam e sobrevivem ao reinício.
+# Antes: ./docs/design/tests/manual/manual.sh [--docker] seed onda-2-aprovado
+# Com a API no ar (manual.sh [--docker] serve), rode o arquivo inteiro. Só leitura: pode repetir.
+
+@host = http://localhost:8000
+
+### Visitante autorizado
+GET {{host}}/apartamentos/101/visitantes
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("corpo esperado", () => client.assert(JSON.stringify(response.body) === '[{"nome":"João Silva","data":"2030-04-20"}]', JSON.stringify(response.body)));
+%}
+
+### Reserva aprovada (código variável)
+GET {{host}}/apartamentos/101/reservas
+
+> {%
+  client.test("churrasqueira criada", () => client.assert((b => b.length === 2 && b.some(x => x.area === "churrasqueira" && x.data === "2030-04-20"))(response.body), JSON.stringify(response.body)));
+%}
