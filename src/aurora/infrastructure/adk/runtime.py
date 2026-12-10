@@ -39,11 +39,15 @@ class AuroraRuntime:
     session_service: DatabaseSessionService
     runner: Runner
     root_agent: LlmAgent
+    _owns_session_service: bool = True
 
     async def close(self) -> None:
-        """Close the ADK runner and underlying session store engine cleanly."""
-        await self.runner.close()
-        await self.session_service.close()
+        """Close the ADK runner and, if owned, the underlying session store engine cleanly."""
+        try:
+            await self.runner.close()
+        finally:
+            if self._owns_session_service:
+                await self.session_service.close()
 
 
 def create_runtime(
@@ -51,7 +55,7 @@ def create_runtime(
     model: Any,
     condominium_repository: CondominiumRepository,
     regulation_search: SearchRegulation,
-    sessions_db: Path,
+    sessions_db: Path | None = None,
     app_name: str = APP_NAME,
     translator: Translator | None = None,
     session_service: DatabaseSessionService | None = None,
@@ -61,6 +65,8 @@ def create_runtime(
     Uses the spike-validated C4 topology: `reservations` and `visitors` as transferable
     `sub_agents`, `regulation` as an `AgentTool`, and `resumability_config=None`.
     """
+    if session_service is None and sessions_db is None:
+        raise ValueError("Either 'sessions_db' or 'session_service' must be provided.")
     reservation_tools = build_reservation_tools(condominium_repository, translator=translator)
     visitor_tools = build_visitor_tools(condominium_repository, translator=translator)
     regulation_tools = build_regulation_tools(regulation_search)
@@ -82,13 +88,18 @@ def create_runtime(
         root_agent=root_agent,
         resumability_config=None,
     )
-    active_session_service = (
-        session_service if session_service is not None else create_session_service(sessions_db)
-    )
+    owns_session_service = session_service is None
+    if session_service is not None:
+        active_session_service = session_service
+    elif sessions_db is not None:
+        active_session_service = create_session_service(sessions_db)
+    else:
+        raise ValueError("Either 'sessions_db' or 'session_service' must be provided.")
     runner = Runner(app=adk_app, session_service=active_session_service)
     return AuroraRuntime(
         app=adk_app,
         session_service=active_session_service,
         runner=runner,
         root_agent=root_agent,
+        _owns_session_service=owns_session_service,
     )

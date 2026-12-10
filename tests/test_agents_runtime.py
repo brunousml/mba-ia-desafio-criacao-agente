@@ -99,6 +99,7 @@ def test_c06_root_and_specialists_topology_and_no_data_tools(tmp_path: Path) -> 
             VISITORS_AGENT_NAME,
         }
         assert {tool.agent.name for tool in agent_tools} == {REGULATION_AGENT_NAME}
+        assert {tool.name for tool in agent_tools} == {REGULATION_AGENT_NAME}
 
         # Spike C4: transfer locks must stay disabled on sub_agent specialists.
         by_name = {agent.name: agent for agent in sub_agents}
@@ -266,11 +267,20 @@ def test_runtime_regulation_agent_tool_isolates_parent_events(tmp_path: Path) ->
                 user_id="resident",
                 state={"apartment": "101"},
             )
-            await _send_part(
+            emitted = await _send_part(
                 runtime,
                 session_id=session.id,
                 part=types.Part(text="Qual o horário da piscina?"),
             )
+            final_texts = [
+                part.text
+                for event in emitted
+                if event.content and event.content.parts
+                for part in event.content.parts
+                if getattr(part, "text", None)
+            ]
+            assert any("Art. 22" in text for text in final_texts)
+
             stored = await runtime.session_service.get_session(
                 app_name=APP_NAME,
                 user_id="resident",
@@ -282,6 +292,12 @@ def test_runtime_regulation_agent_tool_isolates_parent_events(tmp_path: Path) ->
             ]
             assert REGULATION_AGENT_NAME in parent_tool_calls
             assert "search_regulation" not in parent_tool_calls
+            serialized_events = " ".join(
+                str(event.model_dump(mode="json", by_alias=True, exclude_none=True))
+                for event in stored.events
+            )
+            assert "search_regulation" not in serialized_events
+            assert "churrasqueira" not in serialized_events.casefold()
         finally:
             await runtime.close()
             repo.dispose()
@@ -370,7 +386,7 @@ def test_agents_package_lazy_root_agent_export(
     from aurora.infrastructure.config import Config
 
     with pytest.raises(AttributeError):
-        _ = agents_pkg.non_existent_symbol  # type: ignore[attr-defined]
+        _ = agents_pkg.non_existent_symbol
 
     cfg = Config(
         llm_provider="gemini",
@@ -382,14 +398,79 @@ def test_agents_package_lazy_root_agent_export(
         sessions_db=tmp_path / "sessions.db",
         aurora_locale="pt-BR",
     )
+    created_repos: list[SqlAlchemyCondominiumRepository] = []
+    original_repo_cls = SqlAlchemyCondominiumRepository
+
+    def _tracking_repo(db_path: Path) -> SqlAlchemyCondominiumRepository:
+        repo = original_repo_cls(db_path)
+        created_repos.append(repo)
+        return repo
+
     monkeypatch.setattr("aurora.infrastructure.config.load_config", lambda: cfg)
     monkeypatch.setattr(
         "aurora.infrastructure.llm.factory.create_model", lambda _cfg: ScriptedLlm()
     )
+    monkeypatch.setattr(
+        "aurora.infrastructure.persistence.repository.SqlAlchemyCondominiumRepository",
+        _tracking_repo,
+    )
     monkeypatch.setattr(agents_pkg, "_cached_root_agent", None)
 
-    loaded = agents_pkg.root_agent
-    assert isinstance(loaded, LlmAgent)
-    assert loaded.name == ROOT_AGENT_NAME
-    assert agents_pkg.root_agent is loaded
-    monkeypatch.setattr(agents_pkg, "_cached_root_agent", None)
+    try:
+        loaded = agents_pkg.root_agent
+        assert isinstance(loaded, LlmAgent)
+        assert loaded.name == ROOT_AGENT_NAME
+        assert agents_pkg.root_agent is loaded
+    finally:
+        monkeypatch.setattr(agents_pkg, "_cached_root_agent", None)
+        for repo in created_repos:
+            repo.dispose()
+
+
+@pytest.mark.integration
+def test_create_runtime_external_session_service_ownership_and_validation(tmp_path: Path) -> None:
+    """Injected session_service does not require sessions_db and is not closed by runtime."""
+    from aurora.infrastructure.adk.session_service import create_session_service
+
+    repo = SqlAlchemyCondominiumRepository(tmp_path / "condominium.db")
+    regulation_search = SearchRegulation(
+        Bm25RegulationRepository(load_regulation_index(REGULATION_PATH))
+    )
+
+    with pytest.raises(ValueError, match=r"sessions_db.*session_service"):
+        create_runtime(
+            model=ScriptedLlm(),
+            condominium_repository=repo,
+            regulation_search=regulation_search,
+        )
+
+    async def _run() -> None:
+        external_service = create_session_service(tmp_path / "external_sessions.db")
+        runtime = create_runtime(
+            model=ScriptedLlm(),
+            condominium_repository=repo,
+            regulation_search=regulation_search,
+            session_service=external_service,
+        )
+        try:
+            session = await external_service.create_session(
+                app_name=APP_NAME,
+                user_id="resident",
+                state={"apartment": "101"},
+            )
+            await runtime.close()
+            # External service remains usable after runtime.close().
+            persisted = await external_service.get_session(
+                app_name=APP_NAME,
+                user_id="resident",
+                session_id=session.id,
+            )
+            assert persisted is not None
+            assert persisted.state == {"apartment": "101"}
+        finally:
+            await external_service.close()
+
+    try:
+        asyncio.run(_run())
+    finally:
+        repo.dispose()
