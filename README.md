@@ -1,6 +1,7 @@
 # Regra é regra: o assistente virtual do Residencial Aurora
 
-> Documentação de design e arquitetura: [docs/design/README.md](docs/design/README.md)
+> - **Instalação e execução:** [docs/instalacao-e-execucao.md](docs/instalacao-e-execucao.md)
+> - **Design e arquitetura:** [docs/design/README.md](docs/design/README.md)
 
 O Residencial Aurora vai ganhar um assistente no aplicativo dos moradores. Pelo chat, cada morador reserva o salão de festas, a churrasqueira e a quadra, cancela as próprias reservas, autoriza a entrada de visitantes e tira dúvidas sobre o regulamento interno.
 
@@ -285,52 +286,6 @@ A armadilha mais cara deste desafio é silenciosa: a rota de confirmações acei
 
 Enquanto desenvolve, o adk web continua sendo o melhor lugar para ver transferências, chamadas de tool e pedidos de confirmação acontecendo. E a filosofia do desafio cabe numa frase: o modelo decide o caminho, o código decide o que é permitido.
 
-## Dev Container
+## Instalação e execução
 
-O projeto conta com um ambiente padronizado em `.devcontainer/` (Python 3.12, `uv`, `sqlite3`, `jq`, Claude Code e Antigravity CLI), com as portas `8000` (API) e `8001` (ADK Web) expostas e acesso ao host via `host.docker.internal` (útil caso utilize Ollama localmente em `http://host.docker.internal:11434`).
-
-### Pelo editor (VS Code / JetBrains)
-
-Abra o repositório no editor com a extensão de Dev Containers instalada e selecione **Reopen in Container**.
-
-### Pelo terminal (via scripts)
-
-Pré-requisito: Docker em execução.
-
-```bash
-# Sobe o Dev Container (constrói a imagem se necessário e roda `uv sync` quando houver `pyproject.toml`)
-./scripts/devcontainer-up.sh
-
-# Reconstruir a imagem do zero e recriar o container
-./scripts/devcontainer-up.sh --rebuild
-
-# Abrir um shell interativo dentro do container
-./scripts/devcontainer-shell.sh
-
-# Executar um comando diretamente dentro do container
-./scripts/devcontainer-shell.sh uv run aurora-api
-
-# Parar e remover o container (mantém os arquivos do repositório intactos)
-./scripts/devcontainer-down.sh
-```
-
-### Agentes de código no container (`claude` e `agy`)
-
-A imagem do Dev Container já traz o Claude Code (`claude`) e o Antigravity CLI (`agy`):
-
-```bash
-./scripts/devcontainer-claude.sh [args]   # roda `claude` no container
-./scripts/devcontainer-agy.sh [args]      # roda `agy` no container
-```
-
-O primeiro uso pede login. O login fica nos volumes nomeados `aurora-dev-claude` (`~/.claude`) e `aurora-dev-agy` (`~/.gemini`), então sobrevive a `--rebuild` e a `devcontainer-down.sh`. Nenhuma credencial entra na imagem nem no repositório. Para apagar os logins: `docker volume rm aurora-dev-claude aurora-dev-agy`.
-
-### Rodando o projeto dentro do container
-
-```bash
-./scripts/devcontainer-shell.sh uv sync
-./scripts/devcontainer-shell.sh uv run aurora-restaurar   # restaura reservas e visitantes para o estado de dados/
-./scripts/devcontainer-shell.sh uv run aurora-api         # sobe a API em http://localhost:8000
-```
-
-Este modo usa o `var/` local. O caminho oficial com Docker Compose usa o volume `aurora-var`; não aponte os dois para os mesmos bancos. A referência completa dos comandos está em [`.devcontainer/README.md`](.devcontainer/README.md).
+Consulte o guia completo em [docs/instalacao-e-execucao.md](docs/instalacao-e-execucao.md) para pré-requisitos, configuração do `.env`, execução com Docker Compose ou `uv`, validação da API e uso do Dev Container (detalhes adicionais do Dev Container e agentes `claude`/`agy` em [`.devcontainer/README.md`](.devcontainer/README.md)).
