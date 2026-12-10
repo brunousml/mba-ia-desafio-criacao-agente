@@ -17,7 +17,7 @@ from aurora.interfaces.http.app import create_app
 @pytest.fixture()
 def tmp_db(tmp_path: Path) -> Path:
     """Create a fresh SQLite condominium database seeded from dados/ in tmp_path."""
-    db_path = tmp_path / "condominio.db"
+    db_path = tmp_path / "condominium.db"
     repo = SqlAlchemyCondominiumRepository(db_path)
     try:
         RestoreCondominiumData(repo, JsonSeedDataSource()).execute()
@@ -29,8 +29,8 @@ def tmp_db(tmp_path: Path) -> Path:
 @pytest.fixture()
 def api_client(tmp_path: Path) -> Iterator[tuple[TestClient, Path, Path]]:
     """Provide a FastAPI TestClient backed by isolated temporary SQLite databases."""
-    condominio_db = tmp_path / "condominio.db"
-    sessoes_db = tmp_path / "sessoes.db"
-    app = create_app(condominio_db=condominio_db, sessoes_db=sessoes_db)
+    condominium_db = tmp_path / "condominium.db"
+    sessions_db = tmp_path / "sessions.db"
+    app = create_app(condominium_db=condominium_db, sessions_db=sessions_db)
     with TestClient(app) as client:
-        yield client, condominio_db, sessoes_db
+        yield client, condominium_db, sessions_db

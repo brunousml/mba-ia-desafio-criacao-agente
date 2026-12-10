@@ -14,13 +14,13 @@
 
 É a onda da **armadilha silenciosa**: a rota de confirmações aceita a resposta, nada dá erro e a ação não executa. A defesa é testar a retomada em três níveis, do mais barato ao mais caro:
 
-1. **Unidade, com eventos reais.** `confirmacoes_pendentes` e `traduzir` rodam sobre os eventos gravados no spike (`tests/fixtures/eventos/`). Rápido e independente do ADK.
+1. **Unidade, com eventos reais.** `confirmacoes_pendentes` e `traduzir` rodam sobre os eventos gravados no spike (`tests/fixtures/events/`). Rápido e independente do ADK.
 2. **API, com modelo falso.** O app inteiro (FastAPI, `Runner`, `DatabaseSessionService` em arquivo) roda com o modelo falso roteirizado. Aqui se prova o contrato, os códigos `404` e `409`, a retomada depois de reiniciar e a disputa, de forma determinística. Toda asserção de G1 confere **o banco**, não a resposta: "aprovar grava uma" quer dizer contar linhas na rota de verificação.
 3. **E2E, com Gemini.** O script do avaliador confirma que o modelo real percorre o mesmo caminho.
 
 Se o spike mostrou que o modelo falso não funciona, A-03 a A-09 viram passos do E2E e o portão fica igual.
 
-**Reinício na camada API (A-07):** o teste fecha o app (fim do `lifespan`), cria um app novo apontando para os mesmos arquivos e aprova a pendência criada antes. No E2E (passo 13), o script para o container com `docker compose stop api` (`SIGTERM`, o mesmo que o Ctrl+C do `docker compose up`) e sobe de novo com `docker compose up -d --wait`; no `--modo local`, manda `SIGINT` ao subprocesso.
+**Reinício na camada API (A-07):** o teste fecha o app (fim do `lifespan`), cria um app novo apontando para os mesmos arquivos e aprova a pendência criada antes. No E2E (passo 13), o script para o container com `docker compose stop api` (`SIGTERM`, o mesmo que o Ctrl+C do `docker compose up`) e sobe de novo com `docker compose up -d --wait`; no `--mode local`, manda `SIGINT` ao subprocesso.
 
 **Reinício na camada container (CT-03 e CT-04):** recriar o container prova que o estado está no volume, e parar no meio de uma mensagem prova que o prazo de encerramento cobre a execução inteira.
 
@@ -38,7 +38,7 @@ Se o spike mostrou que o modelo falso não funciona, A-03 a A-09 viram passos do
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| C-05 | Escrita do apartamento | `state["apartamento"]` só é escrito em `api/rotas.py:criar_sessao` |
+| C-05 | Escrita do apartamento | `state["apartment"]` só é escrito em `api/rotas.py:criar_sessao` |
 | C-10 | Resposta de confirmação | `"adk_request_confirmation"` só é **escrito** em `montar_resposta` (G1-08) |
 | U-06 | `confirmacoes_pendentes` | Fixture S-1 antes da aprovação → 1 pendência; depois → 0; S-2 negado → 0; lista vazia sem eventos |
 | U-07 | `traduzir` | Reserva → `acao="reservar_area"`, `detalhes` com `area` e `data`; visitante → `nome` e `data` |
@@ -95,8 +95,8 @@ Todos os testes C, U, I e A das Ondas 0 a 3, CT-01 e CT-02, mais o passo 1 do E2
 
 ```bash
 uv run pytest                                # C, U, I e A, sem chave
-./scripts/testes-container.sh                # CT-01 a CT-04, sem chave
-uv run python scripts/avaliador.py --ate 14  # Gemini, API no container
+./scripts/container-tests.sh                # CT-01 a CT-04, sem chave
+uv run python scripts/evaluator.py --until 14  # Gemini, API no container
 ```
 
 ## Evidência a registrar

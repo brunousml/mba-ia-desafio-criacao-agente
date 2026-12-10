@@ -22,7 +22,7 @@ Fonte da verdade: o enunciado na [plataforma Full Cycle](https://plataforma.full
 | --- | --- | --- |
 | Armazenamento | SQLite (um arquivo para o condomínio, outro para as sessões do ADK, ambos fora do Git), num volume persistente do container | Sem serviço de banco externo, e o índice único parcial resolve a Garantia 5 na gravação |
 | Execução | **Decidido (09/12):** tudo em containers. Imagem Docker única + `docker compose up` localmente; Kubernetes como alvo futuro, com uma réplica enquanto o banco for SQLite. `uv run` continua valendo para desenvolvimento | Mesmo artefato do desenvolvimento à produção; detalhes no [HLD](hld.md) §2 e §7 |
-| Exclusividade da reserva | Tabela `reservas` com status `ativa`/`cancelada` e **índice único parcial em (área, data) onde status = ativa**; insert dentro de transação, capturando o erro de violação e devolvendo "data ocupada" como resposta normal | A exclusividade vale no instante da gravação. Cancelar muda o status e nunca apaga a linha |
+| Exclusividade da reserva | Tabela `reservations` com status `active`/`cancelled` e **índice único parcial em (área, data) onde status = active**; insert dentro de transação, capturando o erro de violação e devolvendo "data ocupada" como resposta normal | A exclusividade vale no instante da gravação. Cancelar muda o status e nunca apaga a linha |
 | Código da reserva | Gerado pelo sistema com chave única em **todas** as linhas, incluindo canceladas | Nunca repete, nem o de reserva cancelada |
 | Agente principal | Só conversa e distribui. **Sem o regulamento nas instruções** | Garantia 4 |
 | Especialistas (mínimo 2) | (1) reservas: disponibilidade, reservar, cancelar, listar as minhas; (2) visitantes: autorizar e listar; (3) regulamento: uma tool de consulta | Responsabilidades separadas e instruções curtas |
@@ -44,7 +44,7 @@ Tudo que muda entre ambientes vem do `.env`. O `.env.example` traz só os nomes:
 | `GEMINI_MODEL` | modelo Gemini; trocar por outro só aqui | `gemini-3.1-flash-lite` (o mais barato com free tier; ID exato a conferir no AI Studio) |
 | `OLLAMA_MODEL` | modelo local, que precisa suportar tool calling | `qwen3.8:27b-mlx` (o único instalado; declara suporte a `tools`), usado no ADK como `ollama_chat/qwen3.8:27b-mlx` |
 | `OLLAMA_API_BASE` | endereço do Ollama | `http://localhost:11434` |
-| `CONDOMINIO_DB` / `SESSOES_DB` | caminhos dos dois arquivos SQLite | `var/condominio.db`, `var/sessoes.db` |
+| `CONDOMINIUM_DB` / `SESSIONS_DB` | caminhos dos dois arquivos SQLite | `var/condominium.db`, `var/sessions.db` |
 
 Regra do Gemini: usar sempre o modelo mais simples e barato que tenha free tier. Em 08/12 são dois Flash-Lite com free tier: o 3.1 (pago: US$ 0,25 de entrada e US$ 1,50 de saída por 1M de tokens) e o 3.5 (US$ 0,30 e US$ 2,50) ([preços](https://ai.google.dev/gemini-api/docs/pricing), [3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)). Padrão: 3.1 Flash-Lite. Se ele errar transferência ou tool calling no spike, subir para o 3.5 Flash-Lite, que também tem free tier. Os limites do free tier mudam: conferir na [página de rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) antes de rodar o script do avaliador.
 

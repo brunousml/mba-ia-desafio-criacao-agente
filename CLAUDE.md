@@ -15,7 +15,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Estado atual (verifique com `git log` antes de assumir)
 
 - **Onda 0 concluída** (fundação + spike da confirmação, Go em `google-adk[db]==2.2.0`; imagem Docker, Compose, skill `git-worktrees` e CI modular com `scripts/ci/`).
-- **Onda 1 concluída** (Clean Architecture em `domain/`, `application/`, `infrastructure/` e `interfaces/`; SQLAlchemy 2.0 + Alembic com WAL e índice único parcial `ux_reserva_ativa`; `DatabaseSessionService` em SQLite WAL; parser e busca BM25 do regulamento; rotas de verificação `/saude`, `/apartamentos/{n}/reservas` e `/apartamentos/{n}/visitantes`; `aurora-api`, `aurora-restaurar`, `scripts/avaliador.py --ate 1` e `CT-01`/`CT-02` operacionais).
+- **Onda 1 concluída** (Clean Architecture em `domain/`, `application/`, `infrastructure/` e `interfaces/`; SQLAlchemy 2.0 + Alembic com WAL e índice único parcial `ux_active_reservation`; `DatabaseSessionService` em SQLite WAL; parser e busca BM25 do regulamento; rotas de verificação `/saude`, `/apartamentos/{n}/reservas` e `/apartamentos/{n}/visitantes`; `aurora-api`, `aurora-restaurar`, `scripts/evaluator.py --until 1` e `CT-01`/`CT-02` operacionais).
 - **Próximo passo:** Onda 2 (casos de uso e tools ADK de reservas, visitantes e regulamento com G1, G2 e G5). `spike/` é código descartável de validação do ADK (não faz parte do pacote `aurora`); `docs/design/spike/resultados.md` registra a matriz de combinações e a decisão.
 - Antes de implementar uma onda, leia `docs/design/NN-*.md` e `docs/design/tests/onda-N-*.md`; IDs de tarefa (`T-F-07`) e de cenário (`S-1`, `CT-01`) citados em commits e testes vêm desses docs.
 
@@ -25,22 +25,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 uv sync                                   # instala (inclui grupo dev: pytest, httpx, ruff, mypy, import-linter, pip-audit)
 ./scripts/ci/all.sh                       # roda todas as validações locais (hygiene, quality, security, tests)
 ./scripts/ci/all.sh --container           # inclui testes de container (exige Docker)
-./scripts/ci/tests.sh unit                # roda uma camada específica (estatico, unit, integracao, api, all)
-uv run pytest tests/test_fundacao.py::test_config_gemini_sem_chave_falha   # um teste
-scripts/testes-container.sh [CT-01 CT-02] # testes da imagem/Compose (exige Docker; CT-01 e CT-02 ativos)
-uv run python scripts/avaliador.py --ate 1 # valida passo 1 com API no container (--modo local para uv run)
+./scripts/ci/tests.sh unit                # roda uma camada específica (static, unit, integration, api, all)
+uv run pytest tests/test_foundation.py::test_config_gemini_without_key_fails   # um teste
+scripts/container-tests.sh [CT-01 CT-02] # testes da imagem/Compose (exige Docker; CT-01 e CT-02 ativos)
+uv run python scripts/evaluator.py --until 1 # valida passo 1 com API no container (--mode local para uv run)
 
 # Spike (precisa de modelo real; Gemini exige GOOGLE_API_KEY no .env)
-uv run python -m spike.rodar_real --provider gemini --repeticoes 3
-uv run python -m spike.matriz --gemini --repeticoes 3
+uv run python -m spike.run_real --provider gemini --repetitions 3
+uv run python -m spike.matrix --gemini --repetitions 3
 ```
 
 Linter/formatter (`ruff`), tipagem (`mypy`), contratos de arquitetura (`import-linter`) e auditoria (`pip-audit`) são executados via `scripts/ci/` (mesmos scripts usados pelo GitHub Actions). Fora do Dev Container use `./scripts/devcontainer-shell.sh ...`.
 
 ## Arquitetura e armadilhas que exigem ler vários arquivos
 
-- **Config (`config.py`)**: `carregar_config()` faz `load_dotenv` e trata variável **vazia como ausente** (o `.env` copiado de `.env.example` tem todas as chaves vazias). `LLM_PROVIDER=gemini` exige `GOOGLE_API_KEY`; `ollama` não. No Compose, `environment:` sobrepõe valores vazios do `.env` (caminhos de banco em `/app/var`, `AURORA_HOST=0.0.0.0`).
-- **Modelo (`modelo.py`)**: `criar_modelo(cfg)` devolve `Gemini` (com `HttpRetryOptions`) ou `LiteLlm("ollama_chat/<modelo>")`. Ollama (`qwen3.8`) devolve `Part(thought=True)` junto da resposta: a API final deve filtrar `p.text and not p.thought`.
+- **Config (`infrastructure/config.py`)**: `load_config()` faz `load_dotenv` e trata variável **vazia como ausente** (o `.env` copiado de `.env.example` tem todas as chaves vazias). `LLM_PROVIDER=gemini` exige `GOOGLE_API_KEY`; `ollama` não. No Compose, `environment:` sobrepõe valores vazios do `.env` (caminhos de banco em `/app/var`, `AURORA_HOST=0.0.0.0`).
+- **Modelo (`infrastructure/llm/factory.py`)**: `create_model(cfg)` devolve `Gemini` (com `HttpRetryOptions`) ou `LiteLlm("ollama_chat/<modelo>")`. Ollama (`qwen3.8`) devolve `Part(thought=True)` junto da resposta: a API final deve filtrar `p.text and not p.thought`.
 - **Decisões do spike que o código das Ondas 2–4 deve seguir** (detalhes em `docs/design/spike/resultados.md`):
   - Confirmação via `FunctionTool(func, require_confirmation=...)`; o corpo da tool só roda após aprovação.
   - Topologia mista **sem** `disallow_transfer_to_parent/peers` (`False`) e `resumability_config=None`. Com bloqueios ativos, o `Runner` volta ao agente principal na retomada e a confirmação falha **silenciosamente** (`200` sem executar nada).

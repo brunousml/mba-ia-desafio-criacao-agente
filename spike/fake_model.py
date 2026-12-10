@@ -1,4 +1,4 @@
-"""Modelo falso roteirizado (BaseLlm) para testes determinísticos do spike."""
+"""Scripted fake model (BaseLlm) for deterministic spike runs."""
 
 from __future__ import annotations
 
@@ -12,18 +12,18 @@ from google.genai import types
 from pydantic import PrivateAttr
 
 
-def _nomes_tools(llm_request: LlmRequest) -> set[str]:
-    nomes: set[str] = set()
+def _tool_names(llm_request: LlmRequest) -> set[str]:
+    names: set[str] = set()
     if llm_request.config and llm_request.config.tools:
         for tool in llm_request.config.tools:
             if tool.function_declarations:
                 for decl in tool.function_declarations:
                     if decl.name:
-                        nomes.add(decl.name)
-    return nomes
+                        names.add(decl.name)
+    return names
 
 
-def _ultimo_texto_usuario(llm_request: LlmRequest) -> str:
+def _last_user_text(llm_request: LlmRequest) -> str:
     for content in reversed(llm_request.contents):
         if content.role == "user" and content.parts:
             if content.parts[0].text and content.parts[0].text.startswith("For context:"):
@@ -34,58 +34,58 @@ def _ultimo_texto_usuario(llm_request: LlmRequest) -> str:
     return ""
 
 
-def _ultima_function_response(llm_request: LlmRequest) -> types.FunctionResponse | None:
+def _last_function_response(llm_request: LlmRequest) -> types.FunctionResponse | None:
     if not llm_request.contents:
         return None
-    ultimo = llm_request.contents[-1]
-    if not ultimo.parts:
+    last = llm_request.contents[-1]
+    if not last.parts:
         return None
-    for part in reversed(ultimo.parts):
+    for part in reversed(last.parts):
         if part.function_response:
             return part.function_response
     return None
 
 
-class ModeloFalso(BaseLlm):
-    """BaseLlm determinístico que roteia ações conforme o agente e as tools disponíveis."""
+class FakeModel(BaseLlm):
+    """Deterministic BaseLlm routing actions by agent and available tools."""
 
-    model: str = "modelo-falso"
-    _contador_chamadas: int = PrivateAttr(default=0)
-    _falhar_proxima_chamada: bool = PrivateAttr(default=False)
-    _historico_decls: list[dict[str, Any]] = PrivateAttr(default_factory=list)
+    model: str = "fake-model"
+    _call_count: int = PrivateAttr(default=0)
+    _fail_next_call: bool = PrivateAttr(default=False)
+    _decl_history: list[dict[str, Any]] = PrivateAttr(default_factory=list)
 
-    def armar_falha(self) -> None:
-        self._falhar_proxima_chamada = True
+    def arm_failure(self) -> None:
+        self._fail_next_call = True
 
-    def resetar_falha(self) -> None:
-        self._falhar_proxima_chamada = False
+    def reset_failure(self) -> None:
+        self._fail_next_call = False
 
     @classmethod
     def supported_models(cls) -> list[str]:
-        return [r"modelo-falso.*"]
+        return [r"fake-model.*"]
 
     async def generate_content_async(
         self, llm_request: LlmRequest, stream: bool = False
     ) -> AsyncGenerator[LlmResponse, None]:
-        self._contador_chamadas += 1
+        self._call_count += 1
 
-        if self._falhar_proxima_chamada:
-            self._falhar_proxima_chamada = False
-            raise RuntimeError("Falha simulada do modelo (S-11)")
+        if self._fail_next_call:
+            self._fail_next_call = False
+            raise RuntimeError("Simulated model failure (S-11)")
 
-        tools = _nomes_tools(llm_request)
-        ultima_fr = _ultima_function_response(llm_request)
-        texto = _ultimo_texto_usuario(llm_request)
-        texto_low = texto.lower()
+        tools = _tool_names(llm_request)
+        last_fr = _last_function_response(llm_request)
+        text = _last_user_text(llm_request)
+        text_low = text.lower()
 
-        # 1. Agente consulta (tem a tool ler_regra)
-        if "ler_regra" in tools:
-            if ultima_fr and ultima_fr.name == "ler_regra":
-                resp = ultima_fr.response or {}
+        # 1. Lookup agent (has the read_rule tool)
+        if "read_rule" in tools:
+            if last_fr and last_fr.name == "read_rule":
+                resp = last_fr.response or {}
                 yield LlmResponse(
                     content=types.Content(
                         role="model",
-                        parts=[types.Part(text=f"Regulamento: {resp.get('regra', '')}")],
+                        parts=[types.Part(text=f"Rule: {resp.get('rule', '')}")],
                     )
                 )
                 return
@@ -95,7 +95,7 @@ class ModeloFalso(BaseLlm):
                     parts=[
                         types.Part(
                             function_call=types.FunctionCall(
-                                name="ler_regra", args={"tema": "silencio"}
+                                name="read_rule", args={"topic": "silencio"}
                             )
                         )
                     ],
@@ -103,22 +103,20 @@ class ModeloFalso(BaseLlm):
             )
             return
 
-        # 2. Agente especialista (tem a tool gravar)
-        if "gravar" in tools:
-            if ultima_fr and ultima_fr.name == "gravar":
+        # 2. Specialist agent (has the record tool)
+        if "record" in tools:
+            if last_fr and last_fr.name == "record":
                 yield LlmResponse(
                     content=types.Content(
                         role="model",
                         parts=[
-                            types.Part(
-                                text=f"Especialista concluiu gravar: {ultima_fr.response}"
-                            )
+                            types.Part(text=f"Specialist finished recording: {last_fr.response}")
                         ],
                     )
                 )
                 return
 
-            if "principal" in texto_low or "assunto geral" in texto_low:
+            if "principal" in text_low or "assunto geral" in text_low:
                 if "transfer_to_agent" in tools:
                     yield LlmResponse(
                         content=types.Content(
@@ -127,7 +125,7 @@ class ModeloFalso(BaseLlm):
                                 types.Part(
                                     function_call=types.FunctionCall(
                                         name="transfer_to_agent",
-                                        args={"agent_name": "principal"},
+                                        args={"agent_name": "root"},
                                     )
                                 )
                             ],
@@ -137,24 +135,24 @@ class ModeloFalso(BaseLlm):
                 yield LlmResponse(
                     content=types.Content(
                         role="model",
-                        parts=[types.Part(text="Especialista respondeu (sem voltar ao principal)")],
+                        parts=[types.Part(text="Specialist answered (without returning to root)")],
                     )
                 )
                 return
 
-            if "reservar" in texto_low or "gravar" in texto_low:
-                m_area = re.search(r"area=(\S+)", texto_low)
-                m_data = re.search(r"data=(\S+)", texto_low)
+            if "reservar" in text_low or "record" in text_low:
+                m_area = re.search(r"area=(\S+)", text_low)
+                m_date = re.search(r"date=(\S+)", text_low)
                 area = m_area.group(1) if m_area else "salao"
-                data = m_data.group(1) if m_data else "2026-12-20"
+                date = m_date.group(1) if m_date else "2026-12-20"
                 yield LlmResponse(
                     content=types.Content(
                         role="model",
                         parts=[
                             types.Part(
                                 function_call=types.FunctionCall(
-                                    name="gravar",
-                                    args={"area": area, "data": data},
+                                    name="record",
+                                    args={"area": area, "date": date},
                                 )
                             )
                         ],
@@ -165,26 +163,22 @@ class ModeloFalso(BaseLlm):
             yield LlmResponse(
                 content=types.Content(
                     role="model",
-                    parts=[types.Part(text=f"Especialista respondeu: {texto}")],
+                    parts=[types.Part(text=f"Specialist answered: {text}")],
                 )
             )
             return
 
-        # 3. Agente principal (tem AgentTool consulta e transfer_to_agent)
-        if ultima_fr and ultima_fr.name == "consulta":
+        # 3. Root agent (has the lookup AgentTool and transfer_to_agent)
+        if last_fr and last_fr.name == "lookup":
             yield LlmResponse(
                 content=types.Content(
                     role="model",
-                    parts=[
-                        types.Part(
-                            text=f"Principal (via consulta): {ultima_fr.response}"
-                        )
-                    ],
+                    parts=[types.Part(text=f"Root (via lookup): {last_fr.response}")],
                 )
             )
             return
 
-        if ("reservar" in texto_low or "gravar" in texto_low) and "transfer_to_agent" in tools:
+        if ("reservar" in text_low or "record" in text_low) and "transfer_to_agent" in tools:
             yield LlmResponse(
                 content=types.Content(
                     role="model",
@@ -192,7 +186,7 @@ class ModeloFalso(BaseLlm):
                         types.Part(
                             function_call=types.FunctionCall(
                                 name="transfer_to_agent",
-                                args={"agent_name": "especialista"},
+                                args={"agent_name": "specialist"},
                             )
                         )
                     ],
@@ -200,15 +194,15 @@ class ModeloFalso(BaseLlm):
             )
             return
 
-        if ("regulamento" in texto_low or "silencio" in texto_low) and "consulta" in tools:
+        if ("regulamento" in text_low or "silencio" in text_low) and "lookup" in tools:
             yield LlmResponse(
                 content=types.Content(
                     role="model",
                     parts=[
                         types.Part(
                             function_call=types.FunctionCall(
-                                name="consulta",
-                                args={"request": texto},
+                                name="lookup",
+                                args={"request": text},
                             )
                         )
                     ],
@@ -219,6 +213,6 @@ class ModeloFalso(BaseLlm):
         yield LlmResponse(
             content=types.Content(
                 role="model",
-                parts=[types.Part(text=f"Principal respondeu: {texto}")],
+                parts=[types.Part(text=f"Root answered: {text}")],
             )
         )

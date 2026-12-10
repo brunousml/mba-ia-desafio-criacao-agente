@@ -38,7 +38,7 @@ Esta onda junta tools já testadas com o modelo. O que muda é **o caminho** (qu
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| I-13 | Runtime persistido | Criar sessão com `state={"apartamento": "101"}`, rodar uma mensagem com o modelo falso, recriar `Runner` e serviço de sessão no mesmo arquivo: mesmo state, mesmos eventos, e a tool lê o 101 depois de recriar |
+| I-13 | Runtime persistido | Criar sessão com `state={"apartment": "101"}`, rodar uma mensagem com o modelo falso, recriar `Runner` e serviço de sessão no mesmo arquivo: mesmo state, mesmos eventos, e a tool lê o 101 depois de recriar |
 
 ### Manual exploratório (`adk web`, Gemini)
 
@@ -58,7 +58,7 @@ Todos os testes C, U e I das Ondas 0 a 2.
 ## Como rodar
 
 ```bash
-uv run pytest -m "estatico or unit or integracao"
+uv run pytest -m "static or unit or integration"
 uv run adk web src/aurora/agentes   # roteiros M-01 a M-04
 ```
 

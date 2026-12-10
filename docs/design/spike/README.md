@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Concluído: `ModeloFalso`, Ollama e Gemini (`resultados.md`). Go em C4 confirmado em 09/12/2026 |
+| Status | Concluído: `FakeModel`, Ollama e Gemini (`resultados.md`). Go em C4 confirmado em 09/12/2026 |
 | Objetivo | Responder todos os itens **[spike]** do HLD, dos design docs e dos FDDs |
 | Timebox | 1 dia (cerca de 8 h) |
 | Hipótese, matriz S-1 a S-9 e go/no-go | [design/01](../01-spike-confirmacao.md). Este doc só diz **como e em que ordem** executar |
@@ -64,7 +64,7 @@ Cobrem pendências dos FDDs que a matriz S-1 a S-9 não testa.
 
 ```
 spike/                 # raiz do repo, descartável
-  agentes.py  api.py  modelo_falso.py  matriz.py
+  agents.py  api.py  fake_model.py  matrix.py
 docs/design/spike/
   resultados.md        # uma linha por cenário e combinação
 ```

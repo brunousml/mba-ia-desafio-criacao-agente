@@ -18,9 +18,9 @@ Este repositório contém o projeto **Residencial Aurora** (Desafio de Criação
 4. **As 5 garantias devem estar em código (nunca apenas em prompt)**:
    - **G1 (Confirmação):** ações com cobrança (`taxa > 0`) ou liberação de acesso (visitantes) ficam pendentes até resposta em `POST /sessoes/{session_id}/confirmacoes`. Reenvio ou `id` inexistente retorna `409`. Ações sem cobrança/acesso (ex.: quadra com taxa `0`, cancelamento) não pedem confirmação.
    - **G2 (Isolamento por apartamento):** o apartamento é fixado na criação da sessão (`POST /sessoes`) e lido pelas tools exclusivamente do `state` da sessão. Nenhuma tool pode aceitar um apartamento escolhido pelo modelo sem validar contra a sessão, nem vazar dados de outros apartamentos na resposta ou nos eventos.
-   - **G3 (Persistência no reinício):** dados do condomínio (`var/condominio.db`) e sessões ADK (`var/sessoes.db`) persistem em SQLite com `WAL` e `busy_timeout` (no container, em `/app/var` num volume nomeado; nunca bind mount nem volume de rede). Reiniciar a API mantém sessões, eventos, reservas e visitantes. `aurora-restaurar` restaura reservas/visitantes a partir de `dados/`, preserva sessões e nunca reutiliza códigos de reserva já emitidos.
+   - **G3 (Persistência no reinício):** dados do condomínio (`var/condominium.db`) e sessões ADK (`var/sessions.db`) persistem em SQLite com `WAL` e `busy_timeout` (no container, em `/app/var` num volume nomeado; nunca bind mount nem volume de rede). Reiniciar a API mantém sessões, eventos, reservas e visitantes. `aurora-restaurar` restaura reservas/visitantes a partir de `dados/`, preserva sessões e nunca reutiliza códigos de reserva já emitidos.
    - **G4 (Regulamento consultado, não carregado):** o agente principal não recebe o regulamento nas instruções; dúvidas são respondidas consultando apenas trechos relevantes de `dados/regulamento.md`, sem poluir eventos da sessão com capítulos de outros assuntos.
-   - **G5 (Exclusividade sob concorrência):** no máximo uma reserva `ativa` por `(area, data)`, garantida no momento da gravação (índice único parcial `WHERE status = 'ativa'` + transação `BEGIN IMMEDIATE`). Em disputa simultânea, ambas as requisições retornam `200`, uma vence e a outra é recusada normalmente.
+   - **G5 (Exclusividade sob concorrência):** no máximo uma reserva ativa (`status = 'active'`) por `(area, date)`, garantida no momento da gravação (índice único parcial `WHERE status = 'active'` + transação `BEGIN IMMEDIATE`). Em disputa simultânea, ambas as requisições retornam `200`, uma vence e a outra é recusada normalmente.
 
 ---
 
@@ -42,7 +42,7 @@ O projeto possui Dev Container em `.devcontainer/` (Python 3.12, `uv`, `sqlite3`
 # Agentes de código dentro do Dev Container (Claude Code e Antigravity CLI)
 ./scripts/devcontainer-claude.sh [args]   # roda `claude --dangerously-skip-permissions` (YOLO) no container
 ./scripts/devcontainer-agy.sh [args]      # roda `agy --dangerously-skip-permissions` (YOLO) no container
-./scripts/devcontainer-sincronizar-agentes.sh [--credenciais]  # espelha config/skills/login/git do host
+./scripts/devcontainer-sync-agents.sh [--credentials]  # espelha config/skills/login/git do host
 ```
 
 `claude` e `agy` vêm instalados na imagem do Dev Container. Os scripts rodam os agentes em modo YOLO e sincronizam do host skills, `settings.json` (sem hooks), conta/login do Claude (Keychain), identidade do Git e as sessões do Claude deste projeto (bind mount); detalhes em `.devcontainer/README.md`. O `agy` ainda pede login no primeiro uso (`/login` no `claude` só se a cópia do Keychain falhar). O login fica nos volumes nomeados `aurora-dev-claude` (`~/.claude`) e `aurora-dev-agy` (`~/.gemini`), então sobrevive a `devcontainer-up.sh --rebuild` e `devcontainer-down.sh`. Nenhuma credencial entra na imagem nem no repositório. Para apagar os logins: `docker volume rm aurora-dev-claude aurora-dev-agy`.
@@ -81,7 +81,7 @@ Antes de implementar qualquer tarefa, consulte a documentação de design:
 
 | Onda | Foco | Docs principais |
 | --- | --- | --- |
-| **0 — Fundação e risco** | Setup `uv`, `.env`, `config.py`, `modelo.py` e spike de confirmação com SQLite + reinício | `00-fundacao.md`, `01-spike-confirmacao.md` |
+| **0 — Fundação e risco** | Setup `uv`, `.env`, `infrastructure/config.py`, `infrastructure/llm/factory.py` e spike de confirmação com SQLite + reinício | `00-fundacao.md`, `01-spike-confirmacao.md` |
 | **1 — Dados e conhecimento** | Esquema SQLite + WAL + índice único, restauração, índice/busca do regulamento, rotas de verificação | `02-g3-persistencia.md`, `03-g5-exclusividade.md`, `04-g4-regulamento.md`, `08-r7-api.md` |
 | **2 — Tools com garantias** | Tools de reservas, visitantes e regulamento com G1, G2 e G5 embutidos | `05-g2-sessao-apartamento.md`, `06-g1-confirmacao.md`, `03`, `04` |
 | **3 — Agentes e runtime** | Agente principal + especialistas, `App` e `Runner` | `07-r1-agentes.md` |
@@ -112,7 +112,7 @@ src/aurora/
       factory.py               # Fábrica do modelo (Gemini | Ollama LiteLlm)
     persistence/
       connection.py            # SQLAlchemy 2.0 Engine, pragmas WAL/busy_timeout/FK e BEGIN IMMEDIATE
-      models.py                # Modelos SQLAlchemy ORM + índice único parcial ux_reserva_ativa
+      models.py                # Modelos SQLAlchemy ORM + índice único parcial ux_active_reservation
       migrations/              # Alembic (env.py, versions/, runner programático)
       repository.py            # SqlAlchemyCondominiumRepository
       seed_loader.py           # JsonSeedDataSource (lê dados/*.json somente leitura)
@@ -131,8 +131,6 @@ src/aurora/
       confirmations.py         # (Onda 4) Tradutor de pendências/respostas de confirmação ADK
       app.py                   # create_app() e lifespan (injeção de dependências)
     cli.py                     # Entrypoints aurora-api e aurora-restaurar
-  config.py                    # Re-export de compatibilidade da Onda 0
-  modelo.py                    # Re-export de compatibilidade da Onda 0
   cli.py                       # Re-export para pyproject.toml (aurora-api, aurora-restaurar)
 scripts/
   ci/                          # Scripts de validação por camada (usados localmente e no CI)
@@ -140,10 +138,10 @@ scripts/
     hygiene.sh                 # Lockfile, C-01..C-03, C-11
     quality.sh                 # Ruff, Mypy, Import Linter e cobertura de markers
     security.sh                # pip-audit (+ gitleaks/trivy locais quando disponíveis)
-    tests.sh                   # Execução de pytest por camada (estatico, unit, integracao, api, all)
+    tests.sh                   # Execução de pytest por camada (static, unit, integration, api, all)
   devcontainer-*.sh            # Scripts do Dev Container
-  avaliador.py                 # Validação dos 15 passos (--modo docker | --modo local)
-  testes-container.sh          # Testes CT da imagem e do Compose
+  evaluator.py                 # Validação dos 15 passos (--mode docker | --mode local)
+  container-tests.sh          # Testes CT da imagem e do Compose
 Dockerfile                     # Imagem de execução da API (multi-stage, usuário não root)
 compose.yaml                   # Serviço api, volume aurora-var, porta 127.0.0.1:8000
 .dockerignore                  # .env, var/, .worktrees/ e o que não vai para a imagem
@@ -166,5 +164,5 @@ var/                           # Bancos SQLite do modo uv run (fora do Git)
 - **Uso de Git worktrees:** use sempre `git worktree` dedicada (com branch própria) durante o desenvolvimento de cada onda ou entrega, mantendo a branch base limpa. Toda worktree **deve ser criada em `.worktrees/<nome>` dentro do projeto** (siga a skill `git-worktrees` em `.agents/skills/git-worktrees/SKILL.md`). A pasta corrente, o `pytest`, o build Docker e qualquer script/checagem executada na raiz devem ignorar `.worktrees/`.
 - **Idioma:**
   - **Comunicação e documentação:** em português (PT-BR).
-  - **Código, ferramentas, skills e contratos internos:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, tools, skills (`.agents/skills/`), contratos internos, variáveis, tipos, testes, comentários, docstrings e logs internos.
-  - **Contrato externo do avaliador:** manter em português (PT-BR) apenas o que é exigido literalmente pelo enunciado/avaliador (rotas HTTP, chaves JSON serializadas da API via aliases/campos, arquivos somente leitura em `dados/`, comandos CLI previstos e interações/prompts voltados ao morador).
+  - **Código, ferramentas, skills e contratos internos:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, tools, skills (`.agents/skills/`), contratos internos, variáveis, tipos, testes, comentários, docstrings e logs internos. Vale também para o **banco**: tabelas, colunas, índices, constraints e valores gravados (como `status`).
+  - **Contrato externo do avaliador:** manter em português (PT-BR) apenas o que é exigido literalmente pelo enunciado/avaliador (rotas HTTP, chaves JSON serializadas da API via aliases/campos, arquivos somente leitura em `dados/` (a tradução para os nomes internos é feita em `seed_loader.py`), comandos CLI previstos e interações/prompts voltados ao morador).

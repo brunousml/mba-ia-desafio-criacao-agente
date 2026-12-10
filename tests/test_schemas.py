@@ -67,12 +67,12 @@ def test_output_schemas_serialize_with_pt_br_aliases() -> None:
     conv = ConversationResponse(
         reply="",
         pending_confirmations=[
-            PendingConfirmationResponse(id="c1", action="reservar_area", details={"taxa": 80.0})
+            PendingConfirmationResponse(id="c1", action="reserve_area", details={"taxa": 80.0})
         ],
     )
     assert conv.model_dump(by_alias=True) == {
         "resposta": "",
         "confirmacoes_pendentes": [
-            {"id": "c1", "acao": "reservar_area", "detalhes": {"taxa": 80.0}}
+            {"id": "c1", "acao": "reserve_area", "detalhes": {"taxa": 80.0}}
         ],
     }

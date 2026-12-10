@@ -31,27 +31,27 @@ logger = logging.getLogger(__name__)
 
 
 def _resolve_db_paths(
-    condominio_db: Path | None,
-    sessoes_db: Path | None,
+    condominium_db: Path | None,
+    sessions_db: Path | None,
 ) -> tuple[Path, Path]:
     load_dotenv()
     resolved_condo = (
-        condominio_db
-        if condominio_db is not None
-        else Path(os.environ.get("CONDOMINIO_DB", "").strip() or "var/condominio.db")
+        condominium_db
+        if condominium_db is not None
+        else Path(os.environ.get("CONDOMINIUM_DB", "").strip() or "var/condominium.db")
     )
     resolved_sessions = (
-        sessoes_db
-        if sessoes_db is not None
-        else Path(os.environ.get("SESSOES_DB", "").strip() or "var/sessoes.db")
+        sessions_db
+        if sessions_db is not None
+        else Path(os.environ.get("SESSIONS_DB", "").strip() or "var/sessions.db")
     )
     return resolved_condo, resolved_sessions
 
 
 def create_app(
     *,
-    condominio_db: Path | None = None,
-    sessoes_db: Path | None = None,
+    condominium_db: Path | None = None,
+    sessions_db: Path | None = None,
     data_dir: Path | None = None,
 ) -> FastAPI:
     """Create and wire the Residencial Aurora FastAPI application."""
@@ -62,7 +62,7 @@ def create_app(
         repository: SqlAlchemyCondominiumRepository | None = None
         session_service = None
         try:
-            resolved_condo, resolved_sessions = _resolve_db_paths(condominio_db, sessoes_db)
+            resolved_condo, resolved_sessions = _resolve_db_paths(condominium_db, sessions_db)
             resolved_data = resolve_data_dir(data_dir)
 
             repository = SqlAlchemyCondominiumRepository(resolved_condo)

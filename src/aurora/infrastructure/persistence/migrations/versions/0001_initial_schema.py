@@ -18,83 +18,83 @@ depends_on = None
 
 def upgrade() -> None:
     op.create_table(
-        "apartamentos",
-        sa.Column("numero", sa.String(), primary_key=True),
-        sa.Column("morador", sa.String(), nullable=False),
+        "apartments",
+        sa.Column("number", sa.String(), primary_key=True),
+        sa.Column("resident", sa.String(), nullable=False),
     )
 
     op.create_table(
         "areas",
         sa.Column("id", sa.String(), primary_key=True),
-        sa.Column("nome", sa.String(), nullable=False),
-        sa.Column("taxa", sa.Float(), nullable=False),
+        sa.Column("name", sa.String(), nullable=False),
+        sa.Column("fee", sa.Float(), nullable=False),
     )
 
     op.create_table(
-        "reservas",
-        sa.Column("codigo", sa.String(), primary_key=True),
+        "reservations",
+        sa.Column("code", sa.String(), primary_key=True),
         sa.Column(
-            "apartamento",
+            "apartment",
             sa.String(),
-            sa.ForeignKey("apartamentos.numero"),
+            sa.ForeignKey("apartments.number"),
             nullable=False,
         ),
         sa.Column("area", sa.String(), sa.ForeignKey("areas.id"), nullable=False),
-        sa.Column("data", sa.String(), nullable=False),
+        sa.Column("date", sa.String(), nullable=False),
         sa.Column(
             "status",
             sa.String(),
             nullable=False,
-            server_default=sa.text("'ativa'"),
+            server_default=sa.text("'active'"),
         ),
         sa.Column(
-            "criada_em",
+            "created_at",
             sa.String(),
             nullable=False,
             server_default=sa.text("(datetime('now'))"),
         ),
-        sa.Column("cancelada_em", sa.String(), nullable=True),
-        sa.CheckConstraint("status IN ('ativa', 'cancelada')", name="ck_reservas_status"),
+        sa.Column("cancelled_at", sa.String(), nullable=True),
+        sa.CheckConstraint("status IN ('active', 'cancelled')", name="ck_reservations_status"),
     )
 
     op.create_index(
-        "ux_reserva_ativa",
-        "reservas",
-        ["area", "data"],
+        "ux_active_reservation",
+        "reservations",
+        ["area", "date"],
         unique=True,
-        sqlite_where=sa.text("status = 'ativa'"),
+        sqlite_where=sa.text("status = 'active'"),
     )
 
     op.create_table(
-        "visitantes",
+        "visitors",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column(
-            "apartamento",
+            "apartment",
             sa.String(),
-            sa.ForeignKey("apartamentos.numero"),
+            sa.ForeignKey("apartments.number"),
             nullable=False,
         ),
-        sa.Column("nome", sa.String(), nullable=False),
-        sa.Column("data", sa.String(), nullable=False),
+        sa.Column("name", sa.String(), nullable=False),
+        sa.Column("date", sa.String(), nullable=False),
         sa.Column(
-            "autorizado_em",
+            "authorized_at",
             sa.String(),
             nullable=False,
             server_default=sa.text("(datetime('now'))"),
         ),
         sa.UniqueConstraint(
-            "apartamento",
-            "nome",
-            "data",
-            name="uq_visitantes_apartamento_nome_data",
+            "apartment",
+            "name",
+            "date",
+            name="uq_visitors_apartment_name_date",
         ),
     )
 
     op.create_table(
-        "codigos_emitidos",
-        sa.Column("codigo", sa.String(), primary_key=True),
+        "issued_codes",
+        sa.Column("code", sa.String(), primary_key=True),
         sa.Column(
-            "emitido_em",
+            "issued_at",
             sa.String(),
             nullable=False,
             server_default=sa.text("(datetime('now'))"),
@@ -103,9 +103,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_table("codigos_emitidos")
-    op.drop_table("visitantes")
-    op.drop_index("ux_reserva_ativa", table_name="reservas")
-    op.drop_table("reservas")
+    op.drop_table("issued_codes")
+    op.drop_table("visitors")
+    op.drop_index("ux_active_reservation", table_name="reservations")
+    op.drop_table("reservations")
     op.drop_table("areas")
-    op.drop_table("apartamentos")
+    op.drop_table("apartments")

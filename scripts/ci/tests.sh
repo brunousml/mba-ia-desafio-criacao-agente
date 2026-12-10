@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
 LAYER="${1:-all}"
-VALID_LAYERS=(estatico unit integracao api)
+VALID_LAYERS=(static unit integration api)
 
 run_layer() {
   local layer="$1"

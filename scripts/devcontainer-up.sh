@@ -5,30 +5,30 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE_NAME="aurora-devcontainer"
 CONTAINER_NAME="aurora-devcontainer"
 SCRIPT_DIR="$ROOT_DIR/scripts"
-# Mude quando os mounts/flags do `docker run` abaixo mudarem: containers antigos são recriados (volumes ficam).
-CONFIG_VERSAO="3"
+# Bump when the `docker run` mounts/flags below change: old containers are recreated (volumes are kept).
+CONFIG_VERSION="3"
 
 PORT_API="${DEVCONTAINER_PORT_API:-8000}"
 PORT_ADK="${DEVCONTAINER_PORT_ADK:-8001}"
 
-# Sessões do Claude Code: o diretório do projeto no host (~/.claude/projects/<caminho com / e . virando ->)
-# é montado em ~/.claude/projects/-workspace, a chave que o Claude usa para /workspace dentro do container.
-# Assim `claude --resume` enxerga as mesmas sessões nos dois lados.
-SLUG_HOST="$(printf '%s' "$ROOT_DIR" | sed 's/[^A-Za-z0-9]/-/g')"
-SESSOES_HOST="$HOME/.claude/projects/$SLUG_HOST"
+# Claude Code sessions: the project directory on the host (~/.claude/projects/<path with / and . turned into ->)
+# is mounted at ~/.claude/projects/-workspace, the key Claude uses for /workspace inside the container.
+# This way `claude --resume` sees the same sessions on both sides.
+HOST_SLUG="$(printf '%s' "$ROOT_DIR" | sed 's/[^A-Za-z0-9]/-/g')"
+HOST_SESSIONS="$HOME/.claude/projects/$HOST_SLUG"
 
-uso() {
+usage() {
   cat <<'EOF'
-Uso: ./scripts/devcontainer-up.sh [--build | --rebuild | --help]
+Usage: ./scripts/devcontainer-up.sh [--build | --rebuild | --help]
 
-Opções:
-  --build    Reconstrói a imagem usando cache do Docker e recria o container.
-  --rebuild  Reconstrói a imagem sem cache (--no-cache) e recria o container.
-  --help     Exibe esta ajuda.
+Options:
+  --build    Rebuild the image using the Docker cache and recreate the container.
+  --rebuild  Rebuild the image without cache (--no-cache) and recreate the container.
+  --help     Show this help.
 
-Variáveis de ambiente opcionais:
-  DEVCONTAINER_PORT_API  Porta no host para a Aurora API (padrão: 8000; bind em 127.0.0.1).
-  DEVCONTAINER_PORT_ADK  Porta no host para o ADK Web (padrão: 8001; bind em 127.0.0.1).
+Optional environment variables:
+  DEVCONTAINER_PORT_API  Host port for the Aurora API (default: 8000; bound to 127.0.0.1).
+  DEVCONTAINER_PORT_ADK  Host port for ADK Web (default: 8001; bound to 127.0.0.1).
 EOF
 }
 
@@ -45,23 +45,23 @@ case "${1:-}" in
     NO_CACHE=true
     ;;
   -h|--help)
-    uso
+    usage
     exit 0
     ;;
   *)
-    echo "erro: opção desconhecida: $1" >&2
-    uso >&2
+    echo "error: unknown option: $1" >&2
+    usage >&2
     exit 1
     ;;
 esac
 
 if ! docker info >/dev/null 2>&1; then
-  echo "erro: Docker não está acessível. Inicie o daemon do Docker e tente novamente." >&2
+  echo "error: Docker is not reachable. Start the Docker daemon and try again." >&2
   exit 1
 fi
 
 if [[ "$BUILD" == true ]] || ! docker image inspect "$IMAGE_NAME" >/dev/null 2>&1; then
-  echo "Construindo imagem $IMAGE_NAME..."
+  echo "Building image $IMAGE_NAME..."
   if [[ "$NO_CACHE" == true ]]; then
     docker build --no-cache -t "$IMAGE_NAME" -f "$ROOT_DIR/.devcontainer/Dockerfile" "$ROOT_DIR/.devcontainer"
   else
@@ -69,43 +69,43 @@ if [[ "$BUILD" == true ]] || ! docker image inspect "$IMAGE_NAME" >/dev/null 2>&
   fi
 fi
 
-# Container criado com outra versão de configuração (ex.: mounts/env/flags diferentes) é recriado.
+# A container created with another configuration version (different mounts/env/flags) is recreated.
 if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME" && [[ "$BUILD" == false ]]; then
-  versao_atual="$(docker inspect -f '{{index .Config.Labels "aurora.devcontainer.config"}}' "$CONTAINER_NAME" 2>/dev/null || true)"
-  if [[ "$versao_atual" != "$CONFIG_VERSAO" ]]; then
-    echo "Configuração do container mudou (versão $versao_atual -> $CONFIG_VERSAO); recriando $CONTAINER_NAME (volumes preservados)..."
+  current_version="$(docker inspect -f '{{index .Config.Labels "aurora.devcontainer.config"}}' "$CONTAINER_NAME" 2>/dev/null || true)"
+  if [[ "$current_version" != "$CONFIG_VERSION" ]]; then
+    echo "Container configuration changed (version $current_version -> $CONFIG_VERSION); recreating $CONTAINER_NAME (volumes preserved)..."
     docker rm -f "$CONTAINER_NAME" >/dev/null
   fi
 fi
 
 if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
   if [[ "$BUILD" == true ]]; then
-    echo "Recriando container $CONTAINER_NAME..."
+    echo "Recreating container $CONTAINER_NAME..."
     docker rm -f "$CONTAINER_NAME" >/dev/null
   else
-    echo "Container $CONTAINER_NAME já está em execução."
-    "$SCRIPT_DIR/devcontainer-sincronizar-agentes.sh" || echo "aviso: sincronização dos agentes falhou" >&2
+    echo "Container $CONTAINER_NAME is already running."
+    "$SCRIPT_DIR/devcontainer-sync-agents.sh" || echo "warning: agent sync failed" >&2
     exit 0
   fi
 elif docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
   if [[ "$BUILD" == true ]]; then
     docker rm -f "$CONTAINER_NAME" >/dev/null
   else
-    echo "Iniciando container existente $CONTAINER_NAME..."
+    echo "Starting existing container $CONTAINER_NAME..."
     docker start "$CONTAINER_NAME" >/dev/null
-    echo "Container $CONTAINER_NAME iniciado."
-    "$SCRIPT_DIR/devcontainer-sincronizar-agentes.sh" || echo "aviso: sincronização dos agentes falhou" >&2
+    echo "Container $CONTAINER_NAME started."
+    "$SCRIPT_DIR/devcontainer-sync-agents.sh" || echo "warning: agent sync failed" >&2
     exit 0
   fi
 fi
 
-mkdir -p "$SESSOES_HOST"
+mkdir -p "$HOST_SESSIONS"
 
-echo "Subindo container $CONTAINER_NAME (API em 127.0.0.1:$PORT_API, ADK Web em 127.0.0.1:$PORT_ADK)..."
+echo "Starting container $CONTAINER_NAME (API on 127.0.0.1:$PORT_API, ADK Web on 127.0.0.1:$PORT_ADK)..."
 docker run -d \
   --init \
   --name "$CONTAINER_NAME" \
-  --label "aurora.devcontainer.config=$CONFIG_VERSAO" \
+  --label "aurora.devcontainer.config=$CONFIG_VERSION" \
   --user vscode \
   --workdir /workspace \
   --add-host=host.docker.internal:host-gateway \
@@ -121,18 +121,18 @@ docker run -d \
   -v aurora-dev-agy:/home/vscode/.gemini \
   -v aurora-dev-uv-cache:/home/vscode/.cache/uv \
   -v aurora-dev-venv:/home/vscode/.venv \
-  -v "$SESSOES_HOST:/home/vscode/.claude/projects/-workspace" \
+  -v "$HOST_SESSIONS:/home/vscode/.claude/projects/-workspace" \
   "$IMAGE_NAME" \
   sleep infinity >/dev/null
 
-# Garante permissão do usuário `vscode` nos volumes e diretórios criados por bind mounts aninhados.
+# Ensure the `vscode` user owns the volumes and directories created by nested bind mounts.
 docker exec -u root "$CONTAINER_NAME" chown vscode:vscode \
   /home/vscode/.claude/projects \
   /home/vscode/.cache/uv \
   /home/vscode/.venv
 
-docker exec "$CONTAINER_NAME" bash -lc 'if [ -f pyproject.toml ]; then uv sync; else echo "Sem pyproject.toml ainda; rode uv init / uv sync quando criar o projeto."; fi'
+docker exec "$CONTAINER_NAME" bash -lc 'if [ -f pyproject.toml ]; then uv sync; else echo "No pyproject.toml yet; run uv init / uv sync once the project exists."; fi'
 
-"$SCRIPT_DIR/devcontainer-sincronizar-agentes.sh" || echo "aviso: sincronização dos agentes falhou" >&2
+"$SCRIPT_DIR/devcontainer-sync-agents.sh" || echo "warning: agent sync failed" >&2
 
-echo "Dev Container $CONTAINER_NAME pronto. Use ./scripts/devcontainer-shell.sh para acessar."
+echo "Dev Container $CONTAINER_NAME is ready. Use ./scripts/devcontainer-shell.sh to open it."

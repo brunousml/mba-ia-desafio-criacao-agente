@@ -30,7 +30,7 @@ class Reservation:
     apartment: str
     area: str
     date: str
-    status: str = "ativa"
+    status: str = "active"
 
 
 @dataclass(frozen=True)

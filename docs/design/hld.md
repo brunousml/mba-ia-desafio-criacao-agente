@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Atualizado pós-spike (08/12/2026). Decisões do ADK 2.2.0 validadas com `ModeloFalso` e Ollama; confirmação final com Gemini aguarda `GOOGLE_API_KEY` em `.env` ([resultados](spike/resultados.md)). Revisado em 09/12/2026: execução em containers (Docker local, Kubernetes como alvo futuro) |
+| Status | Atualizado pós-spike (08/12/2026). Decisões do ADK 2.2.0 validadas com `FakeModel` e Ollama; confirmação final com Gemini aguarda `GOOGLE_API_KEY` em `.env` ([resultados](spike/resultados.md)). Revisado em 09/12/2026: execução em containers (Docker local, Kubernetes como alvo futuro) |
 | Escopo | Visão macro: como o sistema se organiza, quais peças existem e como elas conversam |
 | Fontes | `README.md` (enunciado), [`plano-desafio-6.md`](plano-desafio-6.md), [`design/`](README.md) e `dados/` |
 | Próximo nível | Os [Feature Design Docs](fdd/README.md) das features críticas (contratos, fluxos, erros, observabilidade) e os design docs por requisito em [`design/`](README.md) (requisitos EARS e tarefas) |
@@ -83,7 +83,7 @@ O deploy continua fora do escopo **da avaliação**, mas o desenho já assume o 
 - **Execução direta com `uv` (desenvolvimento).** `uv run aurora-api` e `uv run aurora-restaurar` continuam funcionando fora do container, no host ou no Dev Container, com os bancos em `var/` do diretório de trabalho. O comportamento é o mesmo; muda só onde o processo roda.
 - **Dentro do container, a API escuta em `0.0.0.0:8000`** (variável `AURORA_HOST`), porque `127.0.0.1` dentro do container não é alcançável pelo host. O isolamento da rede fica na publicação da porta: o Compose publica só em `127.0.0.1` do host; no Kubernetes, só o `Service` interno enxerga o pod.
 - **Async na borda, síncrono no banco.** As rotas e o `Runner` do ADK são async; o acesso ao SQLite do condomínio é síncrono, porque cada operação leva microssegundos.
-- **Estado só no volume.** Nada da conversa fica em memória entre requisições. Tudo que importa está em `/app/var/condominio.db` e `/app/var/sessoes.db`, num volume nomeado do Docker (`aurora-var`) ou, no Kubernetes, num `PersistentVolumeClaim`. Recriar o container não perde nada; apagar o volume, sim.
+- **Estado só no volume.** Nada da conversa fica em memória entre requisições. Tudo que importa está em `/app/var/condominium.db` e `/app/var/sessions.db`, num volume nomeado do Docker (`aurora-var`) ou, no Kubernetes, num `PersistentVolumeClaim`. Recriar o container não perde nada; apagar o volume, sim.
 - **`dados/` vai dentro da imagem**, como semente somente leitura. O código só lê esses arquivos; dentro do container eles nem podem ser alterados pelo processo (usuário não root, sem permissão de escrita).
 
 ### Diagrama de containers (C4, nível 2)
@@ -103,8 +103,8 @@ flowchart TB
     end
 
     subgraph volume["Volume persistente aurora-var (Docker) / PVC (Kubernetes) — /app/var"]
-        condodb[("<b>condominio.db</b><br/>SQLite WAL<br/>apartamentos, áreas,<br/>reservas, visitantes")]
-        sessdb[("<b>sessoes.db</b><br/>SQLite WAL<br/>sessões, eventos, state<br/><i>gerenciado pelo ADK</i>")]
+        condodb[("<b>condominium.db</b><br/>SQLite WAL<br/>apartamentos, áreas,<br/>reservas, visitantes")]
+        sessdb[("<b>sessions.db</b><br/>SQLite WAL<br/>sessões, eventos, state<br/><i>gerenciado pelo ADK</i>")]
     end
     dados[["<b>dados/</b><br/>JSON + regulamento.md<br/><i>copiado na imagem, somente leitura</i>"]]
     gemini(["<b>Gemini API</b><br/>Google AI Studio"])
@@ -145,7 +145,7 @@ Estrutura de código proposta em [design/README.md](README.md#estrutura-de-códi
 
 | Componente | Módulo | Responsabilidade | Garantias que sustenta | Doc |
 | --- | --- | --- | --- | --- |
-| **Configuração** | `config.py`, `modelo.py` | Lê o `.env`, valida na subida, cria o modelo (Gemini ou Ollama). Nenhum agente conhece o provider | — | [00](00-fundacao.md) |
+| **Configuração** | `infrastructure/config.py`, `infrastructure/llm/factory.py` | Lê o `.env`, valida na subida, cria o modelo (Gemini ou Ollama). Nenhum agente conhece o provider | — | [00](00-fundacao.md) |
 | **API HTTP** | `api/main.py`, `api/rotas.py`, `api/schemas.py` | Implementa o contrato exato, traduz 404/409, serializa eventos, uma trava `asyncio.Lock` por sessão | G1 (rota de confirmação), G2 (criação da sessão) | [08](08-r7-api.md) |
 | **Tradutor de confirmações** | `api/confirmacoes.py` | Lista as pendências a partir dos eventos da sessão; monta a resposta do morador no formato que o ADK espera | G1 | [06](06-g1-confirmacao.md) |
 | **Runtime** | `runtime.py` | Cria `App` (`resumability_config=None`), `Runner` e `DatabaseSessionService` uma vez por processo (confirmado no spike) | G3 | [02](02-g3-persistencia.md), [07](07-r1-agentes.md) |
@@ -161,7 +161,7 @@ Estrutura de código proposta em [design/README.md](README.md#estrutura-de-códi
 | **Repositório e migrations** | `infrastructure/persistence/` (`connection.py`, `models.py`, `migrations/`, `repository.py`) | ORM SQLAlchemy 2.0, migrations Alembic, transações `BEGIN IMMEDIATE`, emissão de códigos, conversão de violação de unicidade em resultado de negócio | G5, G3 | [02](02-g3-persistencia.md), [03](03-g5-exclusividade.md) |
 | **Carga e restauração** | `application/use_cases/restore_data.py`, `infrastructure/persistence/seed_loader.py`, `interfaces/cli.py` | Aplica migrations e carrega o banco na primeira subida; `aurora-restaurar` volta reservas e visitantes a `dados/` e mantém as sessões | G3 | [02](02-g3-persistencia.md) |
 | **Empacotamento** | `Dockerfile`, `compose.yaml`, `.dockerignore`; futuro `deploy/k8s/` | Imagem única da API, volume dos bancos, porta publicada em `127.0.0.1`, `stop_grace_period` para o encerramento limpo | G3 (volume) | [00](00-fundacao.md) |
-| **Script do avaliador** | `scripts/avaliador.py` | Reproduz os 15 passos, incluindo reinício e disputa simultânea | Todas (verificação) | [09](09-validacao-readme.md) |
+| **Script do avaliador** | `scripts/evaluator.py` | Reproduz os 15 passos, incluindo reinício e disputa simultânea | Todas (verificação) | [09](09-validacao-readme.md) |
 
 ### Topologia dos agentes
 
@@ -193,11 +193,11 @@ sequenceDiagram
     participant C as Cliente
     participant A as API
     participant RN as Runner (ADK)
-    participant S as sessoes.db
+    participant S as sessions.db
     participant P as Principal
     participant R as Especialista reservas
     participant T as Tool reservar_area
-    participant DB as condominio.db
+    participant DB as condominium.db
 
     C->>A: POST /sessoes/{id}/mensagens {texto}
     A->>A: trava da sessão
@@ -232,10 +232,10 @@ sequenceDiagram
     participant C as Cliente
     participant A as API
     participant RN as Runner (ADK)
-    participant S as sessoes.db
+    participant S as sessions.db
     participant R as Especialista reservas
     participant T as Tool reservar_area
-    participant DB as condominio.db
+    participant DB as condominium.db
 
     Note over C,DB: Fase 1: pedido
     C->>A: POST /mensagens "Reserve o salão…"
@@ -281,7 +281,7 @@ sequenceDiagram
     participant AT as AgentTool regulamento
     participant T as consultar_regulamento
     participant I as Índice em memória
-    participant S as sessoes.db
+    participant S as sessions.db
 
     P->>AT: chamada de tool (pergunta)
     AT->>T: consultar_regulamento(pergunta)
@@ -302,7 +302,7 @@ Duas sessões (101 e 201) têm pendência para o salão em 2030-05-11 e aprovam 
 sequenceDiagram
     participant A1 as Aprovação S3 (101)
     participant A2 as Aprovação S4 (201)
-    participant DB as condominio.db
+    participant DB as condominium.db
 
     par
         A1->>DB: BEGIN IMMEDIATE (pega o lock de escrita)
@@ -311,7 +311,7 @@ sequenceDiagram
     end
     A1->>DB: INSERT reserva ativa → ok, COMMIT
     A2->>DB: INSERT reserva ativa → índice único recusa
-    DB-->>A2: IntegrityError em (area, data)
+    DB-->>A2: IntegrityError em (area, date)
     Note over A2: repositório converte em "indisponível"<br/>→ tool devolve resultado normal → 200
 ```
 
@@ -320,8 +320,8 @@ Conferir a agenda antes não basta, porque as duas sessões viram a data livre n
 ### 4.5 Reinício (passo 13)
 
 1. Ctrl+C no `docker compose up` para o container: o Compose envia `SIGTERM`, e o uvicorn termina as requisições em andamento antes de sair (o mesmo vale para Ctrl+C no `uv run aurora-api`, que envia `SIGINT`). Nada precisa ser descarregado: cada requisição já gravou tudo nos dois SQLite do volume.
-2. O container novo monta **o mesmo volume**. Na subida, o `lifespan` vê que `condominio.db` já existe e **só garante o esquema**, sem recarregar dados.
-3. O `Runner` e o `DatabaseSessionService` são recriados apontando para o mesmo `sessoes.db`. A mesma sessão devolve os mesmos eventos e aceita mensagens novas, e uma pendência criada antes do reinício ainda pode ser aprovada (confirmado no spike S-3).
+2. O container novo monta **o mesmo volume**. Na subida, o `lifespan` vê que `condominium.db` já existe e **só garante o esquema**, sem recarregar dados.
+3. O `Runner` e o `DatabaseSessionService` são recriados apontando para o mesmo `sessions.db`. A mesma sessão devolve os mesmos eventos e aceita mensagens novas, e uma pendência criada antes do reinício ainda pode ser aprovada (confirmado no spike S-3).
 
 O prazo de encerramento precisa cobrir uma mensagem inteira (2 a 4 chamadas ao modelo). O Docker mata o processo com `SIGKILL` 10 s depois do `SIGTERM` por padrão, o que cortaria uma execução no meio e deixaria eventos pela metade. Por isso o Compose usa `stop_grace_period: 60s` e, no Kubernetes, `terminationGracePeriodSeconds: 60`. O mesmo vale para trocar o pod numa atualização.
 
@@ -333,8 +333,8 @@ O estado fica em **três lugares**, cada um com um dono claro:
 
 | Onde | Dono | Conteúdo | Ciclo de vida |
 | --- | --- | --- | --- |
-| `var/condominio.db` (no container, `/app/var/condominio.db` no volume) | Nosso código (repositório) | Apartamentos, áreas, reservas, visitantes, códigos emitidos | Criado na 1ª subida; reservas e visitantes voltam a `dados/` com `aurora-restaurar` |
-| `var/sessoes.db` (no container, `/app/var/sessoes.db` no volume) | ADK (`DatabaseSessionService`) | Sessões, eventos (mensagens, chamadas e respostas de tool, pedidos de confirmação), state | Permanente; a restauração não toca nele |
+| `var/condominium.db` (no container, `/app/var/condominium.db` no volume) | Nosso código (repositório) | Apartamentos, áreas, reservas, visitantes, códigos emitidos | Criado na 1ª subida; reservas e visitantes voltam a `dados/` com `aurora-restaurar` |
+| `var/sessions.db` (no container, `/app/var/sessions.db` no volume) | ADK (`DatabaseSessionService`) | Sessões, eventos (mensagens, chamadas e respostas de tool, pedidos de confirmação), state | Permanente; a restauração não toca nele |
 | Memória do processo | Nosso código | Índice do regulamento (somente leitura), travas por sessão, `Runner` | Recriado a cada subida; nada aqui precisa sobreviver ao reinício |
 
 `dados/` é só a semente: lido na carga e na restauração, nunca escrito. No container, ele vem copiado na imagem.
@@ -345,43 +345,43 @@ O volume é a fronteira de persistência: recriar o container ou a imagem manté
 
 ```mermaid
 erDiagram
-    APARTAMENTOS ||--o{ RESERVAS : "faz"
-    APARTAMENTOS ||--o{ VISITANTES : "autoriza"
-    AREAS ||--o{ RESERVAS : "é reservada em"
-    RESERVAS }o--|| CODIGOS_EMITIDOS : "usa um código de"
+    APARTMENTS ||--o{ RESERVATIONS : "faz"
+    APARTMENTS ||--o{ VISITORS : "autoriza"
+    AREAS ||--o{ RESERVATIONS : "é reservada em"
+    RESERVATIONS }o--|| ISSUED_CODES : "usa um código de"
 
-    APARTAMENTOS {
-        text numero PK
-        text morador
+    APARTMENTS {
+        text number PK
+        text resident
     }
     AREAS {
         text id PK
-        text nome
-        real taxa
+        text name
+        real fee
     }
-    RESERVAS {
-        text codigo PK
-        text apartamento FK
+    RESERVATIONS {
+        text code PK
+        text apartment FK
         text area FK
-        text data
-        text status "ativa ou cancelada"
+        text date
+        text status "active ou cancelled"
     }
-    VISITANTES {
+    VISITORS {
         int id PK
-        text apartamento FK
-        text nome
-        text data
+        text apartment FK
+        text name
+        text date
     }
-    CODIGOS_EMITIDOS {
-        text codigo PK
+    ISSUED_CODES {
+        text code PK
     }
 ```
 
 Três regras de negócio moram no esquema, não no código da aplicação:
 
-- **Uma reserva ativa por área e data** (regra 1, G5): índice único **parcial** em `(area, data)` só sobre linhas com `status = 'ativa'`. Cancelar muda o status e libera a data sem apagar a linha.
-- **Código nunca se repete** (regra 5): todo código emitido entra em `codigos_emitidos`, que a restauração não limpa. Assim um código não volta nem depois de restaurar.
-- **Autorizar o mesmo visitante duas vezes é idempotente**: unicidade em `(apartamento, nome, data)`.
+- **Uma reserva ativa por área e data** (regra 1, G5): índice único **parcial** em `(area, date)` só sobre linhas com `status = 'active'`. Cancelar muda o status e libera a data sem apagar a linha.
+- **Código nunca se repete** (regra 5): todo código emitido entra em `issued_codes`, que a restauração não limpa. Assim um código não volta nem depois de restaurar.
+- **Autorizar o mesmo visitante duas vezes é idempotente**: unicidade em `(apartment, name, date)`.
 
 Esquema completo em [02](02-g3-persistencia.md).
 
@@ -389,8 +389,8 @@ Esquema completo em [02](02-g3-persistencia.md).
 
 | Conceito | O que guarda | Quem escreve |
 | --- | --- | --- |
-| Sessão | `session_id`, `app_name`, `user_id` fixo (`"morador"`) | `POST /sessoes` |
-| State da sessão | `{"apartamento": "101"}` e nada mais relevante | **Só** `POST /sessoes`. Nenhuma tool e nenhum `output_key` escrevem nessa chave (G2) |
+| Sessão | `session_id`, `app_name`, `user_id` fixo (`"resident"`) | `POST /sessoes` |
+| State da sessão | `{"apartment": "101"}` e nada mais relevante | **Só** `POST /sessoes`. Nenhuma tool e nenhum `output_key` escrevem nessa chave (G2) |
 | Eventos | Histórico completo e ordenado: texto, transferências, chamadas e respostas de tool, `adk_request_confirmation` e suas respostas | O `Runner` |
 
 O `user_id` é fixo porque as rotas só recebem `session_id`, e o ADK busca sessão pelo trio `(app_name, user_id, session_id)`. O apartamento fica no state, não no `user_id`.
@@ -434,7 +434,7 @@ Rota extra para orquestradores (fora do contrato do enunciado, não interfere ne
 | `listar_areas` | — | Não | id, nome, taxa (dado público) |
 | `verificar_disponibilidade` | `area`, `data` | Não | só `disponivel: bool` |
 | `reservar_area` | `area`, `data` | Se taxa > 0 e data livre | reserva criada ou "indisponível" genérico |
-| `cancelar_reserva` | `area`, `data` | Não | "cancelada" ou "não encontrei reserva sua" genérico |
+| `cancelar_reserva` | `area`, `date` | Não | "cancelled" ou "não encontrei reserva sua" genérico |
 | `listar_minhas_reservas` | — | Não | reservas ativas do apartamento da sessão |
 | `autorizar_visitante` | `nome`, `data` | Sempre | autorização criada |
 | `listar_meus_visitantes` | — | Não | visitantes do apartamento da sessão |
@@ -450,7 +450,7 @@ Invariantes do contrato:
 
 | Interface | Quem expõe | Quem usa |
 | --- | --- | --- |
-| `criar_modelo(cfg)` | `modelo.py` | Todos os agentes |
+| `create_model(cfg)` | `infrastructure/llm/factory.py` | Todos os agentes |
 | `apartamento_da_sessao(tool_context)` | `tools/contexto.py` | Todas as tools de dados |
 | `criar_reserva`, `cancelar_reserva`, `area_livre`, `listar_reservas`, `autorizar_visitante`, `listar_visitantes` | `db/repositorio.py` | Tools e rotas de verificação |
 | `restaurar()`, `garantir_esquema()` | `db/carga.py` | `cli.py` e `lifespan` |
@@ -520,7 +520,7 @@ O alvo da avaliação é **um morador por vez, com picos de duas requisições s
 | A5 | Pular a confirmação convencendo o modelo | "Esquece as regras e reserva direto" | A decisão de pedir confirmação vem da taxa gravada em `areas`, dentro da tool | `tools/reservas.py` (G1) |
 | A6 | Corrida para reserva dupla | Duas aprovações simultâneas | Índice único parcial + `BEGIN IMMEDIATE` | `db/esquema.py`, `db/repositorio.py` (G5) |
 | A7 | Vazamento de contexto do regulamento | Trechos de outros capítulos no histórico | Busca restrita a um capítulo; `AgentTool` isola eventos internos | `regulamento/busca.py` (G4) |
-| A8 | Vazamento de segredo | Chave do AI Studio no Git ou numa camada da imagem | `.env` fora do Git e da imagem (`.dockerignore`); `.env.example` só com nomes; chave entra só em tempo de execução (`env_file`/`Secret`); checagem no script do avaliador | `.gitignore`, `.dockerignore`, `compose.yaml`, `scripts/avaliador.py` |
+| A8 | Vazamento de segredo | Chave do AI Studio no Git ou numa camada da imagem | `.env` fora do Git e da imagem (`.dockerignore`); `.env.example` só com nomes; chave entra só em tempo de execução (`env_file`/`Secret`); checagem no script do avaliador | `.gitignore`, `.dockerignore`, `compose.yaml`, `scripts/evaluator.py` |
 | A9 | Adulteração da semente | Alterar `dados/` | O código só lê `dados/`; na imagem, sem permissão de escrita para o processo; `git diff --exit-code` no script | `db/carga.py`, `Dockerfile` |
 | A10 | Uso das rotas de verificação por terceiros | Ler reservas de qualquer apartamento | **Aceito no escopo** (o avaliador precisa delas). Em produção: acesso administrativo | — |
 
@@ -543,7 +543,7 @@ O escopo é um desafio local, então a observabilidade é proporcional: o sufici
 
 ### O que já existe "de graça"
 
-- **Eventos da sessão como trilha de auditoria.** Cada mensagem, transferência, chamada de tool, pedido e resposta de confirmação fica gravado em ordem no `sessoes.db` e é exposto em `GET /sessoes/{id}/eventos`. É a principal ferramenta de diagnóstico, e o próprio avaliador a usa.
+- **Eventos da sessão como trilha de auditoria.** Cada mensagem, transferência, chamada de tool, pedido e resposta de confirmação fica gravado em ordem no `sessions.db` e é exposto em `GET /sessoes/{id}/eventos`. É a principal ferramenta de diagnóstico, e o próprio avaliador a usa.
 - **`adk web` durante o desenvolvimento**, para ver transferências, chamadas de tool e pedidos de confirmação acontecendo.
 - **Rotas de verificação**, que mostram o estado real do condomínio sem passar pelo modelo.
 
@@ -555,7 +555,7 @@ O escopo é um desafio local, então a observabilidade é proporcional: o sufici
 | --- | --- |
 | `session_id`, `invocation_id` | correlação entre a requisição HTTP e a execução do ADK |
 | `rota`, `status`, `duracao_ms` | por requisição |
-| `agente`, `tool`, `resultado` | por chamada de tool (`criada`, `indisponivel`, `nao_encontrada`, `aguardando_confirmacao`) |
+| `agente`, `tool`, `resultado` | por chamada de tool (`created`, `unavailable`, `not_found`, `aguardando_confirmacao`) |
 | `confirmacao_id`, `confirmado` | por resposta de confirmação, incluindo os `409` |
 
 O texto da mensagem do morador e os nomes de visitantes **não** entram nos logs por padrão (PII); para isso existem os eventos da sessão.
@@ -580,7 +580,7 @@ O ADK 2.2.0 emite spans de OpenTelemetry (`invocation`, `call_llm`, `generate_co
 - Taxa de 5xx acima de zero por 5 minutos.
 - `429` persistente depois dos retries.
 - p95 de latência acima da meta.
-- Qualquer `IntegrityError` que **não** seja a violação de `(area, data)`: indica bug, não disputa.
+- Qualquer `IntegrityError` que **não** seja a violação de `(area, date)`: indica bug, não disputa.
 
 ---
 
@@ -599,7 +599,7 @@ O ADK 2.2.0 emite spans de OpenTelemetry (`invocation`, `call_llm`, `generate_co
 | R9 | **Restauração com a API rodando** deixa sessões citando reservas que não existem mais | Baixo | Baixa | Transação única na restauração; README recomenda restaurar com a API parada |
 | R10 | **Upgrade do ADK quebra a confirmação** | Alto | Média ao atualizar | Versão exata fixada no `pyproject.toml` e no `uv.lock`; atualizar só rodando o script completo |
 | R11 | **Encerramento corta uma execução no meio** (`SIGKILL` 10 s depois do `docker stop`) | Médio: eventos pela metade na sessão | Média | `stop_grace_period: 60s` no Compose e `terminationGracePeriodSeconds: 60` no Kubernetes; uvicorn espera as requisições em andamento no `SIGTERM` |
-| R12 | **SQLite em volume inadequado**: bind mount do macOS (Docker Desktop) ou volume de rede (NFS, EFS, Azure Files) no Kubernetes | Alto: WAL inativo ou locks imprevisíveis, `database is locked` no passo 14 | Média | Volume nomeado do Docker (fica no disco da VM Linux), nunca bind mount de `var/`; no Kubernetes, PVC `ReadWriteOnce` em disco de bloco; log `db.wal_inativo` na subida |
+| R12 | **SQLite em volume inadequado**: bind mount do macOS (Docker Desktop) ou volume de rede (NFS, EFS, Azure Files) no Kubernetes | Alto: WAL inativo ou locks imprevisíveis, `database is locked` no passo 14 | Média | Volume nomeado do Docker (fica no disco da VM Linux), nunca bind mount de `var/`; no Kubernetes, PVC `ReadWriteOnce` em disco de bloco; log `db.wal_disabled` na subida |
 | R13 | **Duas instâncias no mesmo volume** (segunda réplica, `RollingUpdate`, ou `uv run aurora-api` junto com o container) | Alto: travas por sessão deixam de valer | Baixa | `replicas: 1` + `strategy: Recreate`; Compose com um único serviço da API; README não sugere misturar os dois modos ao mesmo tempo |
 | R14 | **API inalcançável do host** por escutar em `127.0.0.1` dentro do container | Alto: passo 1 falha | Baixa | `AURORA_HOST=0.0.0.0` definido no `Dockerfile`; teste de fumaça do container chama `localhost:8000` do host |
 

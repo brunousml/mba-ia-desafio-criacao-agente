@@ -25,40 +25,40 @@ from aurora.infrastructure.persistence.repository import SqlAlchemyCondominiumRe
 from aurora.infrastructure.persistence.seed_loader import JsonSeedDataSource
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i01_restore_idempotent_migrations_and_sessions_untouched(tmp_path: Path) -> None:
     """I-01 (G3-01..G3-03, G3-06): alembic_version present, idempotent restore, sessions intact."""
-    condominio_db = tmp_path / "condominio.db"
-    sessoes_db = tmp_path / "sessoes.db"
+    condominium_db = tmp_path / "condominium.db"
+    sessions_db = tmp_path / "sessions.db"
 
     # Seed a dummy file representing existing ADK sessions DB.
-    sessoes_db.write_bytes(b"session-db-sentinel")
-    sentinel_mtime = sessoes_db.stat().st_mtime_ns
+    sessions_db.write_bytes(b"session-db-sentinel")
+    sentinel_mtime = sessions_db.stat().st_mtime_ns
 
-    repo = SqlAlchemyCondominiumRepository(condominio_db)
+    repo = SqlAlchemyCondominiumRepository(condominium_db)
     seed_source = JsonSeedDataSource()
     try:
         # First startup initializes missing DB (G3-01).
         seeded = InitializeCondominiumData(repo, seed_source).execute()
         assert seeded is True
-        assert condominio_db.is_file()
+        assert condominium_db.is_file()
 
         # Verify alembic_version table exists and has a revision.
-        conn = sqlite3.connect(str(condominio_db))
+        conn = sqlite3.connect(str(condominium_db))
         try:
             version_row = conn.execute("SELECT version_num FROM alembic_version").fetchone()
             assert version_row is not None and version_row[0] == "0001_initial_schema"
             initial_res = conn.execute(
-                "SELECT codigo, apartamento, area, data, status FROM reservas ORDER BY codigo"
+                "SELECT code, apartment, area, date, status FROM reservations ORDER BY code"
             ).fetchall()
             initial_vis = conn.execute(
-                "SELECT apartamento, nome, data FROM visitantes ORDER BY apartamento, nome"
+                "SELECT apartment, name, date FROM visitors ORDER BY apartment, name"
             ).fetchall()
         finally:
             conn.close()
 
         # Mutate DB (extra reservation + issued code) and verify Initialize keeps it (G3-02).
-        engine = create_sqlite_engine(condominio_db)
+        engine = create_sqlite_engine(condominium_db)
         try:
             with session_scope(engine, immediate=True) as session:
                 session.add(
@@ -67,7 +67,7 @@ def test_i01_restore_idempotent_migrations_and_sessions_untouched(tmp_path: Path
                         apartment="102",
                         area="quadra",
                         date="2030-05-01",
-                        status="ativa",
+                        status="active",
                     )
                 )
                 session.add(IssuedCodeModel(code="RSV-EXTRA1"))
@@ -83,16 +83,16 @@ def test_i01_restore_idempotent_migrations_and_sessions_untouched(tmp_path: Path
         restore_uc.execute()
         restore_uc.execute()
 
-        conn = sqlite3.connect(str(condominio_db))
+        conn = sqlite3.connect(str(condominium_db))
         try:
             after_res = conn.execute(
-                "SELECT codigo, apartamento, area, data, status FROM reservas ORDER BY codigo"
+                "SELECT code, apartment, area, date, status FROM reservations ORDER BY code"
             ).fetchall()
             after_vis = conn.execute(
-                "SELECT apartamento, nome, data FROM visitantes ORDER BY apartamento, nome"
+                "SELECT apartment, name, date FROM visitors ORDER BY apartment, name"
             ).fetchall()
             issued_codes = {
-                row[0] for row in conn.execute("SELECT codigo FROM codigos_emitidos").fetchall()
+                row[0] for row in conn.execute("SELECT code FROM issued_codes").fetchall()
             }
         finally:
             conn.close()
@@ -103,13 +103,13 @@ def test_i01_restore_idempotent_migrations_and_sessions_untouched(tmp_path: Path
         assert {"RSV-1377", "RSV-4821", "RSV-2950"}.issubset(issued_codes)
 
         # Sessions DB was never touched by restore.
-        assert sessoes_db.read_bytes() == b"session-db-sentinel"
-        assert sessoes_db.stat().st_mtime_ns == sentinel_mtime
+        assert sessions_db.read_bytes() == b"session-db-sentinel"
+        assert sessions_db.stat().st_mtime_ns == sentinel_mtime
     finally:
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i03_partial_unique_index_enforces_single_active_reservation(tmp_db: Path) -> None:
     """I-03 (G5-01, G5-05): duplicate active (area, date) fails; succeeds after cancel."""
     engine = create_sqlite_engine(tmp_db)
@@ -121,7 +121,7 @@ def test_i03_partial_unique_index_enforces_single_active_reservation(tmp_db: Pat
                     apartment="101",
                     area="churrasqueira",
                     date="2030-06-15",
-                    status="ativa",
+                    status="active",
                 )
             )
 
@@ -133,7 +133,7 @@ def test_i03_partial_unique_index_enforces_single_active_reservation(tmp_db: Pat
                     apartment="102",
                     area="churrasqueira",
                     date="2030-06-15",
-                    status="ativa",
+                    status="active",
                 )
             )
 
@@ -141,8 +141,8 @@ def test_i03_partial_unique_index_enforces_single_active_reservation(tmp_db: Pat
         with session_scope(engine, immediate=True) as session:
             session.execute(
                 text(
-                    "UPDATE reservas SET status = 'cancelada', cancelada_em = datetime('now') "
-                    "WHERE codigo = 'RSV-G50001'"
+                    "UPDATE reservations SET status = 'cancelled', cancelled_at = datetime('now') "
+                    "WHERE code = 'RSV-G50001'"
                 )
             )
 
@@ -153,14 +153,14 @@ def test_i03_partial_unique_index_enforces_single_active_reservation(tmp_db: Pat
                     apartment="102",
                     area="churrasqueira",
                     date="2030-06-15",
-                    status="ativa",
+                    status="active",
                 )
             )
     finally:
         engine.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_foreign_keys_rollback_and_empty_db_file(tmp_db: Path, tmp_path: Path) -> None:
     """FK enforcement, automatic rollback on error, and 0-byte DB file initialization."""
     engine = create_sqlite_engine(tmp_db)
@@ -173,7 +173,7 @@ def test_foreign_keys_rollback_and_empty_db_file(tmp_db: Path, tmp_path: Path) -
                     apartment="999",
                     area="quadra",
                     date="2030-07-01",
-                    status="ativa",
+                    status="active",
                 )
             )
 
@@ -205,9 +205,9 @@ def test_foreign_keys_rollback_and_empty_db_file(tmp_db: Path, tmp_path: Path) -
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i11_wal_mode_enabled_on_both_databases(tmp_db: Path, tmp_path: Path) -> None:
-    """I-11: PRAGMA journal_mode returns 'wal' on both condominio.db and sessoes.db."""
+    """I-11: PRAGMA journal_mode returns 'wal' on both condominium.db and sessions.db."""
     conn = sqlite3.connect(str(tmp_db))
     try:
         mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
@@ -215,14 +215,14 @@ def test_i11_wal_mode_enabled_on_both_databases(tmp_db: Path, tmp_path: Path) ->
     finally:
         conn.close()
 
-    sessoes_db = tmp_path / "sessoes.db"
-    service = create_session_service(sessoes_db)
+    sessions_db = tmp_path / "sessions.db"
+    service = create_session_service(sessions_db)
     try:
         assert service is not None
     finally:
         asyncio.run(service.close())
 
-    conn = sqlite3.connect(str(sessoes_db))
+    conn = sqlite3.connect(str(sessions_db))
     try:
         mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
         assert str(mode).lower() == "wal"
@@ -230,26 +230,62 @@ def test_i11_wal_mode_enabled_on_both_databases(tmp_db: Path, tmp_path: Path) ->
         conn.close()
 
 
-@pytest.mark.estatico
+@pytest.mark.static
 def test_c08_unique_index_and_alembic_version_in_sqlite_master(tmp_db: Path) -> None:
-    """C-08: ux_reserva_ativa and alembic_version exist in sqlite_master."""
+    """C-08: ux_active_reservation and alembic_version exist in sqlite_master."""
     conn = sqlite3.connect(str(tmp_db))
     try:
         objects = {
             (row[0], row[1])
             for row in conn.execute(
                 "SELECT type, name FROM sqlite_master "
-                "WHERE name IN ('ux_reserva_ativa', 'alembic_version')"
+                "WHERE name IN ('ux_active_reservation', 'alembic_version')"
             ).fetchall()
         }
     finally:
         conn.close()
 
-    assert ("index", "ux_reserva_ativa") in objects
+    assert ("index", "ux_active_reservation") in objects
     assert ("table", "alembic_version") in objects
 
 
-@pytest.mark.estatico
+@pytest.mark.static
+def test_database_schema_uses_english_identifiers(tmp_db: Path) -> None:
+    """Tables, columns, and indexes follow the English naming rule (AGENTS.md)."""
+    conn = sqlite3.connect(str(tmp_db))
+    try:
+        tables = [
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master "
+                "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'alembic_version'"
+            )
+        ]
+        schema = {
+            table: {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+            for table in tables
+        }
+    finally:
+        conn.close()
+
+    assert schema == {
+        "apartments": {"number", "resident"},
+        "areas": {"id", "name", "fee"},
+        "reservations": {
+            "code",
+            "apartment",
+            "area",
+            "date",
+            "status",
+            "created_at",
+            "cancelled_at",
+        },
+        "visitors": {"id", "apartment", "name", "date", "authorized_at"},
+        "issued_codes": {"code", "issued_at"},
+    }
+
+
+@pytest.mark.static
 def test_clean_architecture_layer_boundaries() -> None:
     """Static check: domain/ has zero framework imports; application/ only imports domain/."""
     src_root = Path(__file__).resolve().parents[1] / "src" / "aurora"

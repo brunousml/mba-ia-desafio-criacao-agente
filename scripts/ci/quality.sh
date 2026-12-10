@@ -26,11 +26,11 @@ fi
 
 echo "==> [quality] Checking layer marker coverage in tests/"
 set +e
-uv run pytest --collect-only -q -m "not (estatico or unit or integracao or api)"
+uv run pytest --collect-only -q -m "not (static or unit or integration or api)"
 status=$?
 set -e
 if [[ "$status" -eq 0 ]]; then
-  echo "Error: Found tests without a layer marker (estatico, unit, integracao, api)."
+  echo "Error: Found tests without a layer marker (static, unit, integration, api)."
   exit 1
 elif [[ "$status" -ne 5 ]]; then
   echo "Error: pytest collection failed with exit code $status."
