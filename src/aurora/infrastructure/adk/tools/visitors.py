@@ -7,20 +7,16 @@ from typing import Any
 
 from google.adk.tools import FunctionTool, ToolContext
 
-from aurora.application.use_cases.validation import validate_iso_date, validate_visitor_name
 from aurora.application.use_cases.visitors import AuthorizeVisitor, ListMyVisitors
-from aurora.domain.exceptions import SessionMissingApartmentError
-from aurora.domain.ports import CondominiumRepository
+from aurora.domain.exceptions.session_missing_apartment_error import SessionMissingApartmentError
+from aurora.domain.ports.condominium_repository import CondominiumRepository
 from aurora.infrastructure.adk.tools.context import (
     get_session_apartment,
     log_tool,
     safe_tool,
 )
-from aurora.infrastructure.adk.tools.messages import (
-    INVALID_DATE_MSG,
-    INVALID_VISITOR_NAME_MSG,
-    VISITOR_CONFIRMATION_REQUIRED_MSG,
-)
+from aurora.infrastructure.i18n.keys import MessageKey
+from aurora.infrastructure.i18n.translator import Translator, get_translator
 
 
 @dataclass(frozen=True)
@@ -35,8 +31,13 @@ class VisitorToolSet:
         return (self.authorize_visitor, self.list_my_visitors)
 
 
-def build_visitor_tools(repository: CondominiumRepository) -> VisitorToolSet:
+def build_visitor_tools(
+    repository: CondominiumRepository,
+    *,
+    translator: Translator | None = None,
+) -> VisitorToolSet:
     """Create visitor FunctionTools bound to the provided CondominiumRepository."""
+    active_translator = translator or get_translator()
     authorize_visitor_uc = AuthorizeVisitor(repository)
     list_my_visitors_uc = ListMyVisitors(repository)
 
@@ -51,9 +52,9 @@ def build_visitor_tools(repository: CondominiumRepository) -> VisitorToolSet:
             return False
         if tool_context.tool_confirmation is not None:
             return True
-        return validate_visitor_name(name) is not None and validate_iso_date(date) is not None
+        return authorize_visitor_uc.requires_confirmation(name, date)
 
-    @safe_tool
+    @safe_tool(translator=active_translator)
     def authorize_visitor(
         name: str,
         date: str,
@@ -70,16 +71,30 @@ def build_visitor_tools(repository: CondominiumRepository) -> VisitorToolSet:
         )
         if outcome.status == "confirmation_required":
             log_tool("authorize_visitor", "error", tool_context, apartment)
-            return {"status": "error", "message": VISITOR_CONFIRMATION_REQUIRED_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(
+                    MessageKey.TOOL_VISITOR_CONFIRMATION_REQUIRED
+                ),
+            }
         if outcome.status == "invalid_name":
             log_tool("authorize_visitor", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_VISITOR_NAME_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_VISITOR_INVALID_NAME),
+            }
         if outcome.status == "invalid_date":
             log_tool("authorize_visitor", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_DATE_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_COMMON_INVALID_DATE),
+            }
         if outcome.visitor is None:
             log_tool("authorize_visitor", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_VISITOR_NAME_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_VISITOR_INVALID_NAME),
+            }
         log_tool("authorize_visitor", "authorized", tool_context, apartment)
         return {
             "status": "authorized",
@@ -87,7 +102,7 @@ def build_visitor_tools(repository: CondominiumRepository) -> VisitorToolSet:
             "date": outcome.visitor.date,
         }
 
-    @safe_tool
+    @safe_tool(translator=active_translator)
     def list_my_visitors(tool_context: ToolContext) -> dict[str, Any]:
         """List authorized visitors belonging to the current session apartment."""
         apartment = get_session_apartment(tool_context)

@@ -21,14 +21,12 @@ from aurora.application.use_cases.restore_data import RestoreCondominiumData
 from aurora.domain.entities import Reservation, Unavailable
 from aurora.domain.exceptions import DatabaseLockTimeoutError
 from aurora.infrastructure.adk.tools import (
-    CONFIRMATION_REQUIRED_MSG,
-    INVALID_SESSION_MSG,
-    TEMPORARY_ERROR_MSG,
     build_regulation_tools,
     build_reservation_tools,
     build_visitor_tools,
     safe_tool,
 )
+from aurora.infrastructure.i18n import MessageKey, translate
 from aurora.infrastructure.persistence.repository import SqlAlchemyCondominiumRepository
 from aurora.infrastructure.persistence.seed_loader import JsonSeedDataSource
 from aurora.infrastructure.regulation.bm25_search import Bm25RegulationRepository
@@ -156,7 +154,10 @@ def test_i08_fail_closed_when_session_has_no_apartment(tmp_db: Path) -> None:
 
         assert ctx_empty.confirmation_requested is False
         for response in responses:
-            assert response == {"status": "error", "message": INVALID_SESSION_MSG}
+            assert response == {
+                "status": "error",
+                "message": translate(MessageKey.TOOL_SESSION_INVALID),
+            }
 
         assert _count_rows(tmp_db) == before_counts
     finally:
@@ -505,7 +506,10 @@ def test_safe_tool_maps_database_lock_timeout_to_temporary_error() -> None:
     def failing_tool() -> dict[str, Any]:
         raise DatabaseLockTimeoutError("locked")
 
-    assert failing_tool() == {"status": "temporary_error", "message": TEMPORARY_ERROR_MSG}
+    assert failing_tool() == {
+        "status": "temporary_error",
+        "message": translate(MessageKey.TOOL_TEMPORARY_ERROR),
+    }
 
 
 @pytest.mark.integration
@@ -521,7 +525,10 @@ def test_g1_paid_area_is_never_written_without_approved_confirmation(tmp_db: Pat
             result = res_tools.reserve_area.func(
                 area="salao-de-festas", date="2030-10-10", tool_context=ctx
             )
-            assert result == {"status": "error", "message": CONFIRMATION_REQUIRED_MSG}
+            assert result == {
+                "status": "error",
+                "message": translate(MessageKey.TOOL_RESERVATION_CONFIRMATION_REQUIRED),
+            }
 
         assert _count_rows(tmp_db) == before
     finally:

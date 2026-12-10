@@ -14,20 +14,15 @@ from aurora.application.use_cases.reservations import (
     ListMyReservations,
     ReserveArea,
 )
-from aurora.domain.exceptions import SessionMissingApartmentError
-from aurora.domain.ports import CondominiumRepository
+from aurora.domain.exceptions.session_missing_apartment_error import SessionMissingApartmentError
+from aurora.domain.ports.condominium_repository import CondominiumRepository
 from aurora.infrastructure.adk.tools.context import (
     get_session_apartment,
     log_tool,
     safe_tool,
 )
-from aurora.infrastructure.adk.tools.messages import (
-    CONFIRMATION_REQUIRED_MSG,
-    DATE_UNAVAILABLE_MSG,
-    INVALID_AREA_MSG,
-    INVALID_DATE_MSG,
-    RESERVATION_NOT_FOUND_MSG,
-)
+from aurora.infrastructure.i18n.keys import MessageKey
+from aurora.infrastructure.i18n.translator import Translator, get_translator
 
 
 @dataclass(frozen=True)
@@ -51,8 +46,13 @@ class ReservationToolSet:
         )
 
 
-def build_reservation_tools(repository: CondominiumRepository) -> ReservationToolSet:
+def build_reservation_tools(
+    repository: CondominiumRepository,
+    *,
+    translator: Translator | None = None,
+) -> ReservationToolSet:
     """Create reservation FunctionTools bound to the provided CondominiumRepository."""
+    active_translator = translator or get_translator()
     list_areas_uc = ListAreas(repository)
     check_availability_uc = CheckAvailability(repository)
     reserve_area_uc = ReserveArea(repository)
@@ -67,7 +67,7 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
             "areas": [{"id": area.id, "name": area.name, "fee": area.fee} for area in areas],
         }
 
-    @safe_tool
+    @safe_tool(translator=active_translator)
     def check_availability(
         area: str,
         date: str,
@@ -78,13 +78,22 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
         outcome = check_availability_uc.execute(area, date)
         if outcome.error_code == "invalid_area":
             log_tool("check_availability", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_AREA_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
+            }
         if outcome.error_code == "invalid_date":
             log_tool("check_availability", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_DATE_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_COMMON_INVALID_DATE),
+            }
         if outcome.area is None or outcome.date is None:
             log_tool("check_availability", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_AREA_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
+            }
         log_tool("check_availability", "ok", tool_context, apartment)
         return {
             "status": "ok",
@@ -106,7 +115,7 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
             return True
         return reserve_area_uc.requires_confirmation(area, date)
 
-    @safe_tool
+    @safe_tool(translator=active_translator)
     def reserve_area(
         area: str,
         date: str,
@@ -123,27 +132,48 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
         )
         if outcome.status == "confirmation_required":
             log_tool("reserve_area", "error", tool_context, apartment)
-            return {"status": "error", "message": CONFIRMATION_REQUIRED_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(
+                    MessageKey.TOOL_RESERVATION_CONFIRMATION_REQUIRED
+                ),
+            }
         if outcome.status == "invalid_area":
             log_tool("reserve_area", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_AREA_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
+            }
         if outcome.status == "invalid_date":
             log_tool("reserve_area", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_DATE_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_COMMON_INVALID_DATE),
+            }
         if outcome.status == "unavailable":
             if outcome.area is None or outcome.date is None:
                 log_tool("reserve_area", "error", tool_context, apartment)
-                return {"status": "error", "message": INVALID_AREA_MSG}
+                return {
+                    "status": "error",
+                    "message": active_translator.translate(
+                        MessageKey.TOOL_RESERVATION_INVALID_AREA
+                    ),
+                }
             log_tool("reserve_area", "unavailable", tool_context, apartment)
             return {
                 "status": "unavailable",
                 "area": outcome.area.id,
                 "date": outcome.date,
-                "message": DATE_UNAVAILABLE_MSG,
+                "message": active_translator.translate(
+                    MessageKey.TOOL_RESERVATION_DATE_UNAVAILABLE
+                ),
             }
         if outcome.reservation is None:
             log_tool("reserve_area", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_AREA_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
+            }
         log_tool("reserve_area", "created", tool_context, apartment)
         return {
             "status": "created",
@@ -152,7 +182,7 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
             "date": outcome.reservation.date,
         }
 
-    @safe_tool
+    @safe_tool(translator=active_translator)
     def cancel_reservation(
         area: str,
         date: str,
@@ -163,20 +193,29 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
         outcome = cancel_reservation_uc.execute(apartment, area, date)
         if outcome.status == "invalid_area":
             log_tool("cancel_reservation", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_AREA_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
+            }
         if outcome.status == "invalid_date":
             log_tool("cancel_reservation", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_DATE_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_COMMON_INVALID_DATE),
+            }
         if outcome.area is None or outcome.date is None:
             log_tool("cancel_reservation", "error", tool_context, apartment)
-            return {"status": "error", "message": INVALID_AREA_MSG}
+            return {
+                "status": "error",
+                "message": active_translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
+            }
         if outcome.status == "not_found":
             log_tool("cancel_reservation", "not_found", tool_context, apartment)
             return {
                 "status": "not_found",
                 "area": outcome.area.id,
                 "date": outcome.date,
-                "message": RESERVATION_NOT_FOUND_MSG,
+                "message": active_translator.translate(MessageKey.TOOL_RESERVATION_NOT_FOUND),
             }
         log_tool("cancel_reservation", "cancelled", tool_context, apartment)
         return {
@@ -185,7 +224,7 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
             "date": outcome.date,
         }
 
-    @safe_tool
+    @safe_tool(translator=active_translator)
     def list_my_reservations(tool_context: ToolContext) -> dict[str, Any]:
         """List active common area reservations belonging to the current session apartment."""
         apartment = get_session_apartment(tool_context)

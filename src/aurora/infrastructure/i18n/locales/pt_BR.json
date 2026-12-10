@@ -1,0 +1,11 @@
+{
+  "tool.session.invalid": "Sessão inválida.",
+  "tool.temporary_error": "Não consegui concluir agora. Tente de novo em instantes.",
+  "tool.common.invalid_date": "Data inválida. Informe a data no formato AAAA-MM-DD.",
+  "tool.reservation.not_found": "Não encontrei reserva sua para essa área e data.",
+  "tool.reservation.date_unavailable": "Data indisponível para esta área.",
+  "tool.reservation.confirmation_required": "Esta reserva tem cobrança e precisa da sua confirmação no aplicativo.",
+  "tool.reservation.invalid_area": "Área desconhecida. Consulte as áreas disponíveis do condomínio.",
+  "tool.visitor.invalid_name": "Informe o nome do visitante.",
+  "tool.visitor.confirmation_required": "A autorização de visitante precisa da sua confirmação no aplicativo."
+}
