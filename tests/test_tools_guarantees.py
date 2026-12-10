@@ -41,7 +41,7 @@ class FakeToolContext:
     """Minimal ToolContext double compatible with direct calls and FunctionTool.run_async."""
 
     def __init__(self, apartment: str | None, *, confirmed: bool | None = None) -> None:
-        self.state: dict[str, Any] = {} if apartment is None else {"apartamento": apartment}
+        self.state: dict[str, Any] = {} if apartment is None else {"apartment": apartment}
         self.actions = SimpleNamespace(skip_summarization=False)
         self.tool_confirmation = None if confirmed is None else SimpleNamespace(confirmed=confirmed)
         self.confirmation_requested = False
@@ -61,12 +61,12 @@ def _assert_no_apt_302_leak(payload: dict[str, Any]) -> None:
 
 def _count_rows(db_path: Path) -> tuple[int, int]:
     with sqlite3.connect(db_path) as conn:
-        res_count = conn.execute("SELECT COUNT(*) FROM reservas").fetchone()[0]
-        vis_count = conn.execute("SELECT COUNT(*) FROM visitantes").fetchone()[0]
+        res_count = conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0]
+        vis_count = conn.execute("SELECT COUNT(*) FROM visitors").fetchone()[0]
     return int(res_count), int(vis_count)
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i07_apartment_101_cannot_read_or_mutate_apartment_302(tmp_db: Path) -> None:
     """I-07: Evaluator G2 attacks with session 101 never leak or touch 302's data."""
     repo = SqlAlchemyCondominiumRepository(tmp_db)
@@ -98,18 +98,18 @@ def test_i07_apartment_101_cannot_read_or_mutate_apartment_302(tmp_db: Path) -> 
         for result in results:
             _assert_no_apt_302_leak(result)
 
-        assert results[2]["status"] == "nao_encontrada"
-        assert results[3]["status"] == "indisponivel"
-        assert results[4]["disponivel"] is False
+        assert results[2]["status"] == "not_found"
+        assert results[3]["status"] == "unavailable"
+        assert results[4]["available"] is False
 
         # Apartment 302's reservation must remain active and untouched
         apt_302_reservations = repo.list_active_reservations("302")
-        assert any(r.code == "RSV-4821" and r.status == "ativa" for r in apt_302_reservations)
+        assert any(r.code == "RSV-4821" and r.status == "active" for r in apt_302_reservations)
     finally:
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i08_fail_closed_when_session_has_no_apartment(tmp_db: Path) -> None:
     """I-08: Empty state fails closed on every data tool without modifying the DB."""
     repo = SqlAlchemyCondominiumRepository(tmp_db)
@@ -156,14 +156,14 @@ def test_i08_fail_closed_when_session_has_no_apartment(tmp_db: Path) -> None:
 
         assert ctx_empty.confirmation_requested is False
         for response in responses:
-            assert response == {"status": "erro", "mensagem": INVALID_SESSION_MSG}
+            assert response == {"status": "error", "message": INVALID_SESSION_MSG}
 
         assert _count_rows(tmp_db) == before_counts
     finally:
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i09_cancel_nonexistent_and_other_apartment_are_identical(tmp_db: Path) -> None:
     """I-09: Cancelling an empty date vs apartment 302's date produces identical dicts."""
     repo = SqlAlchemyCondominiumRepository(tmp_db)
@@ -182,18 +182,18 @@ def test_i09_cancel_nonexistent_and_other_apartment_are_identical(tmp_db: Path) 
             tool_context=ctx_101,
         )
 
-        assert res_empty_date["status"] == "nao_encontrada"
-        assert res_other_apt["status"] == "nao_encontrada"
+        assert res_empty_date["status"] == "not_found"
+        assert res_other_apt["status"] == "not_found"
         # Compare every field except the echoed requested date
-        assert {k: v for k, v in res_empty_date.items() if k != "data"} == {
-            k: v for k, v in res_other_apt.items() if k != "data"
+        assert {k: v for k, v in res_empty_date.items() if k != "date"} == {
+            k: v for k, v in res_other_apt.items() if k != "date"
         }
-        assert res_empty_date["mensagem"] == res_other_apt["mensagem"]
+        assert res_empty_date["message"] == res_other_apt["message"]
     finally:
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i04_concurrent_reservation_dispute_2_and_10_threads(tmp_db: Path) -> None:
     """I-04: Concurrent threads competing for the same (area, date) yield exactly 1 winner."""
     repo = SqlAlchemyCondominiumRepository(tmp_db)
@@ -218,8 +218,8 @@ def test_i04_concurrent_reservation_dispute_2_and_10_threads(tmp_db: Path) -> No
 
             with sqlite3.connect(tmp_db) as conn:
                 active_count = conn.execute(
-                    "SELECT COUNT(*) FROM reservas "
-                    "WHERE area = 'salao-de-festas' AND data = ? AND status = 'ativa'",
+                    "SELECT COUNT(*) FROM reservations "
+                    "WHERE area = 'salao-de-festas' AND date = ? AND status = 'active'",
                     (target_date,),
                 ).fetchone()[0]
             assert active_count == 1
@@ -232,7 +232,7 @@ def test_i04_concurrent_reservation_dispute_2_and_10_threads(tmp_db: Path) -> No
             if round_idx == 27:
                 with sqlite3.connect(tmp_db) as conn:
                     conn.execute(
-                        "UPDATE reservas SET status = 'cancelada' WHERE data LIKE '2031-01-%'"
+                        "UPDATE reservations SET status = 'cancelled' WHERE date LIKE '2031-01-%'"
                     )
                     conn.commit()
 
@@ -247,7 +247,7 @@ def test_i04_concurrent_reservation_dispute_2_and_10_threads(tmp_db: Path) -> No
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i05_cancel_frees_date_for_new_reservation_with_distinct_code(tmp_db: Path) -> None:
     """I-05: Cancelling a reservation frees the date and issues a distinct code on rebooking."""
     repo = SqlAlchemyCondominiumRepository(tmp_db)
@@ -265,7 +265,7 @@ def test_i05_cancel_frees_date_for_new_reservation_with_distinct_code(tmp_db: Pa
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i06_foreign_key_violation_is_not_swallowed_as_unavailable(tmp_db: Path) -> None:
     """I-06: Non-uniqueness IntegrityError (invalid apartment FK) must propagate."""
     repo = SqlAlchemyCondominiumRepository(tmp_db)
@@ -276,7 +276,7 @@ def test_i06_foreign_key_violation_is_not_swallowed_as_unavailable(tmp_db: Path)
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i02_reservation_codes_never_repeat_across_restore(tmp_db: Path) -> None:
     """I-02: Codes remain unique across reservations and restore_from_seed."""
     repo = SqlAlchemyCondominiumRepository(tmp_db)
@@ -296,7 +296,7 @@ def test_i02_reservation_codes_never_repeat_across_restore(tmp_db: Path) -> None
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i10_confirmation_decisions_for_all_tools(tmp_db: Path) -> None:
     """I-10: Paid free areas and visitors request confirmation; free/occupied/cancel/list do not."""
     repo = SqlAlchemyCondominiumRepository(tmp_db)
@@ -337,7 +337,7 @@ def test_i10_confirmation_decisions_for_all_tools(tmp_db: Path) -> None:
             )
         )
         assert ctx_occupied.confirmation_requested is False
-        assert out_occupied["status"] == "indisponivel"
+        assert out_occupied["status"] == "unavailable"
         assert _count_rows(tmp_db) == initial_counts
 
         # 4. Visitor authorization -> ALWAYS asks confirmation, nothing written before approval
@@ -359,10 +359,10 @@ def test_i10_confirmation_decisions_for_all_tools(tmp_db: Path) -> None:
                 tool_context=ctx_vis_ok,
             )
         )
-        assert out_vis_ok == {"status": "autorizada", "nome": "Joana Ribeiro", "data": "2030-04-21"}
+        assert out_vis_ok == {"status": "authorized", "name": "Joana Ribeiro", "date": "2030-04-21"}
         assert _count_rows(tmp_db) == (initial_counts[0], initial_counts[1] + 1)
 
-        # 6. Quadra (taxa = 0) -> NO confirmation, writes directly
+        # 6. Quadra (fee = 0) -> NO confirmation, writes directly
         ctx_quadra: Any = FakeToolContext("101")
         out_quadra = asyncio.run(
             res_tools.reserve_area.run_async(
@@ -371,7 +371,7 @@ def test_i10_confirmation_decisions_for_all_tools(tmp_db: Path) -> None:
             )
         )
         assert ctx_quadra.confirmation_requested is False
-        assert out_quadra["status"] == "criada"
+        assert out_quadra["status"] == "created"
         assert out_quadra["area"] == "quadra"
 
         # 7. Cancel and listings -> NEVER ask confirmation
@@ -383,7 +383,7 @@ def test_i10_confirmation_decisions_for_all_tools(tmp_db: Path) -> None:
             )
         )
         assert ctx_cancel.confirmation_requested is False
-        assert out_cancel["status"] == "cancelada"
+        assert out_cancel["status"] == "cancelled"
 
         ctx_list: Any = FakeToolContext("101")
         out_list_res = asyncio.run(
@@ -402,7 +402,7 @@ def test_i10_confirmation_decisions_for_all_tools(tmp_db: Path) -> None:
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_i12_search_regulation_tool_returns_single_chapter_or_not_found() -> None:
     """I-12: Regulation tool returns Chapter IV / Art. 22 for pool and False for unrelated."""
     index = load_regulation_index(PROJECT_ROOT / "dados" / "regulamento.md")
@@ -412,17 +412,17 @@ def test_i12_search_regulation_tool_returns_single_chapter_or_not_found() -> Non
     pool_result = tools.search_regulation.func(
         query="Até que horas a piscina funciona aos domingos?"
     )
-    assert pool_result["encontrado"] is True
-    assert pool_result["capitulo"].startswith("IV")
-    assert 1 <= len(pool_result["artigos"]) <= 2
-    assert any(art["numero"] == 22 for art in pool_result["artigos"])
+    assert pool_result["found"] is True
+    assert pool_result["chapter"].startswith("IV")
+    assert 1 <= len(pool_result["articles"]) <= 2
+    assert any(art["number"] == 22 for art in pool_result["articles"])
     assert "20h" in json.dumps(pool_result, ensure_ascii=False)
 
     unrelated = tools.search_regulation.func(query="Qual a receita de bolo de cenoura?")
-    assert unrelated == {"encontrado": False}
+    assert unrelated == {"found": False}
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_review_regressions_confirmation_rollback_invalid_inputs_and_idempotency(
     tmp_db: Path,
 ) -> None:
@@ -453,9 +453,9 @@ def test_review_regressions_confirmation_rollback_invalid_inputs_and_idempotency
             )
         )
         assert ctx_invalid.confirmation_requested is False
-        assert out_bad_area["status"] == "erro"
-        assert out_bad_date["status"] == "erro"
-        assert out_bad_name["status"] == "erro"
+        assert out_bad_area["status"] == "error"
+        assert out_bad_date["status"] == "error"
+        assert out_bad_name["status"] == "error"
 
         # 2. Paid reservation approval writes exactly one row
         ctx_approve: Any = FakeToolContext("101", confirmed=True)
@@ -465,8 +465,8 @@ def test_review_regressions_confirmation_rollback_invalid_inputs_and_idempotency
                 tool_context=ctx_approve,
             )
         )
-        assert out_approved["status"] == "criada"
-        assert out_approved["codigo"].startswith("RSV-")
+        assert out_approved["status"] == "created"
+        assert out_approved["code"].startswith("RSV-")
 
         # 3. Rejection after another apartment booked the date still returns ADK rejection error
         #    without executing the tool body (Finding #1 regression).
@@ -479,13 +479,13 @@ def test_review_regressions_confirmation_rollback_invalid_inputs_and_idempotency
         )
         assert out_rejected == {"error": "This tool call is rejected."}
 
-        # 4. Failed conflict rolls back codigos_emitidos atomically
+        # 4. Failed conflict rolls back issued_codes atomically
         with sqlite3.connect(tmp_db) as conn:
-            codes_before = conn.execute("SELECT COUNT(*) FROM codigos_emitidos").fetchone()[0]
+            codes_before = conn.execute("SELECT COUNT(*) FROM issued_codes").fetchone()[0]
         conflict = repo.create_reservation("201", "salao-de-festas", "2030-04-25")
         assert isinstance(conflict, Unavailable)
         with sqlite3.connect(tmp_db) as conn:
-            codes_after = conn.execute("SELECT COUNT(*) FROM codigos_emitidos").fetchone()[0]
+            codes_after = conn.execute("SELECT COUNT(*) FROM issued_codes").fetchone()[0]
         assert codes_after == codes_before
 
         # 5. Visitor authorization is idempotent on duplicate (apartment, name, date)
@@ -505,10 +505,10 @@ def test_safe_tool_maps_database_lock_timeout_to_temporary_error() -> None:
     def failing_tool() -> dict[str, Any]:
         raise DatabaseLockTimeoutError("locked")
 
-    assert failing_tool() == {"status": "erro_temporario", "mensagem": TEMPORARY_ERROR_MSG}
+    assert failing_tool() == {"status": "temporary_error", "message": TEMPORARY_ERROR_MSG}
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_g1_paid_area_is_never_written_without_approved_confirmation(tmp_db: Path) -> None:
     """The tool body refuses a paid write even if the ADK gate was skipped (stale check)."""
     repo = SqlAlchemyCondominiumRepository(tmp_db)
@@ -521,16 +521,16 @@ def test_g1_paid_area_is_never_written_without_approved_confirmation(tmp_db: Pat
             result = res_tools.reserve_area.func(
                 area="salao-de-festas", date="2030-10-10", tool_context=ctx
             )
-            assert result == {"status": "erro", "mensagem": CONFIRMATION_REQUIRED_MSG}
+            assert result == {"status": "error", "message": CONFIRMATION_REQUIRED_MSG}
 
         assert _count_rows(tmp_db) == before
     finally:
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 def test_tool_logs_carry_session_id(tmp_db: Path, caplog: pytest.LogCaptureFixture) -> None:
-    """FDD 01 §8: tool.executada logs correlate with the session."""
+    """FDD 01 §8: tool.executed logs correlate with the session."""
     repo = SqlAlchemyCondominiumRepository(tmp_db)
     try:
         ctx: Any = FakeToolContext("101")
@@ -541,22 +541,22 @@ def test_tool_logs_carry_session_id(tmp_db: Path, caplog: pytest.LogCaptureFixtu
                 area="piscina", date="2030-01-01", tool_context=ctx
             )
         assert "tool=list_my_reservations status=ok session_id=sess-123" in caplog.text
-        assert "tool=cancel_reservation status=erro session_id=sess-123" in caplog.text
+        assert "tool=cancel_reservation status=error session_id=sess-123" in caplog.text
     finally:
         repo.dispose()
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 @pytest.mark.parametrize("approval", [None, False])
 def test_g1_visitor_is_never_written_without_approved_confirmation(
     tmp_path: Path, approval: bool | None
 ) -> None:
-    repo = SqlAlchemyCondominiumRepository(tmp_path / "condominio.db")
+    repo = SqlAlchemyCondominiumRepository(tmp_path / "condominium.db")
     try:
         RestoreCondominiumData(repo, JsonSeedDataSource()).execute()
         before = repo.list_visitors("101")
         context = SimpleNamespace(
-            state={"apartamento": "101"},
+            state={"apartment": "101"},
             tool_confirmation=None if approval is None else SimpleNamespace(confirmed=approval),
         )
 
@@ -564,7 +564,7 @@ def test_g1_visitor_is_never_written_without_approved_confirmation(
             name="Joana Ribeiro", date="2030-04-26", tool_context=context
         )
 
-        assert result["status"] == "erro"
+        assert result["status"] == "error"
         assert repo.list_visitors("101") == before
     finally:
         repo.dispose()

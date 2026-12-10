@@ -22,16 +22,16 @@ def enable_sqlite_wal(db_path: Path) -> None:
     try:
         row = conn.execute("PRAGMA journal_mode = WAL;").fetchone()
         if str(row[0]).lower() != "wal":
-            logger.warning("db.wal_inativo banco=sessoes journal_mode=%s", row[0])
+            logger.warning("db.wal_disabled database=sessions journal_mode=%s", row[0])
         conn.execute("PRAGMA busy_timeout = 5000;")
         conn.commit()
     finally:
         conn.close()
 
 
-def create_session_service(sessoes_db: Path) -> DatabaseSessionService:
+def create_session_service(sessions_db: Path) -> DatabaseSessionService:
     """Create a DatabaseSessionService backed by SQLite WAL with lock wait timeout."""
-    resolved = sessoes_db.resolve()
+    resolved = sessions_db.resolve()
     enable_sqlite_wal(resolved)
     db_url = f"sqlite+aiosqlite:///{resolved}"
     return DatabaseSessionService(

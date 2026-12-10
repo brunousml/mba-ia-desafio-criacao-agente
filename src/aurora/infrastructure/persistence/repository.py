@@ -44,7 +44,10 @@ def _generate_reservation_code() -> str:
 def _is_active_reservation_conflict(exc: IntegrityError) -> bool:
     orig = exc.orig
     error_name = getattr(orig, "sqlite_errorname", None)
-    return error_name == "SQLITE_CONSTRAINT_UNIQUE" and "reservas.area, reservas.data" in str(orig)
+    return (
+        error_name == "SQLITE_CONSTRAINT_UNIQUE"
+        and "reservations.area, reservations.date" in str(orig)
+    )
 
 
 def _is_lock_timeout(exc: OperationalError) -> bool:
@@ -86,31 +89,31 @@ class SqlAlchemyCondominiumRepository:
     def restore_from_seed(self, snapshot: SeedSnapshot) -> None:
         """Run migrations and atomically restore reservations and visitors from seed data.
 
-        `codigos_emitidos` is never cleared so previously issued codes are never reused (G3-06).
+        `issued_codes` is never cleared so previously issued codes are never reused (G3-06).
         """
         self.ensure_schema()
         engine = self._get_engine()
         with session_scope(engine, immediate=True) as session:
             for apt in snapshot.apartments:
                 stmt = sqlite_insert(ApartmentModel).values(
-                    numero=apt.number,
-                    morador=apt.resident,
+                    number=apt.number,
+                    resident=apt.resident,
                 )
                 stmt = stmt.on_conflict_do_update(
-                    index_elements=["numero"],
-                    set_={"morador": stmt.excluded.morador},
+                    index_elements=["number"],
+                    set_={"resident": stmt.excluded.resident},
                 )
                 session.execute(stmt)
 
             for area in snapshot.areas:
                 stmt = sqlite_insert(AreaModel).values(
                     id=area.id,
-                    nome=area.name,
-                    taxa=area.fee,
+                    name=area.name,
+                    fee=area.fee,
                 )
                 stmt = stmt.on_conflict_do_update(
                     index_elements=["id"],
-                    set_={"nome": stmt.excluded.nome, "taxa": stmt.excluded.taxa},
+                    set_={"name": stmt.excluded.name, "fee": stmt.excluded.fee},
                 )
                 session.execute(stmt)
 
@@ -124,13 +127,13 @@ class SqlAlchemyCondominiumRepository:
                         apartment=res.apartment,
                         area=res.area,
                         date=res.date,
-                        status="ativa",
+                        status="active",
                     )
                 )
                 code_stmt = (
                     sqlite_insert(IssuedCodeModel)
-                    .values(codigo=res.code)
-                    .on_conflict_do_nothing(index_elements=["codigo"])
+                    .values(code=res.code)
+                    .on_conflict_do_nothing(index_elements=["code"])
                 )
                 session.execute(code_stmt)
 
@@ -150,7 +153,7 @@ class SqlAlchemyCondominiumRepository:
                 select(ReservationModel)
                 .where(
                     ReservationModel.apartment == apartment,
-                    ReservationModel.status == "ativa",
+                    ReservationModel.status == "active",
                 )
                 .order_by(ReservationModel.date.asc(), ReservationModel.code.asc())
             )
@@ -205,7 +208,7 @@ class SqlAlchemyCondominiumRepository:
             stmt = select(ReservationModel.code).where(
                 ReservationModel.area == area_id,
                 ReservationModel.date == date,
-                ReservationModel.status == "ativa",
+                ReservationModel.status == "active",
             )
             return session.scalars(stmt).first() is None
 
@@ -242,7 +245,7 @@ class SqlAlchemyCondominiumRepository:
                             apartment=apartment,
                             area=area_id,
                             date=date,
-                            status="ativa",
+                            status="active",
                         )
                     )
                     session.flush()
@@ -250,8 +253,8 @@ class SqlAlchemyCondominiumRepository:
                     if _is_active_reservation_conflict(exc):
                         session.rollback()
                         logger.info(
-                            "reserva.disputa_perdida area=%s data=%s "
-                            "apartamento=%s espera_lock_ms=%s",
+                            "reservation.contention_lost area=%s date=%s "
+                            "apartment=%s lock_wait_ms=%s",
                             area_id,
                             date,
                             apartment,
@@ -259,12 +262,12 @@ class SqlAlchemyCondominiumRepository:
                         )
                         return Unavailable()
                     logger.error(
-                        "db.integridade_inesperada banco=condominio erro=%s",
+                        "db.unexpected_integrity_error database=condominium error=%s",
                         getattr(exc.orig, "sqlite_errorname", type(exc.orig).__name__),
                     )
                     raise
                 logger.info(
-                    "reserva.criada codigo=%s area=%s data=%s apartamento=%s espera_lock_ms=%s",
+                    "reservation.created code=%s area=%s date=%s apartment=%s lock_wait_ms=%s",
                     code,
                     area_id,
                     date,
@@ -276,11 +279,11 @@ class SqlAlchemyCondominiumRepository:
                     apartment=apartment,
                     area=area_id,
                     date=date,
-                    status="ativa",
+                    status="active",
                 )
         except OperationalError as exc:
             if _is_lock_timeout(exc):
-                logger.warning("db.lock_timeout banco=condominio operacao=create_reservation")
+                logger.warning("db.lock_timeout database=condominium operation=create_reservation")
                 raise DatabaseLockTimeoutError(
                     "Could not acquire write lock within busy_timeout"
                 ) from exc
@@ -296,10 +299,10 @@ class SqlAlchemyCondominiumRepository:
                         ReservationModel.apartment == apartment,
                         ReservationModel.area == area_id,
                         ReservationModel.date == date,
-                        ReservationModel.status == "ativa",
+                        ReservationModel.status == "active",
                     )
                     .values(
-                        status="cancelada",
+                        status="cancelled",
                         cancelled_at=func.datetime("now"),
                     )
                 )
@@ -307,7 +310,7 @@ class SqlAlchemyCondominiumRepository:
                 cancelled = (result.rowcount or 0) > 0
                 if cancelled:
                     logger.info(
-                        "reserva.cancelada area=%s data=%s apartamento=%s",
+                        "reservation.cancelled area=%s date=%s apartment=%s",
                         area_id,
                         date,
                         apartment,
@@ -315,7 +318,7 @@ class SqlAlchemyCondominiumRepository:
                 return cancelled
         except OperationalError as exc:
             if _is_lock_timeout(exc):
-                logger.warning("db.lock_timeout banco=condominio operacao=cancel_reservation")
+                logger.warning("db.lock_timeout database=condominium operation=cancel_reservation")
                 raise DatabaseLockTimeoutError(
                     "Could not acquire write lock within busy_timeout"
                 ) from exc
@@ -327,14 +330,14 @@ class SqlAlchemyCondominiumRepository:
             with session_scope(engine, immediate=True) as session:
                 stmt = (
                     sqlite_insert(VisitorModel)
-                    .values(apartamento=apartment, nome=name, data=date)
-                    .on_conflict_do_nothing(index_elements=["apartamento", "nome", "data"])
+                    .values(apartment=apartment, name=name, date=date)
+                    .on_conflict_do_nothing(index_elements=["apartment", "name", "date"])
                 )
                 session.execute(stmt)
                 return Visitor(apartment=apartment, name=name, date=date)
         except OperationalError as exc:
             if _is_lock_timeout(exc):
-                logger.warning("db.lock_timeout banco=condominio operacao=authorize_visitor")
+                logger.warning("db.lock_timeout database=condominium operation=authorize_visitor")
                 raise DatabaseLockTimeoutError(
                     "Could not acquire write lock within busy_timeout"
                 ) from exc

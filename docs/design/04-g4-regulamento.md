@@ -57,8 +57,8 @@ Uma lista pequena de sinônimos ajuda a variação de redação (`domingo` ↔ `
 ```python
 def consultar_regulamento(pergunta: str) -> dict:
     """Busca no regulamento interno os artigos que respondem à pergunta."""
-    # {"capitulo": "IV — Piscina", "artigos": [{"numero": 22, "texto": "..."}]}
-    # ou {"encontrado": False}
+    # {"chapter": "IV — Piscina", "articles": [{"number": 22, "text": "..."}]}
+    # ou {"found": False}
 ```
 
 ### Agente e isolamento

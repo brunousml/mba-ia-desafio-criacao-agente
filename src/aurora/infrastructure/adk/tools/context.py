@@ -20,7 +20,7 @@ from aurora.infrastructure.adk.tools.messages import (
 
 logger = logging.getLogger(__name__)
 
-APARTMENT_STATE_KEY = "apartamento"
+APARTMENT_STATE_KEY = "apartment"
 
 
 def get_session_apartment(tool_context: ToolContext) -> str:
@@ -38,9 +38,9 @@ def session_id_of(tool_context: object) -> str:
 
 
 def log_tool(tool: str, status: str, tool_context: object, apartment: str) -> None:
-    """Emit the `tool.executada` line (never free-text arguments or listing results)."""
+    """Emit the `tool.executed` line (never free-text arguments or listing results)."""
     logger.info(
-        "tool.executada tool=%s status=%s session_id=%s apartamento=%s",
+        "tool.executed tool=%s status=%s session_id=%s apartment=%s",
         tool,
         status,
         session_id_of(tool_context),
@@ -61,13 +61,13 @@ def safe_tool[**P](func: Callable[P, dict[str, Any]]) -> Callable[P, dict[str, A
             return func(*args, **kwargs)
         except SessionMissingApartmentError:
             logger.error(
-                "tool.sessao_sem_apartamento tool=%s session_id=%s",
+                "tool.session_without_apartment tool=%s session_id=%s",
                 func.__name__,
                 session_id_of(kwargs.get("tool_context")),
             )
-            return {"status": "erro", "mensagem": INVALID_SESSION_MSG}
+            return {"status": "error", "message": INVALID_SESSION_MSG}
         except DatabaseLockTimeoutError:
-            logger.warning("tool.erro_temporario tool=%s", func.__name__)
-            return {"status": "erro_temporario", "mensagem": TEMPORARY_ERROR_MSG}
+            logger.warning("tool.temporary_error tool=%s", func.__name__)
+            return {"status": "temporary_error", "message": TEMPORARY_ERROR_MSG}
 
     return wrapper

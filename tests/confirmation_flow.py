@@ -1,6 +1,6 @@
 """Run the reservation and visitor confirmation flows through a real ADK Runner.
 
-Used by the integration test and to (re)record tests/fixtures/eventos:
+Used by the integration test and to (re)record tests/fixtures/events:
 
     uv run python tests/confirmation_flow.py
 """
@@ -26,7 +26,7 @@ from aurora.infrastructure.adk.tools import build_reservation_tools, build_visit
 from aurora.infrastructure.persistence.repository import SqlAlchemyCondominiumRepository
 from aurora.infrastructure.persistence.seed_loader import JsonSeedDataSource
 
-FIXTURES_DIR = Path(__file__).parent / "fixtures" / "eventos"
+FIXTURES_DIR = Path(__file__).parent / "fixtures" / "events"
 CONFIRMATION_CALL = "adk_request_confirmation"
 
 
@@ -58,7 +58,7 @@ async def run_confirmation_flow(
     work_dir: Path, *, confirmed: bool, action: Action = RESERVATION
 ) -> tuple[list[dict[str, Any]], int]:
     """Request a confirmable action, answer it, and return (events, rows created for 101)."""
-    repo = SqlAlchemyCondominiumRepository(work_dir / "condominio.db")
+    repo = SqlAlchemyCondominiumRepository(work_dir / "condominium.db")
     try:
         RestoreCondominiumData(repo, JsonSeedDataSource()).execute()
 
@@ -85,22 +85,22 @@ async def run_confirmation_flow(
             tools=[tool],
         )
         root = LlmAgent(name="aurora", model=model, sub_agents=[specialist])
-        service = create_session_service(work_dir / "sessoes.db")
+        service = create_session_service(work_dir / "sessions.db")
         runner = Runner(app=App(name="aurora", root_agent=root), session_service=service)
         session = await service.create_session(
-            app_name="aurora", user_id="morador", state={"apartamento": "101"}
+            app_name="aurora", user_id="resident", state={"apartment": "101"}
         )
 
         async def send(part: types.Part) -> None:
             message = types.Content(role="user", parts=[part])
             async for _ in runner.run_async(
-                user_id="morador", session_id=session.id, new_message=message
+                user_id="resident", session_id=session.id, new_message=message
             ):
                 pass
 
         async def events() -> list[Any]:
             stored = await service.get_session(
-                app_name="aurora", user_id="morador", session_id=session.id
+                app_name="aurora", user_id="resident", session_id=session.id
             )
             assert stored is not None
             return stored.events
@@ -135,7 +135,7 @@ async def run_confirmation_flow(
 
 def _record() -> None:
     FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
-    for name, confirmed in (("s1_aprovado", True), ("s2_negado", False)):
+    for name, confirmed in (("s1_approved", True), ("s2_denied", False)):
         with tempfile.TemporaryDirectory() as tmp:
             events, created = asyncio.run(run_confirmation_flow(Path(tmp), confirmed=confirmed))
         assert created == int(confirmed)

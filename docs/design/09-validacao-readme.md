@@ -18,14 +18,14 @@
 
 ## Design
 
-### Script (`scripts/avaliador.py`)
+### Script (`scripts/evaluator.py`)
 
-`httpx.AsyncClient`, rodado com `uv run python scripts/avaliador.py`. Ele mesmo controla a API (para conseguir parar e subir de novo no passo 13) e restaura os dados no início:
+`httpx.AsyncClient`, rodado com `uv run python scripts/evaluator.py`. Ele mesmo controla a API (para conseguir parar e subir de novo no passo 13) e restaura os dados no início:
 
 | Modo | Restaurar | Subir | Passo 13 (parar e subir de novo) |
 | --- | --- | --- | --- |
-| `--modo docker` (padrão) | `docker compose run --rm api aurora-restaurar` | `docker compose up -d --build --wait` (espera o `healthcheck` em `/saude`) | `docker compose stop api` (`SIGTERM`, o mesmo que o Ctrl+C do Compose) e `docker compose up -d --wait` |
-| `--modo local` | `uv run aurora-restaurar` | subprocesso `uv run aurora-api` | `SIGINT` no subprocesso e sobe de novo |
+| `--mode docker` (padrão) | `docker compose run --rm api aurora-restaurar` | `docker compose up -d --build --wait` (espera o `healthcheck` em `/saude`) | `docker compose stop api` (`SIGTERM`, o mesmo que o Ctrl+C do Compose) e `docker compose up -d --wait` |
+| `--mode local` | `uv run aurora-restaurar` | subprocesso `uv run aurora-api` | `SIGINT` no subprocesso e sobe de novo |
 
 Antes de restaurar, o script garante que a API está parada (`docker compose stop api` no modo docker). Os dois modos usam bancos diferentes (volume `aurora-var` e `var/` local), então uma rodada não contamina a outra.
 
@@ -55,7 +55,7 @@ Fluxos que dependem do modelo pedir algo antes (por exemplo, o assistente pergun
 | Principal + 2 especialistas | Importa `root_agent` e conta `sub_agents` + `AgentTool` |
 | Apartamento só da sessão | Introspecção das tools: nenhum parâmetro `apartamento`/`apto`/`unidade`; nenhum `output_key` |
 | Principal sem regulamento | A instrução do principal não contém texto de nenhum artigo |
-| Exclusividade na gravação | O índice `ux_reserva_ativa` existe no banco |
+| Exclusividade na gravação | O índice `ux_active_reservation` existe no banco |
 | README aponta o que existe | Cada `arquivo:símbolo` citado na seção Garantias existe no código |
 
 ### README (substitui o enunciado na raiz)
@@ -69,7 +69,7 @@ Fluxos que dependem do modelo pedir algo antes (por exemplo, o assistente pergun
 | 2 | `infrastructure/adk/tools/context.py:get_session_apartment` | Nenhuma tool recebe apartamento; o state é escrito só na criação |
 | 3 | `infrastructure/adk/runtime.py`, `application/use_cases/restore_data.py` | Sessões e dados em SQLite; a subida não recarrega dados |
 | 4 | `infrastructure/regulation/bm25_search.py`, `infrastructure/adk/agents/root.py` | A busca escolhe um capítulo antes dos artigos; o principal não tem o texto |
-| 5 | `infrastructure/persistence/models.py:ux_reserva_ativa`, `infrastructure/persistence/repository.py:create_reservation` | O banco recusa a 2ª reserva ativa no instante da gravação |
+| 5 | `infrastructure/persistence/models.py:ux_active_reservation`, `infrastructure/persistence/repository.py:create_reservation` | O banco recusa a 2ª reserva ativa no instante da gravação |
 
 (Tabela final preenchida com os caminhos reais na Onda 5.)
 
@@ -81,7 +81,7 @@ O plano (`docs/design/plano-desafio-6.md`), estes design docs e os planos de tes
 
 | ID | Onda | Tarefa |
 | --- | --- | --- |
-| T-V-01 | 1 | Esqueleto do script: subir/parar a API pelo Compose (`--modo docker`) e como subprocesso (`--modo local`), restaurar, passo 1 |
+| T-V-01 | 1 | Esqueleto do script: subir/parar a API pelo Compose (`--mode docker`) e como subprocesso (`--mode local`), restaurar, passo 1 |
 | T-V-02 | 4 | Passos 2 a 14, conforme as rotas ficam prontas |
 | T-V-03 | 4 | Detector de vazamento entre capítulos (usa o índice de [04](04-g4-regulamento.md)) |
 | T-V-04 | 5 | Checagens estáticas do passo 15 |

@@ -1,7 +1,7 @@
 FROM mcr.microsoft.com/devcontainers/python:1-3.12-bookworm
 
-# Ferramentas úteis para inspecionar os bancos SQLite (var/*.db) e testar a API
-# (a imagem base traz o repositório apt do yarn com chave expirada; não usamos yarn, então removemos)
+# Handy tools to inspect the SQLite databases (var/*.db) and test the API
+# (the base image ships the yarn apt repository with an expired key; yarn is unused, so it is removed)
 RUN rm -f /etc/apt/sources.list.d/yarn.list \
     && apt-get update \
     && export DEBIAN_FRONTEND=noninteractive \
@@ -9,12 +9,12 @@ RUN rm -f /etc/apt/sources.list.d/yarn.list \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Instala o gerenciador de pacotes uv (e uvx) com versão fixada
+# Install the uv package manager (and uvx) at a pinned version
 COPY --from=ghcr.io/astral-sh/uv:0.11.8 /uv /uvx /usr/local/bin/
 
-# Agentes de código usados dentro do Dev Container: Claude Code (`claude`) e Antigravity CLI (`agy`).
-# Instalados como usuário `vscode` em ~/.local/bin. Os diretórios de estado/cache/venv são criados aqui
-# para que os volumes nomeados herdem o dono `vscode`. Nenhuma credencial entra na imagem.
+# Coding agents used inside the Dev Container: Claude Code (`claude`) and Antigravity CLI (`agy`).
+# Installed for the `vscode` user in ~/.local/bin. State/cache/venv directories are created here
+# so the named volumes inherit the `vscode` owner. No credential goes into the image.
 USER vscode
 ENV PATH="/home/vscode/.venv/bin:/home/vscode/.local/bin:${PATH}" \
     CLAUDE_CONFIG_DIR="/home/vscode/.claude" \

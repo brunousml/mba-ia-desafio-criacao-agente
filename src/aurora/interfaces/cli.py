@@ -38,10 +38,10 @@ def api() -> None:
 
 
 def restore() -> None:
-    """Restore reservations and visitors from dados/ without touching SESSOES_DB (G3-03)."""
+    """Restore reservations and visitors from dados/ without touching SESSIONS_DB (G3-03)."""
     load_dotenv()
     _configure_logging()
-    db_path = Path(os.environ.get("CONDOMINIO_DB", "").strip() or "var/condominio.db")
+    db_path = Path(os.environ.get("CONDOMINIUM_DB", "").strip() or "var/condominium.db")
     repository = SqlAlchemyCondominiumRepository(db_path)
     try:
         RestoreCondominiumData(repository, JsonSeedDataSource()).execute()

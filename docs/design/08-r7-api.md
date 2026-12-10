@@ -29,7 +29,7 @@
 
 | Rota | Sucesso | Erros | Onda |
 | --- | --- | --- | --- |
-| `POST /sessoes` `{"apartamento"}` | `201 {"session_id"}` | `422` apartamento fora de `apartamentos` (comportamento livre; escolhido falhar) | 4 |
+| `POST /sessoes` `{"apartamento"}` | `201 {"session_id"}` | `422` apartamento fora de `apartments` (comportamento livre; escolhido falhar) | 4 |
 | `POST /sessoes/{id}/mensagens` `{"texto"}` | `200 {resposta, confirmacoes_pendentes}` | `404` | 4 |
 | `POST /sessoes/{id}/confirmacoes` `{"id", "confirmado"}` | `200` mesmo formato | `404`, `409` | 4 |
 | `GET /sessoes/{id}/eventos` | `200 [evento, ...]` | `404` | 4 |
@@ -38,7 +38,7 @@
 
 ### Sessão e `user_id`
 
-O ADK busca sessão por `(app_name, user_id, session_id)`, e as rotas só recebem `session_id`. Decisão: `user_id` fixo (`"morador"`) para todas as sessões; o apartamento fica só no state ([05](05-g2-sessao-apartamento.md)). Alternativa descartada: `user_id = apartamento` exigiria uma tabela extra para achar o `user_id` a partir do `session_id`.
+O ADK busca sessão por `(app_name, user_id, session_id)`, e as rotas só recebem `session_id`. Decisão: `user_id` fixo (`"resident"`) para todas as sessões; o apartamento fica só no state ([05](05-g2-sessao-apartamento.md)). Alternativa descartada: `user_id = apartamento` exigiria uma tabela extra para achar o `user_id` a partir do `session_id`.
 
 ### Enviar mensagem
 

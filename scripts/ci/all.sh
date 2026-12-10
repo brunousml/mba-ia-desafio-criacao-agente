@@ -22,7 +22,7 @@ done
 
 if [[ "$RUN_CONTAINER" == "true" ]]; then
   echo "==> [container] Running container tests"
-  "${ROOT_DIR}/scripts/testes-container.sh"
+  "${ROOT_DIR}/scripts/container-tests.sh"
 fi
 
 echo "OK: all local CI validations passed."

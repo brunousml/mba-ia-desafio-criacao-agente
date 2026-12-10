@@ -64,7 +64,7 @@ sequenceDiagram
     participant U as uvicorn
     participant L as lifespan
     participant CFG as config
-    participant DB as condominio.db
+    participant DB as condominium.db
     participant IDX as índice do regulamento
     participant RT as runtime
 
@@ -146,7 +146,7 @@ POST /sessoes
 
 | Status | Corpo | Quando |
 | --- | --- | --- |
-| `201` | `{"session_id": "c1b9..."}` | Apartamento existe em `apartamentos` |
+| `201` | `{"session_id": "c1b9..."}` | Apartamento existe em `apartments` |
 | `422` | `{"detail": "Apartamento inexistente."}` | Apartamento fora da tabela, ou corpo inválido |
 
 O `session_id` é gerado pelo ADK (string opaca). Regras do state em [FDD 01](01-isolamento-apartamento.md).
@@ -230,7 +230,7 @@ Os nomes dentro de `args` (`originalFunctionCall` e `toolConfirmation`) foram co
 | --- | --- |
 | `200` | `[{"codigo": "RSV-1377", "area": "quadra", "data": "2030-03-09"}]` |
 
-Só reservas `ativa`, ordenadas por `(data, codigo)`. Apartamento inexistente → `200 []` (comportamento livre pelo enunciado; escolhemos não diferenciar, já que a rota é administrativa).
+Só reservas `active`, ordenadas por `(date, code)`. Apartamento inexistente → `200 []` (comportamento livre pelo enunciado; escolhemos não diferenciar, já que a rota é administrativa).
 
 ### 5.6 `GET /apartamentos/{numero}/visitantes`
 
@@ -332,7 +332,7 @@ As classes de exceção do cliente Gemini (`google.genai.errors` 2.34.0) que vir
 
 ### Por que não há retry nem timeout em volta do `Runner`
 
-Cada evento é gravado no `sessoes.db` assim que acontece. Repetir uma execução que falhou no meio grava eventos duplicados (e pode repetir uma tool). Cancelar uma execução por timeout deixa a sessão com eventos pela metade. Por isso:
+Cada evento é gravado no `sessions.db` assim que acontece. Repetir uma execução que falhou no meio grava eventos duplicados (e pode repetir uma tool). Cancelar uma execução por timeout deixa a sessão com eventos pela metade. Por isso:
 
 - o retry fica no **cliente do modelo**, que repete só a chamada HTTP ao Gemini;
 - o limite de tempo fica no **cliente do modelo** (timeout por chamada), não na rota.

@@ -15,10 +15,10 @@ logger = logging.getLogger(__name__)
 
 
 def _warn_if_wal_inactive(database: str, row: Any) -> None:
-    """Log `db.wal_inativo` when the filesystem refused WAL (e.g. network volume)."""
+    """Log `db.wal_disabled` when the filesystem refused WAL (e.g. network volume)."""
     mode = str(row[0]).lower() if row else "?"
     if mode != "wal":
-        logger.warning("db.wal_inativo banco=%s journal_mode=%s", database, mode)
+        logger.warning("db.wal_disabled database=%s journal_mode=%s", database, mode)
 
 
 def sqlite_url(db_path: Path) -> str:
@@ -42,7 +42,7 @@ def create_sqlite_engine(db_path: Path) -> Engine:
         cursor = dbapi_conn.cursor()
         try:
             cursor.execute("PRAGMA journal_mode = WAL;")
-            _warn_if_wal_inactive("condominio", cursor.fetchone())
+            _warn_if_wal_inactive("condominium", cursor.fetchone())
             cursor.execute("PRAGMA busy_timeout = 5000;")
             cursor.execute("PRAGMA foreign_keys = ON;")
         finally:

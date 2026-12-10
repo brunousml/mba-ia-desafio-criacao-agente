@@ -21,7 +21,7 @@ Rode os comandos abaixo **a partir da raiz do repositório, no host**. O contain
 | --- | --- |
 | `./scripts/devcontainer-claude.sh [args]` | Roda `claude --dangerously-skip-permissions` (modo YOLO) no container. |
 | `./scripts/devcontainer-agy.sh [args]` | Roda `agy --dangerously-skip-permissions` (modo YOLO) no container. |
-| `./scripts/devcontainer-sincronizar-agentes.sh [--credenciais]` | Reaplica as configurações do host no container (roda sozinho nos comandos acima e no `devcontainer-up.sh`). |
+| `./scripts/devcontainer-sync-agents.sh [--credentials]` | Reaplica as configurações do host no container (roda sozinho nos comandos acima e no `devcontainer-up.sh`). |
 
 O modo YOLO é intencional: o container é o sandbox, mas `/workspace` é o repositório do host (bind mount), então mudanças em arquivos aparecem no host. Não monte nada além disso no container.
 
@@ -32,14 +32,14 @@ O modo YOLO é intencional: o container é o sandbox, mas `/workspace` é o repo
 | Skills, commands, agents, `CLAUDE.md`, `keybindings.json` de `~/.claude` | Copiados a cada sincronização (espelho: o que for criado só no container é substituído). |
 | `settings.json` do Claude | Copiado **sem** `hooks`, `statusLine` e plugins (apontam para binários do macOS: iTerm, nvm, orca). |
 | Conta, onboarding e confiança em `/workspace` | Chaves selecionadas de `~/.claude.json`, mescladas no `.claude.json` do container. |
-| Login/assinatura do Claude | Copiado do Keychain do macOS para `~/.claude/.credentials.json` **só se o container ainda não tiver login**; `--credenciais` força a recópia. |
+| Login/assinatura do Claude | Copiado do Keychain do macOS para `~/.claude/.credentials.json` **só se o container ainda não tiver login**; `--credentials` força a recópia. |
 | Sessões do Claude deste projeto | Bind mount de `~/.claude/projects/<slug do repo>` em `~/.claude/projects/-workspace`: `claude --resume` vê as mesmas sessões no host e no container (as sessões antigas citam caminhos do host). |
 | Git | `user.name`, `user.email`, `push.default`, `init.defaultBranch`, `pull.rebase`, aliases e `safe.directory`. Chaves SSH/GPG **não** vão (o `git push` pelo container exige credencial própria). |
 | `agy` | `GEMINI.md`, `antigravity-cli/settings.json` (com `/workspace` confiável) e `~/.agents/skills/` (se existir no host). O login do `agy` não é transferido; faça-o no primeiro uso. |
 
-Os refresh tokens do Claude rotacionam: se o login do host ou o do container deixar de valer, rode `claude /login` no lado afetado (ou `--credenciais` para recopiar do host). Nada disso entra na imagem nem no repositório.
+Os refresh tokens do Claude rotacionam: se o login do host ou o do container deixar de valer, rode `claude /login` no lado afetado (ou `--credentials` para recopiar do host). Nada disso entra na imagem nem no repositório.
 
-Alterar os mounts/flags do `docker run` em `devcontainer-up.sh` exige subir `CONFIG_VERSAO`; o script recria o container (volumes preservados) quando a versão difere.
+Alterar os mounts/flags do `docker run` em `devcontainer-up.sh` exige subir `CONFIG_VERSION`; o script recria o container (volumes preservados) quando a versão difere.
 
 > O `devcontainer.json` (VS Code) usa os mesmos volumes e monta o repositório em `/workspace`; a sincronização de configs e o mount de sessões continuam sendo feitos pelos scripts.
 
@@ -87,4 +87,4 @@ O container já define `AURORA_HOST=0.0.0.0` e `OLLAMA_API_BASE=http://host.dock
 - `devcontainer.json`: configuração para VS Code e outros clientes de Dev Container (`/workspace`, `--init`, portas, volumes, variáveis e extensões).
 - `README.md`: este arquivo.
 
-Scripts relacionados em `scripts/`: `devcontainer-*.sh` (incluindo `devcontainer-sincronizar-agentes.sh`).
+Scripts relacionados em `scripts/`: `devcontainer-*.sh` (incluindo `devcontainer-sync-agents.sh`).

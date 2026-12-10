@@ -42,7 +42,7 @@ TOOLS_DIR = PROJECT_ROOT / "src" / "aurora" / "infrastructure" / "adk" / "tools"
 AGENTS_DIR = PROJECT_ROOT / "src" / "aurora" / "infrastructure" / "adk" / "agents"
 
 
-@pytest.mark.estatico
+@pytest.mark.static
 def test_c04_no_tool_accepts_apartment_parameter(tmp_path: Path) -> None:
     """C-04: No registered tool may accept an apartment/unit parameter."""
     repo = SqlAlchemyCondominiumRepository(tmp_path / "unused.db")
@@ -65,9 +65,9 @@ def test_c04_no_tool_accepts_apartment_parameter(tmp_path: Path) -> None:
         )
 
 
-@pytest.mark.estatico
+@pytest.mark.static
 def test_c05_tools_never_write_apartment_state_and_no_output_key() -> None:
-    """C-05: Tools never mutate state['apartamento'] and agents never set output_key."""
+    """C-05: Tools never mutate state['apartment'] and agents never set output_key."""
     for py_file in sorted(TOOLS_DIR.glob("*.py")):
         source = py_file.read_text(encoding="utf-8")
         tree = ast.parse(source, filename=str(py_file))

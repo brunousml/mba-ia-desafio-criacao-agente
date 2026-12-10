@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        layer: [estatico, unit, integracao, api]
+        layer: [static, unit, integration, api]
     uses: ./.github/workflows/tests.yml
     with:
       layer: ${{ matrix.layer }}

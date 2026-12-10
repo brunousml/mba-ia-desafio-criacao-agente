@@ -50,7 +50,7 @@
 ```toml
 [project.scripts]
 aurora-api = "aurora.cli:api"              # sobe em http://localhost:8000
-aurora-restaurar = "aurora.cli:restaurar"  # volta reservas e visitantes a dados/
+aurora-restaurar = "aurora.cli:restore"  # volta reservas e visitantes a dados/
 ```
 
 Uso: `uv run aurora-api` e `uv run aurora-restaurar` (fora do container) ou os mesmos comandos dentro da imagem (ver *Container* abaixo).
@@ -66,16 +66,16 @@ Um `dataclass(frozen=True)` montado uma vez na subida a partir do ambiente (depo
 | `GEMINI_MODEL` | `gemini-3.1-flash-lite-preview` (ID confirmado no spike; `gemini-3.1-flash-lite` também existe na conta, mas não foi testado) |
 | `OLLAMA_MODEL` | `qwen3.8:27b-mlx` |
 | `OLLAMA_API_BASE` | `http://localhost:11434` (no container: `http://host.docker.internal:11434`) |
-| `CONDOMINIO_DB` | `var/condominio.db` (no container: `/app/var/condominio.db`, no volume) |
-| `SESSOES_DB` | `var/sessoes.db` (no container: `/app/var/sessoes.db`, no volume) |
+| `CONDOMINIUM_DB` | `var/condominium.db` (no container: `/app/var/condominium.db`, no volume) |
+| `SESSIONS_DB` | `var/sessions.db` (no container: `/app/var/sessions.db`, no volume) |
 | `AURORA_HOST` | `127.0.0.1` (a imagem define `0.0.0.0`, senão o host não alcança a API) |
 
 ### Modelo (`src/aurora/infrastructure/llm/factory.py`)
 
-Uma função `criar_modelo()` usada por todos os agentes. Nenhum agente conhece o provider.
+Uma função `create_model()` usada por todos os agentes. Nenhum agente conhece o provider.
 
 ```python
-def criar_modelo(cfg: Config):
+def create_model(cfg: Config):
     if cfg.llm_provider == "gemini":
         return cfg.gemini_model          # o ADK resolve a string como Gemini
     return LiteLlm(model=f"ollama_chat/{cfg.ollama_model}")
@@ -91,7 +91,7 @@ O alvo de execução é **container em todo lugar**: Docker Compose na máquina 
 
 1. Estágio `build` a partir de `python:3.12-slim` com o binário do `uv`: copia `pyproject.toml` e `uv.lock`, roda `uv sync --frozen --no-dev --no-install-project` (camada de dependências em cache), depois copia `src/` e roda `uv sync --frozen --no-dev`.
 2. Estágio final `python:3.12-slim`: copia o `.venv` e `src/` do estágio anterior e `dados/` do repositório; cria o usuário `aurora` (não root) e o diretório `/app/var`, dono `aurora`; `dados/` fica sem permissão de escrita para ele.
-3. `ENV PATH=/app/.venv/bin:$PATH AURORA_HOST=0.0.0.0 CONDOMINIO_DB=/app/var/condominio.db SESSOES_DB=/app/var/sessoes.db PYTHONUNBUFFERED=1`; `VOLUME /app/var`; `EXPOSE 8000`; `USER aurora`; `CMD ["aurora-api"]`.
+3. `ENV PATH=/app/.venv/bin:$PATH AURORA_HOST=0.0.0.0 CONDOMINIUM_DB=/app/var/condominium.db SESSIONS_DB=/app/var/sessions.db PYTHONUNBUFFERED=1`; `VOLUME /app/var`; `EXPOSE 8000`; `USER aurora`; `CMD ["aurora-api"]`.
 
 Nenhum `ARG`/`ENV` com a chave: ela ficaria gravada nas camadas da imagem.
 
@@ -146,7 +146,7 @@ Além dos testes automatizados, o projeto mantém ferramentas estáticas configu
 - **Ruff** (`ruff check .` e `ruff format --check .`): lint, formatação e regras de segurança `S` (`flake8-bandit`), com `target-version = "py312"` e `line-length = 100`.
 - **Mypy** (`mypy src`): checagem estática de tipos no pacote `src/aurora`.
 - **Import Linter** (`lint-imports`): impõe em código as fronteiras de Clean Architecture (`aurora.domain` independente de frameworks e camadas externas; `aurora.application` dependendo apenas de `aurora.domain`) assim que as camadas existirem em `src/aurora/`.
-- **Pytest `--strict-markers`**: impede markers não declarados; todo teste deve pertencer a pelo menos uma das 4 camadas (`estatico`, `unit`, `integracao`, `api`).
+- **Pytest `--strict-markers`**: impede markers não declarados; todo teste deve pertencer a pelo menos uma das 4 camadas (`static`, `unit`, `integration`, `api`).
 - **Segurança no CI**: **Gitleaks** (detecção de segredos), **pip-audit** (CVEs em pacotes Python) e **Trivy** (`fs`/`config` em `uv.lock`, `Dockerfile` e `compose.yaml`, além de `image` na imagem Docker construída, bloqueando severidades `HIGH,CRITICAL`).
 
 ### CI (GitHub Actions) e scripts locais (`scripts/ci/`)
@@ -158,8 +158,8 @@ O workflow principal `.github/workflows/ci.yml` roda automaticamente em todo `pu
 - **`hygiene.yml`** (`scripts/ci/hygiene.sh`): valida `uv lock --check`, integridade de `dados/` contra `be87e1d` (C-02), ausência de `.env`, `var/` e chaves `AIza...` versionadas (C-03), pin exato `google-adk==2.x.y >= 2.2.0` (C-01) e higiene de empacotamento em `.dockerignore`, `Dockerfile` e `compose.yaml` (C-11).
 - **`quality.yml`** (`scripts/ci/quality.sh`): executa `ruff check .`, `ruff format --check .`, `mypy src`, `lint-imports` (quando `src/aurora/domain` existir) e garante que nenhum teste em `tests/` fique sem marker de camada.
 - **`security.yml`** (`scripts/ci/security.sh` + Actions): executa **Gitleaks**, `pip-audit` e **Trivy** (`fs` + `config`, severidades `HIGH,CRITICAL`).
-- **`tests.yml`** (`scripts/ci/tests.sh`, matriz por camada): executa separadamente cada camada de teste sem LLM (`estatico`, `unit`, `integracao`, `api`) via `uv run pytest -v -m <camada>` (tolerando camadas ainda vazias na Onda 0).
-- **`container.yml`** (`scripts/testes-container.sh` + Trivy): prepara `.env` a partir de `.env.example`, executa `./scripts/testes-container.sh` (CT-01 e futuros CT-02..CT-04) e roda **Trivy** (`image`, severidades `HIGH,CRITICAL`) na imagem `aurora-api:local`.
+- **`tests.yml`** (`scripts/ci/tests.sh`, matriz por camada): executa separadamente cada camada de teste sem LLM (`static`, `unit`, `integration`, `api`) via `uv run pytest -v -m <camada>` (tolerando camadas ainda vazias na Onda 0).
+- **`container.yml`** (`scripts/container-tests.sh` + Trivy): prepara `.env` a partir de `.env.example`, executa `./scripts/container-tests.sh` (CT-01 e futuros CT-02..CT-04) e roda **Trivy** (`image`, severidades `HIGH,CRITICAL`) na imagem `aurora-api:local`.
 
 ## Tarefas
 
@@ -168,7 +168,7 @@ O workflow principal `.github/workflows/ci.yml` roda automaticamente em todo `pu
 | T-F-01 | Criar o projeto `uv` com Python 3.12 e pacote `aurora` |
 | T-F-02 | Adicionar dependências com o ADK fixado em `==2.2.0` (fixado pelo spike, [01](01-spike-confirmacao.md)) |
 | T-F-03 | `config.py` com validação + `.env.example` |
-| T-F-04 | `modelo.py` com os dois providers |
+| T-F-04 | `infrastructure/llm/factory.py` com os dois providers |
 | T-F-05 | `.gitignore` com `var/` e `.idea/` |
 | T-F-06 | Smoke test: um agente com uma tool de soma, rodado com Gemini e com Ollama; confirma o ID do modelo Gemini e os limites do free tier |
 | T-F-07 | `cli.py` com os dois comandos (corpo real nas ondas 1 e 4); `aurora-api` lê `AURORA_HOST` |

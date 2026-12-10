@@ -4,18 +4,18 @@ services:
     image: aurora-api:local
     env_file: .env
     environment:
-      # Sobrepõem valores vazios vindos do .env (copiado de .env.example).
+      # Override empty values coming from .env (copied from .env.example).
       OLLAMA_API_BASE: http://host.docker.internal:11434
       AURORA_HOST: 0.0.0.0
-      CONDOMINIO_DB: /app/var/condominio.db
-      SESSOES_DB: /app/var/sessoes.db
+      CONDOMINIUM_DB: /app/var/condominium.db
+      SESSIONS_DB: /app/var/sessions.db
     ports:
-      - "127.0.0.1:8000:8000"     # só o host local enxerga a API
+      - "127.0.0.1:8000:8000"     # only the local host can reach the API
     volumes:
-      - aurora-var:/app/var       # volume nomeado, nunca bind mount de ./var (WAL)
+      - aurora-var:/app/var       # named volume, never a bind mount of ./var (WAL)
     extra_hosts:
-      - "host.docker.internal:host-gateway"   # Ollama do host (Linux)
-    stop_grace_period: 60s        # cobre uma mensagem inteira antes do SIGKILL
+      - "host.docker.internal:host-gateway"   # host Ollama (Linux)
+    stop_grace_period: 60s        # covers a whole message before SIGKILL
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/saude')"]
       interval: 10s

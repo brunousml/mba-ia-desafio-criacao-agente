@@ -20,7 +20,7 @@ def resolve_data_dir(explicit: Path | None = None) -> Path:
     if explicit is not None:
         return explicit
 
-    env_dir = os.environ.get("AURORA_DADOS_DIR", "").strip()
+    env_dir = os.environ.get("AURORA_DATA_DIR", "").strip()
     if env_dir:
         return Path(env_dir)
 
@@ -65,7 +65,7 @@ class JsonSeedDataSource:
                 apartment=str(row["apartamento"]),
                 area=str(row["area"]),
                 date=str(row["data"]),
-                status="ativa",
+                status="active",
             )
             for row in self._read_json("reservas.json")
         )

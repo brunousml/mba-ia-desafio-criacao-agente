@@ -85,18 +85,18 @@ Se em 5 h nenhuma combinação passar S-1 e S-3, parar de variar a versão e dec
 
 ```bash
 uv sync
-uv run pytest -m "estatico or unit"   # C-01 a C-03, C-11, U-01
-docker compose build                   # CT-01 (ver scripts/testes-container.sh)
-uv run python spike/matriz.py          # varre a matriz com o modelo falso
-uv run python spike/matriz.py --gemini --repeticoes 3 --cenarios S-1,S-2,S-3
+uv run pytest -m "static or unit"   # C-01 a C-03, C-11, U-01
+docker compose build                   # CT-01 (ver scripts/container-tests.sh)
+uv run python spike/matrix.py          # varre a matriz com o modelo falso
+uv run python spike/matrix.py --gemini --repetitions 3 --scenarios S-1,S-2,S-3
 ```
 
-No GitHub Actions, o workflow principal `.github/workflows/ci.yml` orquestra em todo `pull_request` um workflow dedicado por camada: `hygiene.yml` (C-01, C-02, C-03, C-11 e `uv lock --check`), `quality.yml` (`ruff`, `mypy`, `import-linter` e cobertura de markers), `security.yml` (`gitleaks`, `pip-audit`, `trivy` em `fs`/`config`), `tests.yml` separado nas 4 camadas (`estatico`, `unit`, `integracao`, `api`) e `container.yml` (CT-01 + scan `trivy` da imagem).
+No GitHub Actions, o workflow principal `.github/workflows/ci.yml` orquestra em todo `pull_request` um workflow dedicado por camada: `hygiene.yml` (C-01, C-02, C-03, C-11 e `uv lock --check`), `quality.yml` (`ruff`, `mypy`, `import-linter` e cobertura de markers), `security.yml` (`gitleaks`, `pip-audit`, `trivy` em `fs`/`config`), `tests.yml` separado nas 4 camadas (`static`, `unit`, `integration`, `api`) e `container.yml` (CT-01 + scan `trivy` da imagem).
 
 ## Saídas
 
 - `docs/design/spike/resultados.md`: uma linha por cenário e combinação (versão, bloqueios, retomada, modelo, passou/falhou, trecho do evento ou erro).
-- `tests/fixtures/eventos/s1_aprovado.json` e `s2_negado.json`: eventos reais para a Onda 4.
+- `tests/fixtures/events/s1_approved.json` e `s2_denied.json`: eventos reais para a Onda 4.
 - Tabela de saída do [design/01](../01-spike-confirmacao.md) preenchida.
 - Decisão registrada: a camada API usa modelo falso ou vira E2E.
 

@@ -56,13 +56,13 @@ def _confirmed_call(events: list[dict[str, Any]]) -> dict[str, Any]:
 REJECTED = "This tool call is rejected."
 
 
-@pytest.mark.integracao
+@pytest.mark.integration
 @pytest.mark.parametrize(
     ("action", "confirmed", "expected"),
     [
-        (RESERVATION, True, "criada"),
+        (RESERVATION, True, "created"),
         (RESERVATION, False, REJECTED),
-        (VISITOR, True, "autorizada"),
+        (VISITOR, True, "authorized"),
         (VISITOR, False, REJECTED),
     ],
 )
@@ -78,8 +78,8 @@ def test_confirmation_answer_decides_the_write(
     assert _confirmed_call(events) == {"name": action.tool, "args": action.args}
 
 
-@pytest.mark.integracao
-@pytest.mark.parametrize(("fixture", "confirmed"), [("s1_aprovado", True), ("s2_negado", False)])
+@pytest.mark.integration
+@pytest.mark.parametrize(("fixture", "confirmed"), [("s1_approved", True), ("s2_denied", False)])
 def test_confirmation_flow_matches_recorded_events(
     tmp_path: Path, fixture: str, confirmed: bool
 ) -> None:

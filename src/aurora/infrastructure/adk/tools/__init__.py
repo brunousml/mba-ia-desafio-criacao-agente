@@ -14,6 +14,7 @@ from aurora.infrastructure.adk.tools.messages import (
     INVALID_VISITOR_NAME_MSG,
     RESERVATION_NOT_FOUND_MSG,
     TEMPORARY_ERROR_MSG,
+    VISITOR_CONFIRMATION_REQUIRED_MSG,
 )
 from aurora.infrastructure.adk.tools.regulation import RegulationToolSet, build_regulation_tools
 from aurora.infrastructure.adk.tools.reservations import (
@@ -32,6 +33,7 @@ __all__ = [
     "INVALID_VISITOR_NAME_MSG",
     "RESERVATION_NOT_FOUND_MSG",
     "TEMPORARY_ERROR_MSG",
+    "VISITOR_CONFIRMATION_REQUIRED_MSG",
     "RegulationToolSet",
     "ReservationToolSet",
     "VisitorToolSet",

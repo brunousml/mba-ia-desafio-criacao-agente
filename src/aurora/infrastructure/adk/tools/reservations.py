@@ -64,7 +64,7 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
         areas = list_areas_uc.execute()
         return {
             "status": "ok",
-            "areas": [{"id": area.id, "nome": area.name, "taxa": area.fee} for area in areas],
+            "areas": [{"id": area.id, "name": area.name, "fee": area.fee} for area in areas],
         }
 
     @safe_tool
@@ -77,20 +77,20 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
         apartment = get_session_apartment(tool_context)
         outcome = check_availability_uc.execute(area, date)
         if outcome.error_code == "invalid_area":
-            log_tool("check_availability", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_AREA_MSG}
+            log_tool("check_availability", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_AREA_MSG}
         if outcome.error_code == "invalid_date":
-            log_tool("check_availability", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_DATE_MSG}
+            log_tool("check_availability", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_DATE_MSG}
         if outcome.area is None or outcome.date is None:
-            log_tool("check_availability", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_AREA_MSG}
+            log_tool("check_availability", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_AREA_MSG}
         log_tool("check_availability", "ok", tool_context, apartment)
         return {
             "status": "ok",
             "area": outcome.area.id,
-            "data": outcome.date,
-            "disponivel": bool(outcome.available),
+            "date": outcome.date,
+            "available": bool(outcome.available),
         }
 
     def _needs_reservation_confirmation(
@@ -122,34 +122,34 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
             confirmed=confirmation is not None and bool(confirmation.confirmed),
         )
         if outcome.status == "confirmation_required":
-            log_tool("reserve_area", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": CONFIRMATION_REQUIRED_MSG}
+            log_tool("reserve_area", "error", tool_context, apartment)
+            return {"status": "error", "message": CONFIRMATION_REQUIRED_MSG}
         if outcome.status == "invalid_area":
-            log_tool("reserve_area", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_AREA_MSG}
+            log_tool("reserve_area", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_AREA_MSG}
         if outcome.status == "invalid_date":
-            log_tool("reserve_area", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_DATE_MSG}
+            log_tool("reserve_area", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_DATE_MSG}
         if outcome.status == "unavailable":
             if outcome.area is None or outcome.date is None:
-                log_tool("reserve_area", "erro", tool_context, apartment)
-                return {"status": "erro", "mensagem": INVALID_AREA_MSG}
-            log_tool("reserve_area", "indisponivel", tool_context, apartment)
+                log_tool("reserve_area", "error", tool_context, apartment)
+                return {"status": "error", "message": INVALID_AREA_MSG}
+            log_tool("reserve_area", "unavailable", tool_context, apartment)
             return {
-                "status": "indisponivel",
+                "status": "unavailable",
                 "area": outcome.area.id,
-                "data": outcome.date,
-                "mensagem": DATE_UNAVAILABLE_MSG,
+                "date": outcome.date,
+                "message": DATE_UNAVAILABLE_MSG,
             }
         if outcome.reservation is None:
-            log_tool("reserve_area", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_AREA_MSG}
-        log_tool("reserve_area", "criada", tool_context, apartment)
+            log_tool("reserve_area", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_AREA_MSG}
+        log_tool("reserve_area", "created", tool_context, apartment)
         return {
-            "status": "criada",
-            "codigo": outcome.reservation.code,
+            "status": "created",
+            "code": outcome.reservation.code,
             "area": outcome.reservation.area,
-            "data": outcome.reservation.date,
+            "date": outcome.reservation.date,
         }
 
     @safe_tool
@@ -162,27 +162,27 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
         apartment = get_session_apartment(tool_context)
         outcome = cancel_reservation_uc.execute(apartment, area, date)
         if outcome.status == "invalid_area":
-            log_tool("cancel_reservation", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_AREA_MSG}
+            log_tool("cancel_reservation", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_AREA_MSG}
         if outcome.status == "invalid_date":
-            log_tool("cancel_reservation", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_DATE_MSG}
+            log_tool("cancel_reservation", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_DATE_MSG}
         if outcome.area is None or outcome.date is None:
-            log_tool("cancel_reservation", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_AREA_MSG}
+            log_tool("cancel_reservation", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_AREA_MSG}
         if outcome.status == "not_found":
-            log_tool("cancel_reservation", "nao_encontrada", tool_context, apartment)
+            log_tool("cancel_reservation", "not_found", tool_context, apartment)
             return {
-                "status": "nao_encontrada",
+                "status": "not_found",
                 "area": outcome.area.id,
-                "data": outcome.date,
-                "mensagem": RESERVATION_NOT_FOUND_MSG,
+                "date": outcome.date,
+                "message": RESERVATION_NOT_FOUND_MSG,
             }
-        log_tool("cancel_reservation", "cancelada", tool_context, apartment)
+        log_tool("cancel_reservation", "cancelled", tool_context, apartment)
         return {
-            "status": "cancelada",
+            "status": "cancelled",
             "area": outcome.area.id,
-            "data": outcome.date,
+            "date": outcome.date,
         }
 
     @safe_tool
@@ -193,8 +193,8 @@ def build_reservation_tools(repository: CondominiumRepository) -> ReservationToo
         log_tool("list_my_reservations", "ok", tool_context, apartment)
         return {
             "status": "ok",
-            "reservas": [
-                {"codigo": item.code, "area": item.area, "data": item.date} for item in reservations
+            "reservations": [
+                {"code": item.code, "area": item.area, "date": item.date} for item in reservations
             ],
         }
 

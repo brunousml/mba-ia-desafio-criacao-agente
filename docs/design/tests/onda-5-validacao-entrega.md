@@ -45,7 +45,7 @@ Nada novo é construído no produto. Esta onda testa **a entrega como o avaliado
 | C-05 | Nenhum `output_key`; apartamento escrito só em `criar_sessao` |
 | C-06 | Principal com 2 ou mais especialistas |
 | C-07 | Principal sem texto do regulamento |
-| C-08 | Índice `ux_reserva_ativa` presente |
+| C-08 | Índice `ux_active_reservation` presente |
 | C-09 | README com as seções Arquitetura, Garantias e Como rodar; cada `arquivo:símbolo` da seção Garantias existe |
 | C-11 | Empacotamento (`.dockerignore`, `compose.yaml`, `Dockerfile`) conforme a Onda 0 |
 
@@ -56,7 +56,7 @@ Nada novo é construído no produto. Esta onda testa **a entrega como o avaliado
 | R-1 | Clone limpo, mensagens do enunciado | Passos 1 a 15 passam |
 | R-2 | Mesmo clone, logo em seguida, começando por `aurora-restaurar` | Passos 1 a 15 passam |
 | R-3 | Mesmo clone, `--variante` | Passos 1 a 15 passam |
-| R-4 | Mesmo clone, `--modo local` (sem container) | Passos 1 a 15 passam |
+| R-4 | Mesmo clone, `--mode local` (sem container) | Passos 1 a 15 passam |
 
 A regra de nova tentativa é a da Onda 4: um erro de caminho do modelo admite uma nova tentativa do passo; falha de garantia reprova a rodada.
 
@@ -76,11 +76,11 @@ cp .env.example .env    # preencher GOOGLE_API_KEY
 uv sync
 docker compose down -v  # volume zerado
 uv run pytest
-./scripts/testes-container.sh
-uv run python scripts/avaliador.py                 # R-1 (API no container)
-uv run python scripts/avaliador.py                 # R-2
-uv run python scripts/avaliador.py --variante      # R-3
-uv run python scripts/avaliador.py --modo local    # R-4
+./scripts/container-tests.sh
+uv run python scripts/evaluator.py                 # R-1 (API no container)
+uv run python scripts/evaluator.py                 # R-2
+uv run python scripts/evaluator.py --variante      # R-3
+uv run python scripts/evaluator.py --mode local    # R-4
 ```
 
 ## Evidência a registrar

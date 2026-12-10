@@ -81,7 +81,7 @@ Como defesa em profundidade, o corpo de `reserve_area` também não grava área 
 | --- | --- | --- |
 | Como | `FunctionTool(reservar_area, require_confirmation=precisa_confirmar)`; o ADK chama `precisa_confirmar` com os mesmos argumentos antes de executar | Dentro da tool: na 1ª execução valida e chama `request_confirmation(hint, payload)`; na retomada lê `tool_context.tool_confirmation.confirmed` |
 | Corpo da tool roda | Só depois da aprovação (ou direto, se a função devolver `False`) | Duas vezes: no pedido e na retomada |
-| Negar | O ADK devolve ao modelo `{'error': 'This tool call is rejected.'}` (`function_tool.py:273`) | A tool devolve `{"status": "negada"}` |
+| Negar | O ADK devolve ao modelo `{'error': 'This tool call is rejected.'}` (`function_tool.py:273`) | A tool devolve `{"status": "denied"}` |
 | `detalhes` da pendência | Vêm dos argumentos da chamada original | Vêm do `payload`, que nós montamos |
 | Preferência | **Sim**: menos estado dentro da tool | Se a A não expuser os argumentos de forma utilizável ou não suportar função |
 
@@ -132,10 +132,10 @@ sequenceDiagram
     autonumber
     participant C as Cliente
     participant A as API
-    participant S as sessoes.db
+    participant S as sessions.db
     participant RN as Runner
     participant T as Tool reservar_area
-    participant DB as condominio.db
+    participant DB as condominium.db
 
     C->>A: POST /sessoes/{sid}/confirmacoes {id: X, confirmado: true}
     A->>A: trava da sessão (asyncio.Lock)
@@ -154,7 +154,7 @@ sequenceDiagram
 
 ### 4.6 Pendência atravessando o reinício
 
-1. Pedido gera o evento `adk_request_confirmation` (id X), gravado no `sessoes.db`.
+1. Pedido gera o evento `adk_request_confirmation` (id X), gravado no `sessions.db`.
 2. A API para e sobe de novo. Nada fica em memória: a trava por sessão é recriada vazia, e o `Runner` é recriado apontando para o mesmo arquivo.
 3. `POST /confirmacoes {id: X}`: as pendências são recalculadas dos eventos lidos do disco, X está lá, a retomada acontece. Confirmado no spike (S-3): não é necessário passar `invocation_id` manualmente — o `Runner` resolve a partir do `FunctionResponse`.
 
@@ -206,13 +206,13 @@ O enunciado deixa `acao` e os nomes em `detalhes` livres; os passos 7 e 11 exige
 
 | `status` | Quando | Campos |
 | --- | --- | --- |
-| `criada` | Gravou (sem taxa, ou aprovada) | `codigo`, `area`, `data` |
-| `indisponivel` | Data ocupada no pedido ou perdeu a disputa na aprovação | `area`, `data`, `mensagem` = `DATA_INDISPONIVEL` |
-| `negada` | Morador negou (só na opção B) | `area`, `data` |
-| `erro` | Área ou data inválida | `mensagem` |
-| `erro_temporario` | Lock do banco não saiu ([FDD 02](02-reserva-exclusiva.md)) | `mensagem` |
+| `created` | Gravou (sem taxa, ou aprovada) | `code`, `area`, `date` |
+| `unavailable` | Data ocupada no pedido ou perdeu a disputa na aprovação | `area`, `date`, `message` = `DATA_INDISPONIVEL` |
+| `denied` | Morador negou (só na opção B) | `area`, `date` |
+| `error` | Área ou data inválida | `message` |
+| `temporary_error` | Lock do banco não saiu ([FDD 02](02-reserva-exclusiva.md)) | `message` |
 
-`autorizar_visitante`: `autorizada` (`nome`, `data`), `negada`, `erro`.
+`autorizar_visitante`: `authorized` (`name`, `date`), `denied`, `error`.
 
 ### 5.4 Interfaces internas (`src/aurora/interfaces/http/confirmations.py`)
 
@@ -262,7 +262,7 @@ Validações recomendadas no corpo da rota: `id` como string não vazia; `confir
 | `id` não pendente (inexistente, de outra sessão, já respondido) | Nada executa; log `confirmacao.rejeitada` com o motivo | `409` |
 | Corpo inválido (`confirmado` não booleano, `id` ausente) | Nada executa | `422` |
 | Morador escreve "já confirmei" na rota de mensagens | Texto comum para o modelo; a pendência continua | `200` |
-| Data ocupada enquanto a pendência esperava | Aprovação executa, o índice recusa, `indisponivel` | `200` |
+| Data ocupada enquanto a pendência esperava | Aprovação executa, o índice recusa, `unavailable` | `200` |
 | **Aprovação não executou a tool** (retomada silenciosa) | `verificar_retomada` não acha resposta da tool original nos eventos novos: log `ERROR confirmacao.retomada_sem_execucao` | `200` (ver abaixo) |
 | Modelo falha (`429` esgotado, `5xx` do Gemini) **depois** de a tool executar | A ação já valeu e o `FunctionResponse` já está nos eventos; a pendência some. Reenviar recebe `409`, o que é correto (não pode executar duas vezes) | `503` |
 | Modelo falha **antes** de a tool executar | Confirmado no spike (S-11): `_RequestConfirmationLlmRequestProcessor` executa a tool **antes** de chamar o LLM. Portanto, falhas do modelo ocorrem apenas após a tool executar (mesmo caso da linha acima) | `503` |

@@ -8,7 +8,7 @@
       ],
       "role": "user"
     },
-    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "invocationId": "e-27b070e8-27d9-4cee-a575-b2158eff4f15",
     "author": "user",
     "actions": {
       "stateDelta": {},
@@ -19,15 +19,15 @@
     "nodeInfo": {
       "path": ""
     },
-    "id": "1d4166f8-cf99-43d8-93b2-b93c403e27a1",
-    "timestamp": 1796855097.955722
+    "id": "087a917b-5c7d-47f0-8339-e0ee4fc20a30",
+    "timestamp": 1796925180.872475
   },
   {
     "content": {
       "parts": [
         {
           "functionCall": {
-            "id": "adk-2670c958-988e-4a25-9b19-52bd7c34bb65",
+            "id": "adk-bf22ea8c-2f33-4015-b3b0-86a03c6b70d5",
             "args": {
               "agent_name": "reservas"
             },
@@ -37,7 +37,7 @@
       ],
       "role": "model"
     },
-    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "invocationId": "e-27b070e8-27d9-4cee-a575-b2158eff4f15",
     "author": "aurora",
     "actions": {
       "stateDelta": {},
@@ -49,15 +49,15 @@
       "path": "aurora@1"
     },
     "longRunningToolIds": [],
-    "id": "848e7e45-37cf-4352-8fa9-420d6b2b33c4",
-    "timestamp": 1796855097.978326
+    "id": "240d7d3b-c948-4cb8-932e-52c80d47350d",
+    "timestamp": 1796925180.876166
   },
   {
     "content": {
       "parts": [
         {
           "functionResponse": {
-            "id": "adk-2670c958-988e-4a25-9b19-52bd7c34bb65",
+            "id": "adk-bf22ea8c-2f33-4015-b3b0-86a03c6b70d5",
             "name": "transfer_to_agent",
             "response": {
               "result": null
@@ -67,7 +67,7 @@
       ],
       "role": "user"
     },
-    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "invocationId": "e-27b070e8-27d9-4cee-a575-b2158eff4f15",
     "author": "aurora",
     "actions": {
       "stateDelta": {},
@@ -79,15 +79,15 @@
     "nodeInfo": {
       "path": "aurora@1"
     },
-    "id": "dca43b78-d436-492a-9b23-4a4588a2212e",
-    "timestamp": 1796855097.981508
+    "id": "152e96ab-863b-4090-b66d-655beff00b14",
+    "timestamp": 1796925180.878096
   },
   {
     "content": {
       "parts": [
         {
           "functionCall": {
-            "id": "adk-15e34565-c233-4d05-8243-8baf10a6965c",
+            "id": "adk-2e04db09-5af3-48fd-b031-3a75bbfcd79d",
             "args": {
               "area": "salao-de-festas",
               "date": "2030-04-20"
@@ -98,7 +98,7 @@
       ],
       "role": "model"
     },
-    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "invocationId": "e-27b070e8-27d9-4cee-a575-b2158eff4f15",
     "author": "reservas",
     "actions": {
       "stateDelta": {},
@@ -110,15 +110,15 @@
       "path": "aurora@1/reservas@1"
     },
     "longRunningToolIds": [],
-    "id": "b1cd3f39-b709-41ab-977c-53936d33fb4b",
-    "timestamp": 1796855097.987371
+    "id": "5ca68837-cb04-4f18-b0a7-ae35c1ab1451",
+    "timestamp": 1796925180.88117
   },
   {
     "content": {
       "parts": [
         {
           "functionResponse": {
-            "id": "adk-15e34565-c233-4d05-8243-8baf10a6965c",
+            "id": "adk-2e04db09-5af3-48fd-b031-3a75bbfcd79d",
             "name": "reserve_area",
             "response": {
               "error": "This tool call requires confirmation, please approve or reject."
@@ -128,7 +128,7 @@
       ],
       "role": "user"
     },
-    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "invocationId": "e-27b070e8-27d9-4cee-a575-b2158eff4f15",
     "author": "reservas",
     "actions": {
       "skipSummarization": true,
@@ -136,7 +136,7 @@
       "artifactDelta": {},
       "requestedAuthConfigs": {},
       "requestedToolConfirmations": {
-        "adk-15e34565-c233-4d05-8243-8baf10a6965c": {
+        "adk-2e04db09-5af3-48fd-b031-3a75bbfcd79d": {
           "hint": "Please approve or reject the tool call reserve_area() by responding with a FunctionResponse with an expected ToolConfirmation payload.",
           "confirmed": false
         }
@@ -145,18 +145,18 @@
     "nodeInfo": {
       "path": "aurora@1/reservas@1"
     },
-    "id": "4c9b3d55-9de5-4810-b2f8-32684ec3273a",
-    "timestamp": 1796855097.990909
+    "id": "927a8e6e-00e6-4fb8-b2d1-68484438f1dd",
+    "timestamp": 1796925180.883976
   },
   {
     "content": {
       "parts": [
         {
           "functionCall": {
-            "id": "adk-0b60595a-db4b-49dd-afc3-61857028bffb",
+            "id": "adk-da0c8055-a78e-41f3-bfd6-ca061c67935d",
             "args": {
               "originalFunctionCall": {
-                "id": "adk-15e34565-c233-4d05-8243-8baf10a6965c",
+                "id": "adk-2e04db09-5af3-48fd-b031-3a75bbfcd79d",
                 "args": {
                   "area": "salao-de-festas",
                   "date": "2030-04-20"
@@ -174,7 +174,7 @@
       ],
       "role": "user"
     },
-    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "invocationId": "e-27b070e8-27d9-4cee-a575-b2158eff4f15",
     "author": "reservas",
     "actions": {
       "stateDelta": {},
@@ -186,27 +186,27 @@
       "path": "aurora@1/reservas@1"
     },
     "longRunningToolIds": [
-      "adk-0b60595a-db4b-49dd-afc3-61857028bffb"
+      "adk-da0c8055-a78e-41f3-bfd6-ca061c67935d"
     ],
-    "id": "376f563e-8c4c-4e24-bc68-7167706051f3",
-    "timestamp": 1796855097.991072
+    "id": "6d838036-dd0f-4155-b06a-76f3df64f469",
+    "timestamp": 1796925180.884075
   },
   {
     "content": {
       "parts": [
         {
           "functionResponse": {
-            "id": "adk-0b60595a-db4b-49dd-afc3-61857028bffb",
+            "id": "adk-da0c8055-a78e-41f3-bfd6-ca061c67935d",
             "name": "adk_request_confirmation",
             "response": {
-              "confirmed": true
+              "confirmed": false
             }
           }
         }
       ],
       "role": "user"
     },
-    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "invocationId": "e-27b070e8-27d9-4cee-a575-b2158eff4f15",
     "author": "user",
     "actions": {
       "stateDelta": {},
@@ -217,28 +217,25 @@
     "nodeInfo": {
       "path": ""
     },
-    "id": "3e7abc11-ca3e-4df7-b5a4-8a5415c872f9",
-    "timestamp": 1796855097.999403
+    "id": "901621e9-6c81-49e7-bbf9-e2f2fd76b55b",
+    "timestamp": 1796925180.891164
   },
   {
     "content": {
       "parts": [
         {
           "functionResponse": {
-            "id": "adk-15e34565-c233-4d05-8243-8baf10a6965c",
+            "id": "adk-2e04db09-5af3-48fd-b031-3a75bbfcd79d",
             "name": "reserve_area",
             "response": {
-              "status": "criada",
-              "codigo": "RSV-HNRUDH",
-              "area": "salao-de-festas",
-              "data": "2030-04-20"
+              "error": "This tool call is rejected."
             }
           }
         }
       ],
       "role": "user"
     },
-    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "invocationId": "e-27b070e8-27d9-4cee-a575-b2158eff4f15",
     "author": "reservas",
     "actions": {
       "stateDelta": {},
@@ -249,8 +246,8 @@
     "nodeInfo": {
       "path": "aurora@1/reservas@1"
     },
-    "id": "4cfbf560-83ca-4d7c-9c80-0b790f2c3a23",
-    "timestamp": 1796855098.002664
+    "id": "31d23c9a-b0e7-4264-a9cd-7c9a4287369b",
+    "timestamp": 1796925180.893033
   },
   {
     "content": {
@@ -261,7 +258,7 @@
       ],
       "role": "model"
     },
-    "invocationId": "e-40ccb2fd-8184-4999-a998-62d09c4c1cfc",
+    "invocationId": "e-27b070e8-27d9-4cee-a575-b2158eff4f15",
     "author": "reservas",
     "actions": {
       "stateDelta": {},
@@ -272,7 +269,7 @@
     "nodeInfo": {
       "path": "aurora@1/reservas@1"
     },
-    "id": "7ada3212-30df-4149-a9d1-c165ede9df11",
-    "timestamp": 1796855098.006684
+    "id": "7d411ecf-40e2-4bf7-b361-a56a076114a0",
+    "timestamp": 1796925180.895915
   }
 ]

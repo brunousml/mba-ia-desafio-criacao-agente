@@ -1,170 +1,170 @@
-# AGENTS.md — Instruções para Agentes
+# AGENTS.md — Agent Instructions
 
-Este repositório contém o projeto **Residencial Aurora** (Desafio de Criação de Agentes com Google ADK): um assistente virtual multiagente exposto via API HTTP em `http://localhost:8000`, onde o modelo conduz a conversa, mas todas as regras críticas do condomínio são garantidas em código.
+This repository contains the **Residencial Aurora** project (Agent Creation Challenge with Google ADK): a multi-agent virtual assistant exposed via an HTTP API at `http://localhost:8000`, where the model drives the conversation, while all critical condominium rules are enforced in code.
 
-> **Filosofia do projeto:** o modelo decide o caminho, o código decide o que é permitido.
-
----
-
-## 1. Regras invioláveis
-
-1. **Nunca altere `dados/`**: os arquivos em `dados/` (`apartamentos.json`, `areas.json`, `reservas.json`, `visitantes.json`, `regulamento.md`) são somente leitura e representam o estado inicial exigido pelo avaliador.
-2. **Nunca versione segredos, bancos locais nem worktrees**: `.env`, `var/` e `.worktrees/` ficam fora do Git **e fora da imagem Docker** (`.dockerignore`; chave só em tempo de execução, nunca em `ARG`/`ENV`). Versione apenas `.env.example` (somente nomes das variáveis, sem valores).
-3. **Stack obrigatória**:
-   - Python **3.12+** gerenciado com **`uv`** (`pyproject.toml` e `uv.lock` versionados).
-   - **`google-adk`** na série 2, `>= 2.2.0`, com **versão exata fixada** (`==2.x.y`).
-   - Modelos Gemini via Google AI Studio (com suporte opcional a Ollama via `LiteLlm` controlado por `.env`).
-   - **Execução em containers**: imagem Docker única (`Dockerfile` na raiz) e `compose.yaml` como caminho oficial para subir a API localmente; Kubernetes é o alvo futuro, com a mesma imagem. Por isso a imagem segue o modelo doze-fatores (config por ambiente, estado só em `/app/var` no volume, log em `stdout`, parada limpa por `SIGTERM`) e roda **uma réplica, um processo** enquanto o banco for SQLite e as travas por sessão forem em memória.
-4. **As 5 garantias devem estar em código (nunca apenas em prompt)**:
-   - **G1 (Confirmação):** ações com cobrança (`taxa > 0`) ou liberação de acesso (visitantes) ficam pendentes até resposta em `POST /sessoes/{session_id}/confirmacoes`. Reenvio ou `id` inexistente retorna `409`. Ações sem cobrança/acesso (ex.: quadra com taxa `0`, cancelamento) não pedem confirmação.
-   - **G2 (Isolamento por apartamento):** o apartamento é fixado na criação da sessão (`POST /sessoes`) e lido pelas tools exclusivamente do `state` da sessão. Nenhuma tool pode aceitar um apartamento escolhido pelo modelo sem validar contra a sessão, nem vazar dados de outros apartamentos na resposta ou nos eventos.
-   - **G3 (Persistência no reinício):** dados do condomínio (`var/condominio.db`) e sessões ADK (`var/sessoes.db`) persistem em SQLite com `WAL` e `busy_timeout` (no container, em `/app/var` num volume nomeado; nunca bind mount nem volume de rede). Reiniciar a API mantém sessões, eventos, reservas e visitantes. `aurora-restaurar` restaura reservas/visitantes a partir de `dados/`, preserva sessões e nunca reutiliza códigos de reserva já emitidos.
-   - **G4 (Regulamento consultado, não carregado):** o agente principal não recebe o regulamento nas instruções; dúvidas são respondidas consultando apenas trechos relevantes de `dados/regulamento.md`, sem poluir eventos da sessão com capítulos de outros assuntos.
-   - **G5 (Exclusividade sob concorrência):** no máximo uma reserva `ativa` por `(area, data)`, garantida no momento da gravação (índice único parcial `WHERE status = 'ativa'` + transação `BEGIN IMMEDIATE`). Em disputa simultânea, ambas as requisições retornam `200`, uma vence e a outra é recusada normalmente.
+> **Project philosophy:** the model decides the path, the code decides what is allowed.
 
 ---
 
-## 2. Ambiente e execução
+## 1. Inviolable Rules
 
-O projeto possui Dev Container em `.devcontainer/` (Python 3.12, `uv`, `sqlite3`, `jq`, portas `8000` e `8001`, e `host.docker.internal` para Ollama no host). O Dev Container é o **ambiente de desenvolvimento**; a **imagem de execução** da API é outra, definida pelo `Dockerfile` da raiz e subida pelo `compose.yaml`.
+1. **Never modify `dados/`**: the files in `dados/` (`apartamentos.json`, `areas.json`, `reservas.json`, `visitantes.json`, `regulamento.md`) are read-only and represent the initial state required by the evaluator.
+2. **Never commit secrets, local databases, or worktrees**: `.env`, `var/`, and `.worktrees/` stay out of Git **and out of the Docker image** (`.dockerignore`; keys at runtime only, never in `ARG`/`ENV`). Only version `.env.example` (variable names only, without values).
+3. **Mandatory stack**:
+   - Python **3.12+** managed with **`uv`** (`pyproject.toml` and `uv.lock` versioned).
+   - **`google-adk`** on the 2.x series, `>= 2.2.0`, with an **exact pinned version** (`==2.x.y`).
+   - Gemini models via Google AI Studio (with optional Ollama support via `LiteLlm` controlled by `.env`).
+   - **Container execution**: single Docker image (`Dockerfile` at the root) and `compose.yaml` as the official way to run the API locally; Kubernetes is the future target using the same image. Therefore, the image follows the twelve-factor model (environment-based config, state only in `/app/var` on a volume, logs to `stdout`, graceful shutdown on `SIGTERM`) and runs **one replica, one process** while the database is SQLite and per-session locks are in memory.
+4. **All 5 guarantees must be enforced in code (never only in prompts)**:
+   - **G1 (Confirmation):** actions with a fee (`taxa > 0`) or access authorization (visitors) remain pending until answered at `POST /sessoes/{session_id}/confirmacoes`. Resubmission or a nonexistent `id` returns `409`. Actions without a fee/access grant (e.g., court with fee `0`, cancellation) do not ask for confirmation.
+   - **G2 (Per-apartment isolation):** the apartment is fixed at session creation (`POST /sessoes`) and read by tools exclusively from session `state`. No tool may accept an apartment chosen by the model without validating it against the session, nor leak data from other apartments in responses or events.
+   - **G3 (Persistence across restarts):** condominium data (`var/condominium.db`) and ADK sessions (`var/sessions.db`) persist in SQLite with `WAL` and `busy_timeout` (inside the container, in `/app/var` on a named volume; never a bind mount or network volume). Restarting the API preserves sessions, events, reservations, and visitors. `aurora-restaurar` restores reservations/visitors from `dados/`, preserves sessions, and never reuses previously issued reservation codes.
+   - **G4 (Regulations queried, not preloaded):** the root agent does not receive the regulations in its instructions; questions are answered by querying only relevant excerpts from `dados/regulamento.md`, without polluting session events with chapters on unrelated topics.
+   - **G5 (Exclusivity under concurrency):** at most one active reservation (`status = 'active'`) per `(area, date)`, guaranteed at write time (partial unique index `WHERE status = 'active'` + `BEGIN IMMEDIATE` transaction). Under simultaneous contention, both requests return `200`, one wins, and the other is declined normally.
+
+---
+
+## 2. Environment and Execution
+
+The project includes a Dev Container in `.devcontainer/` (Python 3.12, `uv`, `sqlite3`, `jq`, ports `8000` and `8001`, and `host.docker.internal` for Ollama on the host). The Dev Container is the **development environment**; the API **runtime image** is separate, defined by the root `Dockerfile` and started via `compose.yaml`.
 
 ```bash
-# Subir o Dev Container (constrói a imagem e roda `uv sync` quando houver `pyproject.toml`)
+# Start the Dev Container (builds the image and runs `uv sync` when `pyproject.toml` exists)
 ./scripts/devcontainer-up.sh
 
-# Abrir shell no container ou rodar um comando diretamente
+# Open a shell in the container or run a command directly
 ./scripts/devcontainer-shell.sh
 ./scripts/devcontainer-shell.sh uv run aurora-api
 
-# Parar e remover o container
+# Stop and remove the container
 ./scripts/devcontainer-down.sh
 
-# Agentes de código dentro do Dev Container (Claude Code e Antigravity CLI)
-./scripts/devcontainer-claude.sh [args]   # roda `claude --dangerously-skip-permissions` (YOLO) no container
-./scripts/devcontainer-agy.sh [args]      # roda `agy --dangerously-skip-permissions` (YOLO) no container
-./scripts/devcontainer-sincronizar-agentes.sh [--credenciais]  # espelha config/skills/login/git do host
+# Coding agents inside the Dev Container (Claude Code and Antigravity CLI)
+./scripts/devcontainer-claude.sh [args]   # runs `claude --dangerously-skip-permissions` (YOLO) in the container
+./scripts/devcontainer-agy.sh [args]      # runs `agy --dangerously-skip-permissions` (YOLO) in the container
+./scripts/devcontainer-sync-agents.sh [--credentials]  # mirrors host config/skills/login/git
 ```
 
-`claude` e `agy` vêm instalados na imagem do Dev Container. Os scripts rodam os agentes em modo YOLO e sincronizam do host skills, `settings.json` (sem hooks), conta/login do Claude (Keychain), identidade do Git e as sessões do Claude deste projeto (bind mount); detalhes em `.devcontainer/README.md`. O `agy` ainda pede login no primeiro uso (`/login` no `claude` só se a cópia do Keychain falhar). O login fica nos volumes nomeados `aurora-dev-claude` (`~/.claude`) e `aurora-dev-agy` (`~/.gemini`), então sobrevive a `devcontainer-up.sh --rebuild` e `devcontainer-down.sh`. Nenhuma credencial entra na imagem nem no repositório. Para apagar os logins: `docker volume rm aurora-dev-claude aurora-dev-agy`.
+`claude` and `agy` come pre-installed in the Dev Container image. The scripts run the agents in YOLO mode and sync skills, `settings.json` (without hooks), Claude account/login (Keychain), Git identity, and this project's Claude sessions (bind mount) from the host; details in `.devcontainer/README.md`. `agy` still prompts for login on first use (`/login` in `claude` only if the Keychain copy fails). Login state is stored in the named volumes `aurora-dev-claude` (`~/.claude`) and `aurora-dev-agy` (`~/.gemini`), so it survives `devcontainer-up.sh --rebuild` and `devcontainer-down.sh`. No credentials enter the image or the repository. To clear logins: `docker volume rm aurora-dev-claude aurora-dev-agy`.
 
-Comandos previstos do pacote `aurora` (após Onda 0/1):
+Expected commands for the `aurora` package (after Wave 0/1):
 
 ```bash
 uv sync
 
-# Caminho oficial: API em container (Docker Compose)
-docker compose run --rm api aurora-restaurar   # restaura reservas e visitantes no volume
-docker compose up                              # sobe a API em http://localhost:8000 (Ctrl+C para)
-docker compose down -v                         # para e apaga o volume dos bancos
+# Official path: API in a container (Docker Compose)
+docker compose run --rm api aurora-restaurar   # restores reservations and visitors in the volume
+docker compose up                              # starts the API at http://localhost:8000 (Ctrl+C to stop)
+docker compose down -v                         # stops and deletes the database volume
 
-# Desenvolvimento sem container
-uv run aurora-restaurar   # restaura reservas e visitantes para o estado de dados/
-uv run aurora-api         # sobe a API em http://localhost:8000
+# Non-container development
+uv run aurora-restaurar   # restores reservations and visitors to the state in dados/
+uv run aurora-api         # starts the API at http://localhost:8000
 ```
 
-Não rode os dois modos apontando para os mesmos bancos: o container usa o volume `aurora-var`, o `uv run` usa `var/` local.
+Do not run both modes pointing at the same databases: the container uses the `aurora-var` volume, while `uv run` uses local `var/`.
 
 ---
 
-## 3. Documentação de referência e ordem de trabalho
+## 3. Reference Documentation and Work Order
 
-Antes de implementar qualquer tarefa, consulte a documentação de design:
+Before implementing any task, consult the design documentation:
 
-- **Enunciado e contrato da API:** `README.md`
-- **Índice de design e ondas de construção:** `docs/design/README.md`
+- **Problem statement and API contract:** `README.md`
+- **Design index and build waves:** `docs/design/README.md`
 - **High Level Design (HLD):** `docs/design/hld.md`
-- **Feature Design Docs (FDDs críticos — G2, G5, G1, API):** `docs/design/fdd/README.md`
-- **Plano do spike (Onda 0):** `docs/design/spike/README.md`
-- **Estratégia e testes por onda:** `docs/design/tests/testes.md`
+- **Feature Design Docs (critical FDDs — G2, G5, G1, API):** `docs/design/fdd/README.md`
+- **Spike plan (Wave 0):** `docs/design/spike/README.md`
+- **Testing strategy by wave:** `docs/design/tests/testes.md`
 
-### Ondas de execução
+### Execution Waves
 
-| Onda | Foco | Docs principais |
+| Wave | Focus | Main Docs |
 | --- | --- | --- |
-| **0 — Fundação e risco** | Setup `uv`, `.env`, `config.py`, `modelo.py` e spike de confirmação com SQLite + reinício | `00-fundacao.md`, `01-spike-confirmacao.md` |
-| **1 — Dados e conhecimento** | Esquema SQLite + WAL + índice único, restauração, índice/busca do regulamento, rotas de verificação | `02-g3-persistencia.md`, `03-g5-exclusividade.md`, `04-g4-regulamento.md`, `08-r7-api.md` |
-| **2 — Tools com garantias** | Tools de reservas, visitantes e regulamento com G1, G2 e G5 embutidos | `05-g2-sessao-apartamento.md`, `06-g1-confirmacao.md`, `03`, `04` |
-| **3 — Agentes e runtime** | Agente principal + especialistas, `App` e `Runner` | `07-r1-agentes.md` |
-| **4 — API de conversa** | Rotas de sessão, mensagens, confirmações e eventos; reinício e concorrência | `08-r7-api.md`, `06`, `02`, `03` |
-| **5 — Validação e entrega** | Script dos 15 passos do avaliador, checagens estáticas e `README.md` final | `09-validacao-readme.md` |
+| **0 — Foundation & risk** | `uv` setup, `.env`, `infrastructure/config.py`, `infrastructure/llm/factory.py`, and confirmation spike with SQLite + restart | `00-fundacao.md`, `01-spike-confirmacao.md` |
+| **1 — Data & knowledge** | SQLite schema + WAL + unique index, restore, regulation index/search, verification routes | `02-g3-persistencia.md`, `03-g5-exclusividade.md`, `04-g4-regulamento.md`, `08-r7-api.md` |
+| **2 — Tools with guarantees** | Reservation, visitor, and regulation tools with G1, G2, and G5 built in | `05-g2-sessao-apartamento.md`, `06-g1-confirmacao.md`, `03`, `04` |
+| **3 — Agents & runtime** | Root agent + specialists, ADK `App` and `Runner` | `07-r1-agentes.md` |
+| **4 — Conversation API** | Session, message, confirmation, and event routes; restart and concurrency | `08-r7-api.md`, `06`, `02`, `03` |
+| **5 — Validation & delivery** | 15-step evaluator script, static checks, and final `README.md` | `09-validacao-readme.md` |
 
-### Estrutura alvo do código (Clean Architecture)
+### Target Code Structure (Clean Architecture)
 
-Regra de dependência: `interfaces/` e `infrastructure/` dependem de `application/` e `domain/`; `application/` depende apenas de `domain/`; `domain/` não importa nenhum framework (sem FastAPI, SQLAlchemy, Alembic ou ADK).
+Dependency rule: `interfaces/` and `infrastructure/` depend on `application/` and `domain/`; `application/` depends only on `domain/`; `domain/` imports no frameworks (no FastAPI, SQLAlchemy, Alembic, or ADK).
 
 ```text
 src/aurora/
-  domain/                      # Camada de domínio (Python puro, sem frameworks)
-    entities.py                # Entidades/VOs imutáveis (Apartment, Area, Reservation, Visitor, Regulation*, ...)
-    ports.py                   # Contratos internos (typing.Protocol): CondominiumRepository, RegulationRepository, SeedDataSource
-    exceptions.py              # Exceções de domínio
-  application/                 # Casos de uso (depende apenas de domain/)
+  domain/                      # Domain layer (pure Python, no frameworks)
+    entities.py                # Immutable entities/VOs (Apartment, Area, Reservation, Visitor, Regulation*, ...)
+    ports.py                   # Internal contracts (typing.Protocol): CondominiumRepository, RegulationRepository, SeedDataSource
+    exceptions.py              # Domain exceptions
+  application/                 # Use cases (depends only on domain/)
     use_cases/
-      restore_data.py          # Restauração/inicialização do condomínio a partir de SeedDataSource
+      restore_data.py          # Condominium restore/initialization from SeedDataSource
       verification.py          # ListApartmentReservations, ListApartmentVisitors
       regulation.py            # SearchRegulation
-      reservations.py          # (Onda 2) CheckAvailability, ReserveArea, CancelReservation, ListMyReservations
-      visitors.py              # (Onda 2) AuthorizeVisitor, ListMyVisitors
-      conversations.py         # (Onda 4) CreateSession, SendMessage, RespondConfirmation, GetEvents
-  infrastructure/              # Adaptadores concretos (implementam domain/ports.py)
-    config.py                  # Variáveis de ambiente e validação na subida
+      reservations.py          # (Wave 2) CheckAvailability, ReserveArea, CancelReservation, ListMyReservations
+      visitors.py              # (Wave 2) AuthorizeVisitor, ListMyVisitors
+      conversations.py         # (Wave 4) CreateSession, SendMessage, RespondConfirmation, GetEvents
+  infrastructure/              # Concrete adapters (implement domain/ports.py)
+    config.py                  # Environment variables and startup validation
     llm/
-      factory.py               # Fábrica do modelo (Gemini | Ollama LiteLlm)
+      factory.py               # Model factory (Gemini | Ollama LiteLlm)
     persistence/
-      connection.py            # SQLAlchemy 2.0 Engine, pragmas WAL/busy_timeout/FK e BEGIN IMMEDIATE
-      models.py                # Modelos SQLAlchemy ORM + índice único parcial ux_reserva_ativa
-      migrations/              # Alembic (env.py, versions/, runner programático)
+      connection.py            # SQLAlchemy 2.0 Engine, WAL/busy_timeout/FK pragmas, and BEGIN IMMEDIATE
+      models.py                # SQLAlchemy ORM models + partial unique index ux_active_reservation
+      migrations/              # Alembic (env.py, versions/, programmatic runner)
       repository.py            # SqlAlchemyCondominiumRepository
-      seed_loader.py           # JsonSeedDataSource (lê dados/*.json somente leitura)
+      seed_loader.py           # JsonSeedDataSource (reads read-only dados/*.json)
     regulation/
-      markdown_parser.py       # Parser de dados/regulamento.md (14 capítulos, 96 artigos)
-      bm25_search.py           # Bm25RegulationRepository (busca determinística em 2 etapas)
+      markdown_parser.py       # Parser for dados/regulamento.md (14 chapters, 96 articles)
+      bm25_search.py           # Bm25RegulationRepository (deterministic 2-stage search)
     adk/
-      session_service.py       # DatabaseSessionService com SQLite WAL + timeout
-      tools/                   # (Onda 2) context.py, reservations.py, visitors.py, regulation.py
-      agents/                  # (Onda 3) root.py, reservations.py, visitors.py, regulation.py
-      runtime.py               # (Onda 3) App e Runner do ADK
-  interfaces/                  # Adaptadores de entrada (HTTP e CLI) + composition root
+      session_service.py       # DatabaseSessionService with SQLite WAL + timeout
+      tools/                   # (Wave 2) context.py, reservations.py, visitors.py, regulation.py
+      agents/                  # (Wave 3) root.py, reservations.py, visitors.py, regulation.py
+      runtime.py               # (Wave 3) ADK App and Runner
+  interfaces/                  # Entry adapters (HTTP and CLI) + composition root
     http/
-      schemas.py               # DTOs Pydantic v2 (campos em EN, aliases JSON em PT-BR do avaliador)
-      routes.py                # Rotas FastAPI (/saude, /apartamentos/..., /sessoes/...)
-      confirmations.py         # (Onda 4) Tradutor de pendências/respostas de confirmação ADK
-      app.py                   # create_app() e lifespan (injeção de dependências)
-    cli.py                     # Entrypoints aurora-api e aurora-restaurar
-  config.py                    # Re-export de compatibilidade da Onda 0
-  modelo.py                    # Re-export de compatibilidade da Onda 0
-  cli.py                       # Re-export para pyproject.toml (aurora-api, aurora-restaurar)
+      schemas.py               # Pydantic v2 DTOs (EN fields, PT-BR JSON aliases for the evaluator)
+      routes.py                # FastAPI routes (/saude, /apartamentos/..., /sessoes/...)
+      confirmations.py         # (Wave 4) Translator for ADK confirmation pending states/responses
+      app.py                   # create_app() and lifespan (dependency injection)
+    cli.py                     # aurora-api and aurora-restaurar entrypoints
+  cli.py                       # Re-export for pyproject.toml (aurora-api, aurora-restaurar)
 scripts/
-  ci/                          # Scripts de validação por camada (usados localmente e no CI)
-    all.sh                     # Orquestrador local (hygiene + quality + security + tests [--container])
+  ci/                          # Per-layer validation scripts (used locally and in CI)
+    all.sh                     # Local orchestrator (hygiene + quality + security + tests [--container])
     hygiene.sh                 # Lockfile, C-01..C-03, C-11
-    quality.sh                 # Ruff, Mypy, Import Linter e cobertura de markers
-    security.sh                # pip-audit (+ gitleaks/trivy locais quando disponíveis)
-    tests.sh                   # Execução de pytest por camada (estatico, unit, integracao, api, all)
-  devcontainer-*.sh            # Scripts do Dev Container
-  avaliador.py                 # Validação dos 15 passos (--modo docker | --modo local)
-  testes-container.sh          # Testes CT da imagem e do Compose
-Dockerfile                     # Imagem de execução da API (multi-stage, usuário não root)
-compose.yaml                   # Serviço api, volume aurora-var, porta 127.0.0.1:8000
-.dockerignore                  # .env, var/, .worktrees/ e o que não vai para a imagem
-.agents/skills/                # Skills do projeto para agentes (ex.: git-worktrees)
-.worktrees/                    # Git worktrees locais de desenvolvimento (fora do Git/Docker)
-deploy/k8s/                    # Manifests do Kubernetes (futuro)
-var/                           # Bancos SQLite do modo uv run (fora do Git)
+    quality.sh                 # Ruff, Mypy, Import Linter, and marker coverage
+    security.sh                # pip-audit (+ local gitleaks/trivy when available)
+    tests.sh                   # pytest execution by layer (static, unit, integration, api, all)
+  devcontainer-*.sh            # Dev Container scripts
+  evaluator.py                 # 15-step validation (--mode docker | --mode local)
+  container-tests.sh           # Container image and Compose CT tests
+Dockerfile                     # API runtime image (multi-stage, non-root user)
+compose.yaml                   # api service, aurora-var volume, port 127.0.0.1:8000
+.dockerignore                  # .env, var/, .worktrees/, and files excluded from the image
+.agents/skills/                # Project skills for agents (e.g., git-worktrees)
+.worktrees/                    # Local development Git worktrees (excluded from Git/Docker)
+deploy/k8s/                    # Kubernetes manifests (future)
+var/                           # SQLite databases for uv run mode (excluded from Git)
 ```
 
 ---
 
-## 4. Convenções para agentes
+## 4. Agent Conventions
 
-- **Leia antes de codar:** confira o design doc e o guia de testes da onda correspondente antes de propor ou editar código.
-- **Ignore `docs/v2/` na v1:** não leia nem consulte arquivos em `docs/v2/` durante o desenvolvimento da v1; essa pasta guarda apenas pendências e planejamento para a v2/produção, fora do escopo atual.
-- **Respeite os portões de onda:** não avance para uma onda dependente sem validar o critério de pronto da onda atual (em especial o spike da Onda 0).
-- **Itens `[spike]`:** tudo marcado com `[spike]` nos design docs é hipótese até ser validado empiricamente na versão fixada do ADK; ao confirmar, atualize o respectivo doc.
-- **Testes e validação local com subagentes (obrigatório antes de revisão/PR):** antes de enviar código para code review ou abrir PR, execute as validações localmente via `scripts/ci/` (`./scripts/ci/all.sh` ou por camada: `hygiene.sh`, `quality.sh`, `security.sh`, `tests.sh`) usando subagentes dedicados (preferencialmente via `uv run` dentro do Dev Container ou ambiente Python 3.12+).
-- **Code review obrigatório com subagente:** ao concluir qualquer desenvolvimento ou onda — sempre após as validações locais passarem —, execute uma revisão de código (code review) com subagente independente antes de finalizar ou avançar para a próxima etapa.
-- **Uso de Git worktrees:** use sempre `git worktree` dedicada (com branch própria) durante o desenvolvimento de cada onda ou entrega, mantendo a branch base limpa. Toda worktree **deve ser criada em `.worktrees/<nome>` dentro do projeto** (siga a skill `git-worktrees` em `.agents/skills/git-worktrees/SKILL.md`). A pasta corrente, o `pytest`, o build Docker e qualquer script/checagem executada na raiz devem ignorar `.worktrees/`.
-- **Idioma:**
-  - **Comunicação e documentação:** em português (PT-BR).
-  - **Código, ferramentas, skills e contratos internos:** sempre em inglês (EN) padrão — módulos, arquivos, classes, funções, tools, skills (`.agents/skills/`), contratos internos, variáveis, tipos, testes, comentários, docstrings e logs internos.
-  - **Contrato externo do avaliador:** manter em português (PT-BR) apenas o que é exigido literalmente pelo enunciado/avaliador (rotas HTTP, chaves JSON serializadas da API via aliases/campos, arquivos somente leitura em `dados/`, comandos CLI previstos e interações/prompts voltados ao morador).
+- **Read before coding:** check the design doc and testing guide for the corresponding wave before proposing or editing code.
+- **Ignore `docs/v2/` in v1:** do not read or consult files in `docs/v2/` during v1 development; that folder only holds backlog items and planning for v2/production, out of current scope.
+- **Respect wave gates:** do not advance to a dependent wave without validating the definition of done for the current wave (especially the Wave 0 spike).
+- **`[spike]` items:** anything marked `[spike]` in the design docs is a hypothesis until empirically validated against the pinned ADK version; once confirmed, update the respective doc.
+- **Local testing and validation with subagents (mandatory before review/PR):** before sending code for code review or opening a PR, run local validations via `scripts/ci/` (`./scripts/ci/all.sh` or per layer: `hygiene.sh`, `quality.sh`, `security.sh`, `tests.sh`) using dedicated subagents (preferably via `uv run` inside the Dev Container or a Python 3.12+ environment).
+- **Manual tests always with `.http`:** every new scenario delivers `.http` sequences and an idempotent `seed`, as specified in `docs/design/tests/testes.md` (Manual testing section).
+- **Mandatory code review with a subagent:** upon completing any development task or wave — always after local validations pass — run a code review with an independent subagent before finishing or moving to the next stage.
+- **Use of Git worktrees:** always use a dedicated `git worktree` (with its own branch) while developing each wave or deliverable, keeping the base branch clean. Every worktree **must be created under `.worktrees/<name>` inside the project** (follow the `git-worktrees` skill in `.agents/skills/git-worktrees/SKILL.md`). The current directory, `pytest`, the Docker build, and any script/check run from the root must ignore `.worktrees/`.
+- **Commits:** always use semantic commits (Conventional Commits, e.g., `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `ci:`) written in English (EN).
+- **Language:**
+  - **Communication and documentation:** in Portuguese (PT-BR).
+  - **Code, tools, skills, and internal contracts:** always in standard English (EN) — modules, files, classes, functions, tools, skills (`.agents/skills/`), internal contracts, variables, types, tests, comments, docstrings, and internal logs. This also applies to the **database**: tables, columns, indexes, constraints, and stored values (such as `status`).
+  - **External evaluator contract:** keep in Portuguese (PT-BR) only what is literally required by the specification/evaluator (HTTP routes, serialized API JSON keys via aliases/fields, read-only files in `dados/` (translation to internal names is handled in `seed_loader.py`), expected CLI commands, and resident-facing interactions/prompts).

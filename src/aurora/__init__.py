@@ -1,1 +1,1 @@
-"""Pacote principal do assistente Residencial Aurora."""
+"""Main package of the Residencial Aurora assistant."""

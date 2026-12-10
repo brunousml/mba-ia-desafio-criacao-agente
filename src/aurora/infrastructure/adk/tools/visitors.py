@@ -69,22 +69,22 @@ def build_visitor_tools(repository: CondominiumRepository) -> VisitorToolSet:
             confirmed=confirmation is not None and bool(confirmation.confirmed),
         )
         if outcome.status == "confirmation_required":
-            log_tool("authorize_visitor", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": VISITOR_CONFIRMATION_REQUIRED_MSG}
+            log_tool("authorize_visitor", "error", tool_context, apartment)
+            return {"status": "error", "message": VISITOR_CONFIRMATION_REQUIRED_MSG}
         if outcome.status == "invalid_name":
-            log_tool("authorize_visitor", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_VISITOR_NAME_MSG}
+            log_tool("authorize_visitor", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_VISITOR_NAME_MSG}
         if outcome.status == "invalid_date":
-            log_tool("authorize_visitor", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_DATE_MSG}
+            log_tool("authorize_visitor", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_DATE_MSG}
         if outcome.visitor is None:
-            log_tool("authorize_visitor", "erro", tool_context, apartment)
-            return {"status": "erro", "mensagem": INVALID_VISITOR_NAME_MSG}
-        log_tool("authorize_visitor", "autorizada", tool_context, apartment)
+            log_tool("authorize_visitor", "error", tool_context, apartment)
+            return {"status": "error", "message": INVALID_VISITOR_NAME_MSG}
+        log_tool("authorize_visitor", "authorized", tool_context, apartment)
         return {
-            "status": "autorizada",
-            "nome": outcome.visitor.name,
-            "data": outcome.visitor.date,
+            "status": "authorized",
+            "name": outcome.visitor.name,
+            "date": outcome.visitor.date,
         }
 
     @safe_tool
@@ -95,7 +95,7 @@ def build_visitor_tools(repository: CondominiumRepository) -> VisitorToolSet:
         log_tool("list_my_visitors", "ok", tool_context, apartment)
         return {
             "status": "ok",
-            "visitantes": [{"nome": item.name, "data": item.date} for item in visitors],
+            "visitors": [{"name": item.name, "date": item.date} for item in visitors],
         }
 
     return VisitorToolSet(

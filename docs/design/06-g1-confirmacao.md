@@ -50,7 +50,7 @@ reservar_area_tool = FunctionTool(reservar_area, require_confirmation=precisa_co
 autorizar_visitante_tool = FunctionTool(autorizar_visitante, require_confirmation=precisa_confirmar_visitante)
 ```
 
-Data ocupada → `precisa_confirmar` devolve `False` → a tool roda → a gravação recusa e devolve `indisponivel` (G1-07). Área inválida → idem, a tool devolve erro amigável.
+Data ocupada → `precisa_confirmar` devolve `False` → a tool roda → a gravação recusa e devolve `unavailable` (G1-07). Área inválida → idem, a tool devolve erro amigável.
 
 **Opção B: `tool_context.request_confirmation`** dentro da tool: na 1ª execução valida, pede confirmação com `payload={"area", "data", "taxa"}` e devolve `aguardando_confirmacao`; na retomada lê `tool_context.tool_confirmation.confirmed`.
 

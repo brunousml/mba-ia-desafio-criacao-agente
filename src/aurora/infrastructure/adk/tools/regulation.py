@@ -28,12 +28,12 @@ def build_regulation_tools(search_use_case: SearchRegulation) -> RegulationToolS
         """Search the condominium internal regulation for articles answering the question."""
         result = search_use_case.execute(query)
         if result is None:
-            return {"encontrado": False}
+            return {"found": False}
         return {
-            "encontrado": True,
-            "capitulo": f"{result.chapter_number} — {result.chapter_title}",
-            "artigos": [
-                {"numero": article.number, "texto": article.text} for article in result.articles
+            "found": True,
+            "chapter": f"{result.chapter_number} — {result.chapter_title}",
+            "articles": [
+                {"number": article.number, "text": article.text} for article in result.articles
             ],
         }
 

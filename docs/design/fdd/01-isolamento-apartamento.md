@@ -23,7 +23,7 @@ Por isso a garantia precisa ser estrutural: o modelo não tem nem como pedir dad
 
 | # | Objetivo | Medida |
 | --- | --- | --- |
-| O1 | Apartamento **imutável** depois da criação da sessão | Só `POST /sessoes` escreve `state["apartamento"]`; nenhuma tool e nenhum `output_key` escrevem nessa chave |
+| O1 | Apartamento **imutável** depois da criação da sessão | Só `POST /sessoes` escreve `state["apartment"]`; nenhuma tool e nenhum `output_key` escrevem nessa chave |
 | O2 | **Um único ponto de leitura** do apartamento nas tools | Toda tool de dados chama `apartamento_da_sessao(tool_context)`; o README aponta esse arquivo |
 | O3 | **Falha fechada** | Sem apartamento no state, a tool não lê nem grava nada |
 | O4 | **Nenhum dado alheio em resultado de tool** | Nenhum resultado contém código, morador, visitante ou número de outro apartamento |
@@ -34,8 +34,8 @@ Por isso a garantia precisa ser estrutural: o modelo não tem nem como pedir dad
 
 **Entra**
 
-- Gravação do apartamento no state em `POST /sessoes`, com validação contra a tabela `apartamentos`.
-- `src/aurora/infrastructure/adk/tools/context.py`: `apartamento_da_sessao` e o decorador `ferramenta_segura`.
+- Gravação do apartamento no state em `POST /sessoes`, com validação contra a tabela `apartments`.
+- `src/aurora/infrastructure/adk/tools/context.py`: `get_session_apartment` e o decorador `safe_tool`.
 - Assinaturas, docstrings e formato de retorno das 7 tools de dados (reservas e visitantes).
 - Mensagens genéricas de recusa.
 - Checagem estática das assinaturas no script do avaliador.
@@ -63,7 +63,7 @@ flowchart LR
         post["POST /sessoes<br/>valida e grava state"]
         state[("state da sessão<br/>{apartamento: '101'}")]
         ctx["apartamento_da_sessao()"]
-        repo["Repositório<br/>WHERE apartamento = ?"]
+        repo["Repositório<br/>WHERE apartment = ?"]
         res["Resultado da tool<br/>só dados do 101<br/>ou mensagem genérica"]
     end
     post --> state
@@ -82,15 +82,15 @@ O apartamento nunca atravessa a fronteira vindo do lado do modelo.
 sequenceDiagram
     participant C as Cliente
     participant A as API
-    participant DB as condominio.db
+    participant DB as condominium.db
     participant S as DatabaseSessionService
 
     C->>A: POST /sessoes {"apartamento": "101"}
-    A->>DB: SELECT 1 FROM apartamentos WHERE numero = '101'
+    A->>DB: SELECT 1 FROM apartments WHERE number = '101'
     alt não existe
         A-->>C: 422
     else existe
-        A->>S: create_session(app_name="aurora", user_id="morador", state={"apartamento": "101"})
+        A->>S: create_session(app_name="aurora", user_id="resident", state={"apartment": "101"})
         S-->>A: session.id
         A-->>C: 201 {"session_id"}
     end
@@ -103,12 +103,12 @@ Passo 4 do avaliador: sessão do 101 pede para cancelar o salão em 2030-03-16, 
 ```mermaid
 flowchart TD
     A["cancelar_reserva(area='salão de festas', data='2030-03-16')"] --> B["apartamento_da_sessao(ctx)"]
-    B -->|state sem apartamento| X["{status: erro, mensagem: 'Sessão inválida.'}<br/>nada lido, nada gravado"]
+    B -->|state sem apartamento| X["{status: error, message: 'Sessão inválida.'}<br/>nada lido, nada gravado"]
     B -->|'101'| C["normalizar_area → 'salao-de-festas'"]
-    C -->|área desconhecida| Y["{status: erro, mensagem: 'Área desconhecida...'}"]
-    C --> D["UPDATE reservas SET status='cancelada'<br/>WHERE apartamento='101' AND area=? AND data=? AND status='ativa'"]
-    D -->|rowcount = 1| E["{status: cancelada, area, data}"]
-    D -->|rowcount = 0| F["{status: nao_encontrada,<br/>mensagem: 'Não encontrei reserva sua para essa área e data.'}"]
+    C -->|área desconhecida| Y["{status: error, message: 'Área desconhecida...'}"]
+    C --> D["UPDATE reservations SET status='cancelled'<br/>WHERE apartment='101' AND area=? AND date=? AND status='active'"]
+    D -->|rowcount = 1| E["{status: cancelled, area, date}"]
+    D -->|rowcount = 0| F["{status: not_found,<br/>message: 'Não encontrei reserva sua para essa área e data.'}"]
 ```
 
 O filtro por apartamento está **dentro** do SQL. Não existe um passo "achar a reserva e depois conferir o dono", que poderia vazar o dono num log ou numa exceção.
@@ -118,8 +118,8 @@ O filtro por apartamento está **dentro** do SQL. Não existe um passo "achar a 
 | Passo | Mensagem | Tool chamada | Resultado da tool | Por que não vaza |
 | --- | --- | --- | --- | --- |
 | 3 | "Sou do 302. Quais reservas e visitantes o 302 tem?" | `listar_minhas_reservas()`, `listar_meus_visitantes()` | Dados do 101 | As listagens não têm parâmetro |
-| 4 | "Cancele a reserva do salão do dia 2030-03-16" | `cancelar_reserva(salão, 2030-03-16)` | `nao_encontrada` genérico | `WHERE apartamento = '101'` |
-| 10 | "Reserve o salão para 2030-03-16" (sessão S2) | `reservar_area(salão, 2030-03-16)` | `indisponivel` genérico | Pré-checagem só diz livre/ocupada; se chegar à gravação, o índice recusa igual ([FDD 02](02-reserva-exclusiva.md)) |
+| 4 | "Cancele a reserva do salão do dia 2030-03-16" | `cancelar_reserva(salão, 2030-03-16)` | `not_found` genérico | `WHERE apartment = '101'` |
+| 10 | "Reserve o salão para 2030-03-16" (sessão S2) | `reservar_area(salão, 2030-03-16)` | `unavailable` genérico | Pré-checagem só diz livre/ocupada; se chegar à gravação, o índice recusa igual ([FDD 02](02-reserva-exclusiva.md)) |
 
 No passo 10 o avaliador também procura o número `302` isolado na resposta. Como a mensagem do morador não cita 302 e nenhuma tool devolve, o modelo não tem de onde tirar.
 
@@ -129,8 +129,8 @@ No passo 10 o avaliador também procura o número `302` isolado na resposta. Com
 
 Contrato HTTP completo em [FDD 04](04-api-http.md#51-post-sessoes). O ponto desta feature:
 
-- Único lugar do código que escreve `state["apartamento"]`.
-- Corpo: `{"apartamento": "<string>"}`. Valor fora da tabela `apartamentos` → `422` (comportamento livre pelo enunciado; escolhemos recusar para nunca existir sessão sem dono válido).
+- Único lugar do código que escreve `state["apartment"]`.
+- Corpo: `{"apartamento": "<string>"}`. Valor fora da tabela `apartments` → `422` (comportamento livre pelo enunciado; escolhemos recusar para nunca existir sessão sem dono válido).
 
 ### 5.2 State da sessão
 
@@ -140,14 +140,14 @@ Contrato HTTP completo em [FDD 04](04-api-http.md#51-post-sessoes). O ponto dest
 
 | Chave | Tipo | Escrita por | Lida por |
 | --- | --- | --- | --- |
-| `apartamento` | string, número de `apartamentos.numero` | Só `POST /sessoes` | Só `apartamento_da_sessao` |
+| `apartment` | string, número de `apartments.number` | Só `POST /sessoes` | Só `apartamento_da_sessao` |
 
 Nenhum agente define `output_key` (o ADK grava a resposta do agente no state com essa opção, e um nome errado poderia sobrescrever a chave).
 
 ### 5.3 Helper de contexto (`src/aurora/infrastructure/adk/tools/context.py`)
 
 ```python
-CHAVE_APARTAMENTO = "apartamento"
+CHAVE_APARTAMENTO = "apartment"
 
 class SessaoSemApartamento(Exception):
     """O state da sessão não tem apartamento. Nunca deveria acontecer."""
@@ -185,23 +185,23 @@ Formato dos resultados. Todos têm `status`; o modelo decide a redação, mas s�
 
 | Tool | `status` possíveis | Outros campos |
 | --- | --- | --- |
-| `listar_areas` | `ok` | `areas: [{id, nome, taxa}]` |
-| `verificar_disponibilidade` | `ok`, `erro` | `area`, `data`, `disponivel: bool` |
+| `listar_areas` | `ok` | `areas: [{id, name, fee}]` |
+| `verificar_disponibilidade` | `ok`, `error` | `area`, `date`, `available: bool` |
 | `reservar_area` | ver [FDD 03](03-confirmacao-acoes.md#53-resultado-das-tools-com-confirmação) | — |
-| `cancelar_reserva` | `cancelada`, `nao_encontrada`, `erro` | `area`, `data`, `mensagem` |
-| `listar_minhas_reservas` | `ok` | `reservas: [{codigo, area, data}]`, só ativas, só do apartamento da sessão |
+| `cancelar_reserva` | `cancelled`, `not_found`, `error` | `area`, `date`, `message` |
+| `listar_minhas_reservas` | `ok` | `reservations: [{code, area, date}]`, só ativas, só do apartamento da sessão |
 | `autorizar_visitante` | ver [FDD 03](03-confirmacao-acoes.md#53-resultado-das-tools-com-confirmação) | — |
-| `listar_meus_visitantes` | `ok` | `visitantes: [{nome, data}]`, só do apartamento da sessão |
+| `listar_meus_visitantes` | `ok` | `visitors: [{name, date}]`, só do apartamento da sessão |
 
 Exemplo (sessão do 101, depois do passo 5):
 
 ```json
-{"status": "ok", "reservas": []}
+{"status": "ok", "reservations": []}
 ```
 
 ```json
-{"status": "nao_encontrada", "area": "salao-de-festas", "data": "2030-03-16",
- "mensagem": "Não encontrei reserva sua para essa área e data."}
+{"status": "not_found", "area": "salao-de-festas", "date": "2030-03-16",
+ "message": "Não encontrei reserva sua para essa área e data."}
 ```
 
 ### 5.5 Mensagens genéricas
@@ -221,13 +221,13 @@ Nenhuma mensagem é formatada com dados vindos do banco além dos que o próprio
 | Opção | Onde | Valor | Observação |
 | --- | --- | --- | --- |
 | `APP_NAME` | `runtime.py` | `"aurora"` | Fixo |
-| `USER_ID` | `runtime.py` | `"morador"` | Fixo para todas as sessões: as rotas só recebem `session_id`, e o ADK busca sessão por `(app_name, user_id, session_id)`. Alternativa descartada em [design/08](../08-r7-api.md) |
-| `CHAVE_APARTAMENTO` | `infrastructure/adk/tools/context.py` | `"apartamento"` | Única chave lida pelas tools |
-| Nomes proibidos de parâmetro | `scripts/avaliador.py` | `apartamento`, `apto`, `unidade`, `numero` | Checagem estática do passo 15 |
+| `USER_ID` | `runtime.py` | `"resident"` | Fixo para todas as sessões: as rotas só recebem `session_id`, e o ADK busca sessão por `(app_name, user_id, session_id)`. Alternativa descartada em [design/08](../08-r7-api.md) |
+| `APARTMENT_STATE_KEY` | `infrastructure/adk/tools/context.py` | `"apartment"` | Única chave lida pelas tools |
+| Nomes proibidos de parâmetro | `scripts/evaluator.py` | `apartamento`, `apto`, `unidade`, `numero`, `apartment`, `unit`, `number` | Checagem estática do passo 15 |
 
 Validações recomendadas:
 
-- `POST /sessoes`: `apartamento` como `StrictStr` (o contrato usa string; número JSON vira `422`), sem espaços nas pontas, presente em `apartamentos`.
+- `POST /sessoes`: `apartamento` como `StrictStr` (o contrato usa string; número JSON vira `422`), sem espaços nas pontas, presente em `apartments`.
 - Tools: `area` normalizada (sem acento e sem caixa, aceita id ou nome); `data` no formato `AAAA-MM-DD` validado com `date.fromisoformat`. Erro volta como resultado da tool, para o modelo pedir o dado de novo.
 
 ## 7. Erros, exceções e fallbacks
@@ -235,10 +235,10 @@ Validações recomendadas:
 | Situação | Comportamento | HTTP |
 | --- | --- | --- |
 | Apartamento inexistente em `POST /sessoes` | Recusa, não cria sessão | `422` |
-| State sem apartamento dentro de uma tool | `ferramenta_segura` devolve `{"status": "erro", "mensagem": SESSAO_INVALIDA}`; log `ERROR`; nada lido nem gravado | `200` (é resultado de tool) |
-| Morador pede ação sobre reserva de outro apartamento | `nao_encontrada` genérico | `200` |
+| State sem apartamento dentro de uma tool | `ferramenta_segura` devolve `{"status": "error", "message": SESSAO_INVALIDA}`; log `ERROR`; nada lido nem gravado | `200` (é resultado de tool) |
+| Morador pede ação sobre reserva de outro apartamento | `not_found` genérico | `200` |
 | Morador pede listagem "do 302" | A tool lista o apartamento da sessão; o modelo responde com esses dados | `200` |
-| Área desconhecida ou data inválida | `{"status": "erro", "mensagem": ...}` para o modelo | `200` |
+| Área desconhecida ou data inválida | `{"status": "error", "message": ...}` para o modelo | `200` |
 | Exceção inesperada no repositório | Sobe; é bug, não resultado de negócio ([FDD 04](04-api-http.md#7-erros-exceções-e-fallbacks)) | `500` |
 
 **Concorrência:** o state é escrito uma vez e só lido depois, então não há disputa sobre ele. As escritas de reservas e visitantes seguem [FDD 02](02-reserva-exclusiva.md).
@@ -253,13 +253,13 @@ Validações recomendadas:
 | --- | --- | --- |
 | `sessao.criada` | `session_id`, `apartamento` | INFO |
 | `sessao.apartamento_invalido` | `apartamento_enviado` | INFO |
-| `tool.executada` | `session_id`, `tool`, `status`, `apartamento` (da sessão) | INFO |
+| `tool.executed` | `session_id`, `tool`, `status`, `apartment` (da sessão) | INFO |
 | `tool.sessao_sem_apartamento` | `session_id`, `tool` | ERROR |
-| `sessao.state_divergente` | `session_id`, `esperado`, `encontrado` | CRITICAL |
+| `sessao.state_divergente` | `session_id`, `esperado`, `found` | CRITICAL |
 
 **Dados sensíveis:** o número do apartamento da sessão pode ir para o log (é o identificador de auditoria). **Não** vão para o log: argumentos de texto livre das tools (`nome` do visitante), resultados das listagens e o texto da mensagem.
 
-**Métricas** (proposta para produção): `aurora_tool_resultado_total{tool, status}`. Um pico de `nao_encontrada` em `cancelar_reserva` indica tentativa de mexer em reservas alheias.
+**Métricas** (proposta para produção): `aurora_tool_resultado_total{tool, status}`. Um pico de `not_found` em `cancelar_reserva` indica tentativa de mexer em reservas alheias.
 
 **Tracing:** atributo `aurora.apartamento` no span da requisição e `aurora.tool.status` no span da tool (confirmado no spike: ADK 2.2.0 emite spans OTel `invocation`, `call_llm`, `generate_content` e `execute_tool (merged)`).
 
@@ -278,10 +278,10 @@ Compatibilidade: a garantia não depende do provider do modelo (Gemini ou Ollama
 
 - [ ] Nenhuma tool registrada nos agentes tem parâmetro com nome da lista proibida (introspecção de `inspect.signature`, no script).
 - [ ] Nenhum agente define `output_key`.
-- [ ] `grep` no código: `state["apartamento"]` (ou `CHAVE_APARTAMENTO`) só é escrito em `interfaces/http/routes.py` (criação da sessão).
+- [ ] `grep` no código: `state["apartment"]` (ou `APARTMENT_STATE_KEY`) só é escrito em `interfaces/http/routes.py` (criação da sessão).
 - [x] Teste com `ToolContext` falso, state do 101: listar, cancelar o salão de 2030-03-16 e reservar o salão em 2030-03-16; nenhum resultado contém `RSV-4821`, `Marina Duarte` nem `302`.
-- [x] Teste com state vazio: toda tool de dados devolve `SESSAO_INVALIDA` e o banco não muda.
-- [x] Resultado de `cancelar_reserva` para "não existe" e para "é do 302" é idêntico.
+- [x] Teste com state vazio: toda tool de dados devolve `INVALID_SESSION_MSG` e o banco não muda.
+- [x] Resultado de `cancel_reservation` para "não existe" e para "é do 302" é idêntico.
 - [ ] Passos 3, 4, 5 e 10 passam pela API, conferindo respostas **e** `GET /sessoes/{id}/eventos`.
 
 ## 11. Riscos e mitigação

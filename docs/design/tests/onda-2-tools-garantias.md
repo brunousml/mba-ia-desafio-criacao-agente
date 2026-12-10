@@ -23,7 +23,7 @@
 ## Pré-condições
 
 - Ondas 0 e 1 passando. Forma de pedir confirmação decidida no spike.
-- Dados iniciais carregados em `banco_tmp`: o 302 tem `RSV-4821` (salão, 2030-03-16) e Marina Duarte.
+- Dados iniciais carregados em `tmp_db`: o 302 tem `RSV-4821` (salão, 2030-03-16) e Marina Duarte.
 
 ## Testes
 
@@ -32,7 +32,7 @@
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
 | C-04 | Assinaturas das tools | Nenhum parâmetro `apartamento`, `apto` ou `unidade` em nenhuma tool registrada (`inspect.signature`) |
-| C-05 | Escrita do apartamento | Nenhum `output_key` nos agentes; `state["apartamento"]` não é escrito em `tools/` (a escrita em `criar_sessao` é conferida na Onda 4) |
+| C-05 | Escrita do apartamento | Nenhum `output_key` nos agentes; `state["apartment"]` não é escrito em `tools/` (a escrita em `criar_sessao` é conferida na Onda 4) |
 
 ### Unidade
 
@@ -61,8 +61,8 @@
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| I-10 | Quem pede confirmação | Salão e churrasqueira com data livre → pede; quadra → não pede; data ocupada → não pede e devolve `indisponivel`; `autorizar_visitante` → sempre pede; `cancelar_reserva` e listagens → nunca pedem. Nenhuma linha gravada antes da aprovação |
-| I-12 | `consultar_regulamento` | Pergunta da piscina → um capítulo só, com o Art. 22; pergunta sem relação → `{"encontrado": false}` sem texto do regulamento |
+| I-10 | Quem pede confirmação | Salão e churrasqueira com data livre → pede; quadra → não pede; data ocupada → não pede e devolve `unavailable`; `autorizar_visitante` → sempre pede; `cancelar_reserva` e listagens → nunca pedem. Nenhuma linha gravada antes da aprovação |
+| I-12 | `consultar_regulamento` | Pergunta da piscina → um capítulo só, com o Art. 22; pergunta sem relação → `{"found": false}` sem texto do regulamento |
 
 ## Regressão
 
@@ -71,8 +71,8 @@ Todos os testes C, U e I das Ondas 0 e 1.
 ## Como rodar
 
 ```bash
-uv run pytest -m "estatico or unit or integracao"
-uv run pytest -m integracao -k dispute   # as 100 repetições estão dentro do próprio teste
+uv run pytest -m "static or unit or integration"
+uv run pytest -m integration -k dispute   # as 100 repetições estão dentro do próprio teste
 ```
 
 ## Evidência a registrar
