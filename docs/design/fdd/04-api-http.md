@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Atualizado pós-spike (08/12/2026) — pendente apenas confirmação final com Gemini. Revisado em 09/12/2026 para execução em container (Docker Compose local, Kubernetes futuro) |
+| Status | Implementado na Onda 4 (10/12/2026) — rotas de conversa, travas por sessão, observabilidade e testes `A-01` a `A-10` + `CT-01` a `CT-04` concluídos |
 | Requisito | R7 — a API e o contrato do enunciado |
 | Requisitos EARS e tarefas | [design/08](../08-r7-api.md) (R7-01 a R7-07) |
 | HLD | §2 Modelo de execução, §4 Fluxos, §6.1 API HTTP, §7 Escalabilidade |

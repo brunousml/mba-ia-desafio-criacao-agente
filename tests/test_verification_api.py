@@ -6,6 +6,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from fake_model import ScriptedLlm
 from fastapi.testclient import TestClient
 
 from aurora.interfaces.http.app import create_app
@@ -84,6 +85,7 @@ def test_health_503_and_lifespan_shutdown(tmp_path: Path) -> None:
     app = create_app(
         condominium_db=tmp_path / "condominium.db",
         sessions_db=tmp_path / "sessions.db",
+        model=ScriptedLlm(),
     )
 
     with TestClient(app) as client:

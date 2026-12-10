@@ -1,6 +1,6 @@
 # 06 — Garantia 1: cobrança ou acesso só com confirmação
 
-> **Status:** Onda 2 — ✅ concluída · Onda 4 — ⏳ pendente.
+> **Status:** Onda 2 — ✅ concluída · Onda 4 — ✅ concluída.
 
 | | |
 | --- | --- |

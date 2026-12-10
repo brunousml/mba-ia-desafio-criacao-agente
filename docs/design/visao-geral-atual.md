@@ -1,6 +1,6 @@
 # Visão geral do que está disponível
 
-Retrato de 10/12/2026: `main` em `6b63aaa` (Ondas 0, 1 e 2 concluídas e integradas). A arquitetura alvo está no [HLD](hld.md); aqui só entra o que já existe.
+Retrato de 10/12/2026: Ondas 0, 1, 2, 3 e 4 implementadas (API completa de verificação e conversa, agentes especialistas, runtime ADK, confirmações G1 e testes automatizados). A arquitetura alvo completa (incluindo entrega final na Onda 5) está no [HLD](hld.md).
 
 **Legenda:** verde = na `main`; cinza tracejado = ainda não existe (Ondas 3 e 4).
 

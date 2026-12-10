@@ -1,6 +1,6 @@
 # 09 — Validação (fluxo do avaliador) e README de entrega
 
-> **Status:** Ondas 1 a 4 (script cresce) — ⏳ pendente · Onda 5 — ⏳ pendente.
+> **Status:** Ondas 1 a 4 (passos 1 a 14) — ✅ concluídas · Onda 5 (passo 15 e README) — ⏳ pendente.
 
 | | |
 | --- | --- |

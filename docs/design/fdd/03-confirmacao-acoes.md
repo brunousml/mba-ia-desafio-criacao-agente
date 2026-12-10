@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Atualizado pós-spike (08/12/2026) — pendente apenas confirmação final com Gemini |
+| Status | Implementado na Onda 4 (10/12/2026) — validado com fixtures reais e modelo falso (`C-10`, `U-06`, `U-07`, `A-04` a `A-07`); validação E2E com Gemini pronta em `scripts/evaluator.py` |
 | Garantia | G1 — cobrança ou acesso só com confirmação; regras de negócio 2, 3 e 4 |
 | Requisitos EARS e tarefas | [design/06](../06-g1-confirmacao.md) (G1-01 a G1-08); spike em [design/01](../01-spike-confirmacao.md) |
 | HLD | §4.2 Ação com confirmação, §8 ameaças A3, A4 e A5, risco R1 |

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from aurora.domain.entities.apartment import Apartment
 from aurora.domain.entities.area import Area
 from aurora.domain.entities.reservation import Reservation
 from aurora.domain.entities.seed_snapshot import SeedSnapshot
@@ -27,6 +28,10 @@ class CondominiumRepository(Protocol):
 
         Preserves previously issued reservation codes (G3-06).
         """
+        ...
+
+    def get_apartment(self, apartment: str) -> Apartment | None:
+        """Return an apartment by number, or None if it does not exist."""
         ...
 
     def list_active_reservations(self, apartment: str) -> list[Reservation]:
