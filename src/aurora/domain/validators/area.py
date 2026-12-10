@@ -1,15 +1,13 @@
-"""Input normalization and validation helpers for application use cases."""
+"""Common area input normalization validator."""
 
 from __future__ import annotations
 
 import re
 import unicodedata
 from collections.abc import Sequence
-from datetime import date
 
-from aurora.domain.entities import Area
+from aurora.domain.entities.area import Area
 
-_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _SEPARATOR_RE = re.compile(r"[\s_-]+")
 
 
@@ -43,25 +41,3 @@ def normalize_area(raw_area: str, areas: Sequence[Area]) -> Area | None:
         return matches[0]
 
     return None
-
-
-def validate_iso_date(raw_date: str) -> str | None:
-    """Validate an ISO calendar date string (YYYY-MM-DD); return canonical string or None."""
-    if not isinstance(raw_date, str):
-        return None
-    cleaned = raw_date.strip()
-    if not _ISO_DATE_RE.match(cleaned):
-        return None
-    try:
-        parsed = date.fromisoformat(cleaned)
-    except ValueError:
-        return None
-    return parsed.isoformat()
-
-
-def validate_visitor_name(raw_name: str) -> str | None:
-    """Validate and normalize a visitor name; return trimmed non-empty string or None."""
-    if not isinstance(raw_name, str):
-        return None
-    cleaned = " ".join(raw_name.split())
-    return cleaned if cleaned else None

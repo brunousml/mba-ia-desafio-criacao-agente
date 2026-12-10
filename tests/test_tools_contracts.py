@@ -9,12 +9,12 @@ from pathlib import Path
 import pytest
 
 from aurora.application.use_cases.regulation import SearchRegulation
-from aurora.application.use_cases.validation import (
+from aurora.domain.entities import Area
+from aurora.domain.validators import (
     normalize_area,
     validate_iso_date,
     validate_visitor_name,
 )
-from aurora.domain.entities import Area
 from aurora.infrastructure.adk.tools import (
     build_regulation_tools,
     build_reservation_tools,

@@ -1,25 +1,14 @@
-"""Internal ports (Protocols) defining infrastructure boundaries."""
+"""Condominium persistence repository port."""
 
 from __future__ import annotations
 
 from typing import Protocol
 
-from aurora.domain.entities import (
-    Area,
-    RegulationSearchResult,
-    Reservation,
-    SeedSnapshot,
-    Unavailable,
-    Visitor,
-)
-
-
-class SeedDataSource(Protocol):
-    """Read-only source of initial condominium seed data (dados/*.json)."""
-
-    def load_snapshot(self) -> SeedSnapshot:
-        """Load apartments, areas, initial reservations, and initial visitors."""
-        ...
+from aurora.domain.entities.area import Area
+from aurora.domain.entities.reservation import Reservation
+from aurora.domain.entities.seed_snapshot import SeedSnapshot
+from aurora.domain.entities.unavailable import Unavailable
+from aurora.domain.entities.visitor import Visitor
 
 
 class CondominiumRepository(Protocol):
@@ -75,12 +64,4 @@ class CondominiumRepository(Protocol):
 
     def authorize_visitor(self, apartment: str, name: str, date: str) -> Visitor:
         """Idempotently record a visitor authorization for an apartment on a date."""
-        ...
-
-
-class RegulationRepository(Protocol):
-    """Contract for searching the condominium regulation (G4)."""
-
-    def search(self, query: str, *, max_articles: int = 2) -> RegulationSearchResult | None:
-        """Return up to max_articles from a single matching chapter, or None."""
         ...
