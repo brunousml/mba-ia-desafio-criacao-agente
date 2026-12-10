@@ -316,9 +316,6 @@ def test_clean_architecture_layer_boundaries() -> None:
                     top = alias.name.split(".")[0]
                     assert top not in forbidden_frameworks, f"{py_file} imports {alias.name}"
                     assert not alias.name.startswith(
-                        ("aurora.infrastructure", "aurora.interfaces", "aurora.application")
-                    ), f"{py_file} violates domain boundary by importing {alias.name}"
-                    assert not alias.name.startswith(
                         ("aurora.infrastructure", "aurora.interfaces")
                     ), f"{py_file} violates application boundary by importing {alias.name}"
             elif isinstance(node, ast.ImportFrom) and node.module:
@@ -327,3 +324,23 @@ def test_clean_architecture_layer_boundaries() -> None:
                 assert not node.module.startswith(("aurora.infrastructure", "aurora.interfaces")), (
                     f"{py_file} violates application boundary by importing {node.module}"
                 )
+
+
+@pytest.mark.static
+def test_single_responsibility_one_class_per_file() -> None:
+    """Static check: domain/ and application/use_cases/ follow one-class-per-file SRP."""
+    src_root = Path(__file__).resolve().parents[1] / "src" / "aurora"
+
+    for py_file in (src_root / "domain").rglob("*.py"):
+        if py_file.name == "__init__.py":
+            continue
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        classes = [node.name for node in tree.body if isinstance(node, ast.ClassDef)]
+        assert len(classes) <= 1, f"{py_file} defines multiple domain classes: {classes}"
+
+    for py_file in (src_root / "application" / "use_cases").rglob("*.py"):
+        if py_file.name == "__init__.py":
+            continue
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        classes = [node.name for node in tree.body if isinstance(node, ast.ClassDef)]
+        assert len(classes) <= 1, f"{py_file} defines multiple use case classes: {classes}"

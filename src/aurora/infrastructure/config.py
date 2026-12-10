@@ -8,6 +8,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from aurora.infrastructure.i18n.loader import DEFAULT_LOCALE, SUPPORTED_LOCALES
+
 VALID_PROVIDERS = frozenset({"gemini", "ollama"})
 
 
@@ -23,6 +25,7 @@ class Config:
     condominium_db: Path = Path("var/condominium.db")
     sessions_db: Path = Path("var/sessions.db")
     aurora_host: str = "127.0.0.1"
+    aurora_locale: str = DEFAULT_LOCALE
 
 
 def _env(name: str, default: str) -> str:
@@ -42,10 +45,17 @@ def load_config(*, dotenv_path: str | Path | None = None) -> Config:
     condominium_db = Path(_env("CONDOMINIUM_DB", "var/condominium.db"))
     sessions_db = Path(_env("SESSIONS_DB", "var/sessions.db"))
     aurora_host = _env("AURORA_HOST", "127.0.0.1")
+    aurora_locale = _env("AURORA_LOCALE", DEFAULT_LOCALE)
 
     if llm_provider not in VALID_PROVIDERS:
         raise ValueError(
             f"Invalid LLM_PROVIDER: {llm_provider!r}. Accepted values: {sorted(VALID_PROVIDERS)}."
+        )
+
+    if aurora_locale not in SUPPORTED_LOCALES:
+        raise ValueError(
+            f"Invalid AURORA_LOCALE: {aurora_locale!r}. "
+            f"Accepted values: {sorted(SUPPORTED_LOCALES)}."
         )
 
     if llm_provider == "gemini" and not google_api_key:
@@ -62,4 +72,5 @@ def load_config(*, dotenv_path: str | Path | None = None) -> Config:
         condominium_db=condominium_db,
         sessions_db=sessions_db,
         aurora_host=aurora_host,
+        aurora_locale=aurora_locale,
     )

@@ -69,10 +69,14 @@ _STOPWORDS: frozenset[str] = frozenset(
         "pelas",
         "pelo",
         "pelos",
+        "permitida",
+        "permitido",
         "pode",
         "podem",
         "por",
         "posso",
+        "proibida",
+        "proibido",
         "quais",
         "qual",
         "quando",
@@ -126,6 +130,7 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     "entrega": ("entregas", "encomenda", "encomendas", "portaria"),
     "festa": ("festas", "salao"),
     "festas": ("festa", "salao"),
+    "fumar": ("cigarro",),
     "garagem": ("veiculo", "veiculos", "vaga", "vagas", "estacionamento"),
     "gato": ("animal", "animais", "pet", "estimacao"),
     "horario": ("horas", "hora", "periodo", "periodos", "funciona", "funcionamento"),
@@ -154,11 +159,20 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     "visitantes": ("visitante", "portaria", "acesso", "seguranca"),
 }
 
+# Words that only say where something happens. Alongside other terms they must not
+# outweigh the subject ("fumar no elevador" is about smoking, not about moving out).
+_PLACE_TERMS: frozenset[str] = frozenset(
+    {"corredor", "corredores", "elevador", "elevadores", "escada", "escadas", "hall", "halls"}
+)
+_PLACE_WEIGHT = 0.2
+# With only these around them, "elevador de serviço" is itself the subject.
+_SERVICE_ELEVATOR_TERMS: frozenset[str] = _PLACE_TERMS | {"agendar", "reservar", "servico"}
+
 _BM25_K1 = 1.2
 _BM25_B = 0.75
 _TITLE_WEIGHT = 4.0
 _SYNONYM_WEIGHT = 0.6
-_MIN_CHAPTER_SCORE = 2.6
+_MIN_CHAPTER_SCORE = 2.55
 _SECOND_ARTICLE_RATIO = 0.65
 
 
@@ -195,6 +209,14 @@ def _expand_query(tokens: list[str]) -> dict[str, float]:
         if singular is not None:
             for syn in _SYNONYMS.get(singular, ()):
                 weights[syn] = max(weights.get(syn, 0.0), _SYNONYM_WEIGHT)
+    # Furniture in the elevator is a move; furniture elsewhere is not.
+    if "moveis" in tokens and {"elevador", "elevadores"} & set(tokens):
+        for term in ("mudanca", "mudancas"):
+            weights[term] = max(weights.get(term, 0.0), _SYNONYM_WEIGHT)
+    service_elevator = "servico" in tokens and set(tokens) <= _SERVICE_ELEVATOR_TERMS
+    if not service_elevator and any(token not in _PLACE_TERMS for token in tokens):
+        for term in _PLACE_TERMS & weights.keys():
+            weights[term] = _PLACE_WEIGHT
     return weights
 
 

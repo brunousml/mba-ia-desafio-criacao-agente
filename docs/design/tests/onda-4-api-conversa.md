@@ -29,7 +29,7 @@ Se o spike mostrou que o modelo falso não funciona, A-03 a A-09 viram passos do
 ## Pré-condições
 
 - Ondas 0 a 3 passando.
-- Fixtures de eventos do spike em `tests/fixtures/eventos/`.
+- Fixtures `s1_aprovado.json` e `s2_negado.json` em `tests/fixtures/eventos/`, gravadas com as tools reais (`uv run python tests/confirmation_flow.py`).
 - Fixture `api(tmp_path)` com o modelo falso roteirizado para: reservar salão, reservar quadra, cancelar, autorizar visitante.
 
 ## Testes
@@ -38,7 +38,7 @@ Se o spike mostrou que o modelo falso não funciona, A-03 a A-09 viram passos do
 
 | ID | Verifica | Critério de passagem |
 | --- | --- | --- |
-| C-05 | Escrita do apartamento | `state["apartment"]` só é escrito em `api/rotas.py:criar_sessao` |
+| C-05 | Escrita do apartamento | `state["apartment"]` só é escrito em `interfaces/http/routes.py` (criação da sessão) |
 | C-10 | Resposta de confirmação | `"adk_request_confirmation"` só é **escrito** em `montar_resposta` (G1-08) |
 | U-06 | `confirmacoes_pendentes` | Fixture S-1 antes da aprovação → 1 pendência; depois → 0; S-2 negado → 0; lista vazia sem eventos |
 | U-07 | `traduzir` | Reserva → `acao="reservar_area"`, `detalhes` com `area` e `data`; visitante → `nome` e `data` |

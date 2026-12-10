@@ -99,4 +99,4 @@ Tudo com Gemini e `DatabaseSessionService` em SQLite.
 | T-S-04 | Rodar S-1 a S-12 em cada combinação até achar a que passa | Feito com `FakeModel`, Ollama e Gemini (C4 vencedora) |
 | T-S-05 | Preencher a tabela de saída e atualizar os docs marcados **[spike]** | Feito; nenhum **[spike]** restante em `docs/` |
 
-O código do spike é descartável, mas a função que lista pendências a partir dos eventos e a que monta a resposta para o ADK são reaproveitadas em `src/aurora/api/confirmacoes.py`.
+O código do spike é descartável, mas a função que lista pendências a partir dos eventos e a que monta a resposta para o ADK são reaproveitadas em `src/aurora/interfaces/http/confirmations.py`.

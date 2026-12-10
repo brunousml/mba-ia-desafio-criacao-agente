@@ -70,7 +70,7 @@ docs/design/spike/
 ```
 
 - `resultados.md` registra: combinação (versão, bloqueios, retomada, modelo), cenário, passou ou falhou, evidência (trecho do evento ou erro).
-- `spike/` sai do repo antes da entrega. Só as funções que listam pendências e montam a resposta migram para `src/aurora/api/confirmacoes.py`.
+- `spike/` sai do repo antes da entrega. Só as funções que listam pendências e montam a resposta migram para `src/aurora/interfaces/http/confirmations.py`.
 - Bancos do spike em `var/spike/`, apagados entre combinações para uma não contaminar a outra.
 
 ## Critério de encerramento

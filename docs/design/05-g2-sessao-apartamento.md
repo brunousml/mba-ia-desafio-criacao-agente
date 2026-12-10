@@ -1,6 +1,6 @@
 # 05 — Garantia 2: cada sessão pertence a um apartamento
 
-> **Status:** Onda 2 — ⏳ pendente.
+> **Status:** Onda 2 — ✅ concluída.
 
 | | |
 | --- | --- |
@@ -29,7 +29,7 @@
 - Nenhum agente usa `output_key` e nenhuma tool escreve em `state["apartment"]` (checado no script, passo 15).
 - O modelo não escreve no state diretamente; só tools e `output_key` escrevem.
 
-### Helper único (`src/aurora/tools/contexto.py`)
+### Helper único (`src/aurora/infrastructure/adk/tools/context.py`)
 
 ```python
 class SessaoSemApartamento(Exception): ...
@@ -80,7 +80,7 @@ A instrução dos agentes diz que eles atendem só o apartamento da sessão e nu
 
 | ID | Tarefa |
 | --- | --- |
-| T-G2-01 | `contexto.py` com `apartamento_da_sessao` |
+| T-G2-01 | `context.py` com `apartamento_da_sessao` |
 | T-G2-02 | Revisar as assinaturas das tools de [06](06-g1-confirmacao.md) contra a tabela de contrato |
 | T-G2-03 | Teste das tools com `ToolContext` falso: state do 101 tentando ver, cancelar e reservar dados do 302 |
 | T-G2-04 | Checagem estática no script (passo 15): nenhuma tool tem parâmetro chamado `apartamento`, `apto` ou `unidade`; nenhum `output_key` |

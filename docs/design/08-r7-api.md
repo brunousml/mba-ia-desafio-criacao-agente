@@ -49,7 +49,7 @@ async with trava(session_id):                       # asyncio.Lock por sessão
     textos = []
     async for ev in runner.run_async(user_id=USER_ID, session_id=session_id, new_message=msg):
         if ev.is_final_response() and ev.content:
-            textos += [p.text for p in ev.content.parts if p.text]
+            textos += [p.text for p in ev.content.parts if p.text and not p.thought]
     sessao = await obter_sessao(session_id)          # recarrega para ler as pendências
     return {"resposta": "\n".join(textos), "confirmacoes_pendentes": confirmacoes_pendentes(sessao.events)}
 ```

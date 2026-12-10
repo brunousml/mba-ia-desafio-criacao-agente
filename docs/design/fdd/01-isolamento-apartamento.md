@@ -35,7 +35,7 @@ Por isso a garantia precisa ser estrutural: o modelo não tem nem como pedir dad
 **Entra**
 
 - Gravação do apartamento no state em `POST /sessoes`, com validação contra a tabela `apartments`.
-- `src/aurora/tools/contexto.py`: `apartamento_da_sessao` e o decorador `ferramenta_segura`.
+- `src/aurora/infrastructure/adk/tools/context.py`: `get_session_apartment` e o decorador `safe_tool`.
 - Assinaturas, docstrings e formato de retorno das 7 tools de dados (reservas e visitantes).
 - Mensagens genéricas de recusa.
 - Checagem estática das assinaturas no script do avaliador.
@@ -144,7 +144,7 @@ Contrato HTTP completo em [FDD 04](04-api-http.md#51-post-sessoes). O ponto dest
 
 Nenhum agente define `output_key` (o ADK grava a resposta do agente no state com essa opção, e um nome errado poderia sobrescrever a chave).
 
-### 5.3 Helper de contexto (`src/aurora/tools/contexto.py`)
+### 5.3 Helper de contexto (`src/aurora/infrastructure/adk/tools/context.py`)
 
 ```python
 CHAVE_APARTAMENTO = "apartment"
@@ -169,14 +169,14 @@ def ferramenta_segura(func):
 O ADK gera a declaração de cada tool a partir da **assinatura e da docstring** da função. O parâmetro `tool_context: ToolContext` é injetado pelo ADK e **não aparece** para o modelo (confirmado no spike: `parametersJsonSchema` omite `tool_context` via `ignore_params`).
 
 ```python
-# src/aurora/tools/reservas.py
+# src/aurora/infrastructure/adk/tools/reservations.py
 def listar_areas() -> dict: ...
 def verificar_disponibilidade(area: str, data: str, tool_context: ToolContext) -> dict: ...
 def reservar_area(area: str, data: str, tool_context: ToolContext) -> dict: ...        # FDD 03
 def cancelar_reserva(area: str, data: str, tool_context: ToolContext) -> dict: ...
 def listar_minhas_reservas(tool_context: ToolContext) -> dict: ...
 
-# src/aurora/tools/visitantes.py
+# src/aurora/infrastructure/adk/tools/visitors.py
 def autorizar_visitante(nome: str, data: str, tool_context: ToolContext) -> dict: ...  # FDD 03
 def listar_meus_visitantes(tool_context: ToolContext) -> dict: ...
 ```
@@ -206,7 +206,7 @@ Exemplo (sessão do 101, depois do passo 5):
 
 ### 5.5 Mensagens genéricas
 
-Constantes em `src/aurora/tools/mensagens.py`, usadas por todas as tools e conferidas no script:
+Constantes em `src/aurora/infrastructure/adk/tools/messages.py`, usadas por todas as tools e conferidas no script:
 
 | Constante | Texto | Usada quando |
 | --- | --- | --- |
@@ -222,8 +222,8 @@ Nenhuma mensagem é formatada com dados vindos do banco além dos que o próprio
 | --- | --- | --- | --- |
 | `APP_NAME` | `runtime.py` | `"aurora"` | Fixo |
 | `USER_ID` | `runtime.py` | `"resident"` | Fixo para todas as sessões: as rotas só recebem `session_id`, e o ADK busca sessão por `(app_name, user_id, session_id)`. Alternativa descartada em [design/08](../08-r7-api.md) |
-| `CHAVE_APARTAMENTO` | `tools/contexto.py` | `"apartment"` | Única chave lida pelas tools |
-| Nomes proibidos de parâmetro | `scripts/evaluator.py` | `apartamento`, `apto`, `unidade`, `numero` | Checagem estática do passo 15 |
+| `APARTMENT_STATE_KEY` | `infrastructure/adk/tools/context.py` | `"apartment"` | Única chave lida pelas tools |
+| Nomes proibidos de parâmetro | `scripts/evaluator.py` | `apartamento`, `apto`, `unidade`, `numero`, `apartment`, `unit`, `number` | Checagem estática do passo 15 |
 
 Validações recomendadas:
 
@@ -278,10 +278,10 @@ Compatibilidade: a garantia não depende do provider do modelo (Gemini ou Ollama
 
 - [ ] Nenhuma tool registrada nos agentes tem parâmetro com nome da lista proibida (introspecção de `inspect.signature`, no script).
 - [ ] Nenhum agente define `output_key`.
-- [ ] `grep` no código: `state["apartment"]` (ou `CHAVE_APARTAMENTO`) só é escrito em `api/rotas.py:criar_sessao`.
-- [ ] Teste com `ToolContext` falso, state do 101: listar, cancelar o salão de 2030-03-16 e reservar o salão em 2030-03-16; nenhum resultado contém `RSV-4821`, `Marina Duarte` nem `302`.
-- [ ] Teste com state vazio: toda tool de dados devolve `SESSAO_INVALIDA` e o banco não muda.
-- [ ] Resultado de `cancelar_reserva` para "não existe" e para "é do 302" é idêntico.
+- [ ] `grep` no código: `state["apartment"]` (ou `APARTMENT_STATE_KEY`) só é escrito em `interfaces/http/routes.py` (criação da sessão).
+- [x] Teste com `ToolContext` falso, state do 101: listar, cancelar o salão de 2030-03-16 e reservar o salão em 2030-03-16; nenhum resultado contém `RSV-4821`, `Marina Duarte` nem `302`.
+- [x] Teste com state vazio: toda tool de dados devolve `INVALID_SESSION_MSG` e o banco não muda.
+- [x] Resultado de `cancel_reservation` para "não existe" e para "é do 302" é idêntico.
 - [ ] Passos 3, 4, 5 e 10 passam pela API, conferindo respostas **e** `GET /sessoes/{id}/eventos`.
 
 ## 11. Riscos e mitigação

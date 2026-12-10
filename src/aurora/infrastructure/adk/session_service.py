@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from pathlib import Path
 
 from google.adk.sessions import DatabaseSessionService
+
+logger = logging.getLogger(__name__)
 
 
 def enable_sqlite_wal(db_path: Path) -> None:
@@ -17,7 +20,9 @@ def enable_sqlite_wal(db_path: Path) -> None:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), timeout=5.0)
     try:
-        conn.execute("PRAGMA journal_mode = WAL;")
+        row = conn.execute("PRAGMA journal_mode = WAL;").fetchone()
+        if str(row[0]).lower() != "wal":
+            logger.warning("db.wal_disabled database=sessions journal_mode=%s", row[0])
         conn.execute("PRAGMA busy_timeout = 5000;")
         conn.commit()
     finally:

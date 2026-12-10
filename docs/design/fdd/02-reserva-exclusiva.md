@@ -40,7 +40,7 @@ Dois detalhes do SQLite que mudam o desenho:
 
 - Índice `ux_active_reservation` e tabela `issued_codes` no esquema.
 - Funções do repositório: `criar_reserva`, `cancelar_reserva`, `area_livre`, `listar_reservas`, `_emitir_codigo`.
-- `transacao(immediate=True)` em `db/conexao.py`.
+- `transacao(immediate=True)` em `infrastructure/persistence/connection.py` (no código, `session_scope(engine, immediate=True)`).
 - Conversão da violação do índice em resultado de negócio.
 - WAL e tempo de espera também no `sessions.db`.
 
@@ -119,7 +119,7 @@ O código emitido continua em `issued_codes` mesmo depois que a linha some na re
 
 Esta feature não expõe rota HTTP própria. Os contratos são o **esquema**, as **funções do repositório** (usadas pelas tools e pelas rotas de verificação) e o **resultado das tools** que gravam.
 
-### 5.1 Esquema (trecho de `db/esquema.py`)
+### 5.1 Esquema (equivalente SQL de `infrastructure/persistence/models.py` e das migrations)
 
 ```sql
 CREATE TABLE reservations (
@@ -145,7 +145,7 @@ CREATE TABLE issued_codes (
 
 Esquema completo em [design/02](../02-g3-persistencia.md).
 
-### 5.2 Repositório (`src/aurora/db/repositorio.py`)
+### 5.2 Repositório (`src/aurora/infrastructure/persistence/repository.py`)
 
 ```python
 @dataclass(frozen=True)
@@ -193,12 +193,12 @@ Os códigos da semente (`RSV-1377`, `RSV-4821`, `RSV-2950`) entram em `issued_co
 | --- | --- | --- | --- |
 | `CONDOMINIUM_DB` | `.env` | `var/condominium.db` | Caminho do arquivo |
 | `SESSIONS_DB` | `.env` | `var/sessions.db` | Caminho do arquivo do ADK |
-| Abertura da conexão | `db/conexao.py` | `sqlite3.connect(path, isolation_level=None, timeout=5.0)` | `isolation_level=None` desliga o `BEGIN` implícito do módulo `sqlite3`, para o código emitir `BEGIN IMMEDIATE` explicitamente; `timeout` define o `busy_timeout` |
+| Abertura da conexão | `infrastructure/persistence/connection.py` | `create_engine(..., connect_args={"timeout": 5.0})` e `isolation_level = None` no evento `connect` | `isolation_level=None` desliga o `BEGIN` implícito do módulo `sqlite3`, para o código emitir `BEGIN IMMEDIATE` explicitamente; `timeout` define o `busy_timeout` |
 | `PRAGMA journal_mode` | nos dois bancos | `WAL` | Leitores não bloqueiam o escritor. Fica gravado no arquivo |
 | `PRAGMA busy_timeout` | nos dois bancos | `5000` | Espera o lock em vez de falhar na hora |
 | `PRAGMA foreign_keys` | `condominium.db` | `ON` | Desligado por padrão no SQLite |
-| Tamanho do código | `repositorio.py` | 6 | — |
-| Tentativas de código | `repositorio.py` | 5 | Colisão é quase impossível; o limite evita laço infinito |
+| Tamanho do código | `repository.py` | 6 | — |
+| Tentativas de código | `repository.py` | 5 | Colisão é quase impossível; o limite evita laço infinito |
 
 `sessions.db`: o WAL é ligado via `sqlite3` antes de o ADK abrir o arquivo (o modo fica gravado nele). Confirmado no spike (ADK 2.2.0, `database_session_service.py:208-221` + S-8): `DatabaseSessionService(db_url=..., connect_args={"timeout": 5})` repassa `connect_args` diretamente ao `create_async_engine` do SQLAlchemy.
 
@@ -262,12 +262,12 @@ Compatibilidade: container Linux com o banco num volume nomeado do Docker (ou, f
 
 ## 10. Critérios de aceitação técnicos
 
-- [ ] Inserir à mão uma segunda reserva `active` para a mesma área e data no SQLite é recusado pelo índice.
-- [ ] Teste do repositório com **threads**: 2 (e depois 10) threads chamando `criar_reserva` para a mesma área e data → exatamente uma `Reserva`, o resto `Indisponivel`, uma linha ativa. Roda 100 vezes seguidas sem falha nem `database is locked`.
-- [ ] Cancelar e reservar de novo a mesma área e data funciona; a nova reserva tem código diferente.
-- [ ] Criar reserva, rodar `aurora-restaurar`, criar outra: o código novo não repete nenhum anterior.
-- [ ] Uma `IntegrityError` de chave estrangeira (apartamento inexistente passado direto ao repositório) **não** vira `Indisponivel`.
-- [ ] `PRAGMA journal_mode` devolve `wal` nos dois arquivos depois da subida.
+- [x] Inserir à mão uma segunda reserva `active` para a mesma área e data no SQLite é recusado pelo índice.
+- [x] Teste do repositório com **threads**: 2 (e depois 10) threads chamando `create_reservation` para a mesma área e data → exatamente uma `Reservation`, o resto `Unavailable`, uma linha ativa. Roda 100 vezes seguidas sem falha nem `database is locked`.
+- [x] Cancelar e reservar de novo a mesma área e data funciona; a nova reserva tem código diferente.
+- [x] Criar reserva, rodar `aurora-restaurar`, criar outra: o código novo não repete nenhum anterior.
+- [x] Uma `IntegrityError` de chave estrangeira (apartamento inexistente passado direto ao repositório) **não** vira `Unavailable`.
+- [x] `PRAGMA journal_mode` devolve `wal` nos dois arquivos depois da subida.
 - [ ] Passo 14 pela API: duas aprovações com `asyncio.gather`, dois `200`, soma de reservas do salão em 2030-05-11 entre 101 e 201 igual a 1, sem erro no log.
 
 ## 11. Riscos e mitigação

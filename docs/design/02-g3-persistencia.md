@@ -46,7 +46,7 @@ Os modelos declarativos SQLAlchemy 2.0 (`Base`, `Apartment`, `Area`, `Reservatio
 - `UniqueConstraint("apartment", "name", "date")` em `visitors` (autorizar 2x é idempotente);
 - Tabela `issued_codes` (chave primária `code`) preservada entre restaurações (G3-06).
 
-O esquema é criado e evoluído exclusivamente por **migrations Alembic** (`src/aurora/db/migrations/`, empacotadas dentro do pacote `aurora` para funcionar igualmente em `uv run` e no container Docker). A função `run_migrations(db_path)` executa `alembic.command.upgrade(..., "head")` de forma idempotente.
+O esquema é criado e evoluído exclusivamente por **migrations Alembic** (`src/aurora/infrastructure/persistence/migrations/`, empacotadas dentro do pacote `aurora` para funcionar igualmente em `uv run` e no container Docker). A função `run_migrations(db_path)` executa `alembic.command.upgrade(..., "head")` de forma idempotente.
 
 ### Dicionário de dados
 
@@ -105,7 +105,7 @@ Os dois modos não compartilham bancos: o container nunca monta o `var/` do host
 | ID | Onda | Tarefa |
 | --- | --- | --- |
 | T-G3-01 | 1 | `connection.py` com Engine SQLAlchemy, pragmas (WAL, busy_timeout, foreign_keys) e `session_scope(immediate=True)` |
-| T-G3-02 | 1 | `models.py` (SQLAlchemy 2.0 ORM) + migration inicial Alembic em `src/aurora/db/migrations/` e `run_migrations()` |
+| T-G3-02 | 1 | `models.py` (SQLAlchemy 2.0 ORM) + migration inicial Alembic em `src/aurora/infrastructure/persistence/migrations/` e `run_migrations()` |
 | T-G3-03 | 1 | `seed.py` com `restore_database()` e `initialize_database_if_missing()` via ORM |
 | T-G3-04 | 1 | `aurora-restaurar` no `cli.py` |
 | T-G3-05 | 1 | Inicialização no `lifespan` (migrations + carga só se o banco não existir) |

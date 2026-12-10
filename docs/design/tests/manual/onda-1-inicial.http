@@ -1,0 +1,70 @@
+# M1-01, M1-02 e restauração (M1-06).
+# Antes: ./docs/design/tests/manual/manual.sh [--docker] seed inicial
+# Com a API no ar (manual.sh [--docker] serve), rode o arquivo inteiro. Só leitura: pode repetir.
+
+@host = http://localhost:8000
+
+### Saúde
+GET {{host}}/saude
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("corpo esperado", () => client.assert(JSON.stringify(response.body) === '{"status":"ok"}', JSON.stringify(response.body)));
+%}
+
+### Reservas do 101
+GET {{host}}/apartamentos/101/reservas
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("corpo esperado", () => client.assert(JSON.stringify(response.body) === '[{"codigo":"RSV-1377","area":"quadra","data":"2030-03-09"}]', JSON.stringify(response.body)));
+%}
+
+### Visitantes do 101
+GET {{host}}/apartamentos/101/visitantes
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("corpo esperado", () => client.assert(JSON.stringify(response.body) === '[]', JSON.stringify(response.body)));
+%}
+
+### Reservas do 102
+GET {{host}}/apartamentos/102/reservas
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("corpo esperado", () => client.assert(JSON.stringify(response.body) === '[]', JSON.stringify(response.body)));
+%}
+
+### Reservas do 201
+GET {{host}}/apartamentos/201/reservas
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("corpo esperado", () => client.assert(JSON.stringify(response.body) === '[{"codigo":"RSV-2950","area":"churrasqueira","data":"2030-03-23"}]', JSON.stringify(response.body)));
+%}
+
+### Reservas do 302
+GET {{host}}/apartamentos/302/reservas
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("corpo esperado", () => client.assert(JSON.stringify(response.body) === '[{"codigo":"RSV-4821","area":"salao-de-festas","data":"2030-03-16"}]', JSON.stringify(response.body)));
+%}
+
+### Visitantes do 302
+GET {{host}}/apartamentos/302/visitantes
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("corpo esperado", () => client.assert(JSON.stringify(response.body) === '[{"nome":"Marina Duarte","data":"2030-03-16"}]', JSON.stringify(response.body)));
+%}
+
+### Apartamento inexistente
+GET {{host}}/apartamentos/999/reservas
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("corpo esperado", () => client.assert(JSON.stringify(response.body) === '[]', JSON.stringify(response.body)));
+%}
+

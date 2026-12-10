@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from aurora.domain.entities import RegulationSearchResult
-from aurora.domain.ports import RegulationRepository
+from aurora.domain.entities.regulation_search_result import RegulationSearchResult
+from aurora.domain.ports.regulation_repository import RegulationRepository
 
 
 class SearchRegulation:

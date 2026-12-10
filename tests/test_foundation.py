@@ -42,6 +42,7 @@ def test_config_empty_variables_use_defaults(monkeypatch: pytest.MonkeyPatch) ->
         "OLLAMA_API_BASE",
         "CONDOMINIUM_DB",
         "SESSIONS_DB",
+        "AURORA_LOCALE",
     ):
         monkeypatch.setenv(name, "")
     monkeypatch.setenv("GOOGLE_API_KEY", "fake-key")
@@ -49,6 +50,14 @@ def test_config_empty_variables_use_defaults(monkeypatch: pytest.MonkeyPatch) ->
     assert cfg.llm_provider == "gemini"
     assert cfg.gemini_model == "gemini-3.1-flash-lite-preview"
     assert str(cfg.condominium_db) == "var/condominium.db"
+    assert cfg.aurora_locale == "pt-BR"
+
+
+def test_config_invalid_locale_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("AURORA_LOCALE", "en-US")
+    with pytest.raises(ValueError, match="Invalid AURORA_LOCALE"):
+        load_config(dotenv_path="/dev/null")
 
 
 def test_create_model_gemini() -> None:

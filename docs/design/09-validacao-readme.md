@@ -65,11 +65,11 @@ Fluxos que dependem do modelo pedir algo antes (por exemplo, o assistente pergun
 
 | Garantia | Onde | Por que não depende do modelo |
 | --- | --- | --- |
-| 1 | `tools/reservas.py:reservar_area`, `api/confirmacoes.py` | Só a rota de confirmações monta a resposta ao ADK, depois de checar o `id` |
-| 2 | `tools/contexto.py:apartamento_da_sessao` | Nenhuma tool recebe apartamento; o state é escrito só na criação |
-| 3 | `runtime.py`, `db/carga.py` | Sessões e dados em SQLite; a subida não recarrega dados |
-| 4 | `regulamento/busca.py`, `agentes/principal.py` | A busca escolhe um capítulo antes dos artigos; o principal não tem o texto |
-| 5 | `db/esquema.py:ux_active_reservation`, `db/repositorio.py:criar_reserva` | O banco recusa a 2ª reserva ativa no instante da gravação |
+| 1 | `infrastructure/adk/tools/reservations.py:reserve_area`, `interfaces/http/confirmations.py` | Só a rota de confirmações monta a resposta ao ADK, depois de checar o `id` |
+| 2 | `infrastructure/adk/tools/context.py:get_session_apartment` | Nenhuma tool recebe apartamento; o state é escrito só na criação |
+| 3 | `infrastructure/adk/runtime.py`, `application/use_cases/restore_data.py` | Sessões e dados em SQLite; a subida não recarrega dados |
+| 4 | `infrastructure/regulation/bm25_search.py`, `infrastructure/adk/agents/root.py` | A busca escolhe um capítulo antes dos artigos; o principal não tem o texto |
+| 5 | `infrastructure/persistence/models.py:ux_active_reservation`, `infrastructure/persistence/repository.py:create_reservation` | O banco recusa a 2ª reserva ativa no instante da gravação |
 
 (Tabela final preenchida com os caminhos reais na Onda 5.)
 
