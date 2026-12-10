@@ -1,6 +1,6 @@
 # Validação manual — Onda 3 (agentes e runtime)
 
-Sequência HTTP de conferência: [`onda-3-verificacao.http`](onda-3-verificacao.http) (ver [roteiro HTTP](README.md#roteiro-http)).
+Sequências HTTP prontas: [`onda-3-adk-web.http`](onda-3-adk-web.http) (interação direta com o `adk web`) e [`onda-3-verificacao.http`](onda-3-verificacao.http) (conferência na API) (ver [roteiro HTTP](README.md#roteiro-http)).
 
 Faça antes a [preparação](README.md#preparação) e restaure o banco para o estado inicial (idempotente):
 
@@ -17,6 +17,13 @@ uv run aurora-api
 # Terminal 2 — Interface interativa do ADK (http://localhost:8001 ou porta exibida)
 uv run adk web src/aurora/infrastructure/adk --port 8001
 ```
+
+> **No container (Docker Compose):**
+> ```bash
+> docker compose run --rm api aurora-restaurar
+> docker compose --profile adk up
+> ```
+> Sobe a API em `http://127.0.0.1:8000` e o `adk web` em `http://127.0.0.1:8001` usando a mesma imagem e o volume `aurora-var`.
 
 No `adk web`:
 1. Selecione **`agents`** no seletor de agente no topo.
