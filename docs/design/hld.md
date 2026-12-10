@@ -154,12 +154,13 @@ Estrutura de código proposta em [design/README.md](README.md#estrutura-de-códi
 | **Especialista `visitantes`** | `infrastructure/adk/agents/visitors.py` | Autorizar e listar visitantes | — | [07](07-r1-agentes.md) |
 | **Especialista `regulamento`** | `infrastructure/adk/agents/regulation.py` | Responde dúvidas só com os artigos devolvidos pela busca | G4 | [04](04-g4-regulamento.md) |
 | **Contexto de sessão** | `infrastructure/adk/tools/context.py` | `get_session_apartment()`: único lugar de onde as tools tiram o apartamento; falha fechada se faltar | G2 | [05](05-g2-sessao-apartamento.md) |
-| **Domínio e portas** | `domain/entities.py`, `domain/ports.py`, `domain/exceptions.py` | Entidades puras e contratos (`Protocol`) sem dependência de frameworks (Clean Architecture) | G1–G5 | [02](02-g3-persistencia.md), [03](03-g5-exclusividade.md), [04](04-g4-regulamento.md) |
-| **Casos de uso** | `application/use_cases/` | Regras de aplicação desacopladas de FastAPI, SQLAlchemy e ADK | G1–G5, R7 | [02](02-g3-persistencia.md), [05](05-g2-sessao-apartamento.md), [06](06-g1-confirmacao.md), [08](08-r7-api.md) |
-| **Tools de dados (ADK)** | `infrastructure/adk/tools/` | Adaptadores `FunctionTool` que leem o apartamento do state e delegam aos casos de uso | G1, G2 | [05](05-g2-sessao-apartamento.md), [06](06-g1-confirmacao.md) |
+| **Domínio e portas** | `domain/entities/`, `domain/ports/`, `domain/exceptions/`, `domain/validators/` | Entidades puras, contratos (`Protocol`), exceções e validadores (1 classe/responsabilidade por arquivo, sem frameworks) | G1–G5 | [02](02-g3-persistencia.md), [03](03-g5-exclusividade.md), [04](04-g4-regulamento.md) |
+| **Casos de uso** | `application/use_cases/` (`restore_data/`, `verification/`, `regulation/`, `reservations/`, `visitors/`, futuro `conversations/`) | Regras de aplicação (1 classe por arquivo) desacopladas de FastAPI, SQLAlchemy e ADK | G1–G5, R7 | [02](02-g3-persistencia.md), [05](05-g2-sessao-apartamento.md), [06](06-g1-confirmacao.md), [08](08-r7-api.md) |
+| **Mensagens localizadas (i18n)** | `infrastructure/i18n/` (`keys.py`, `loader.py`, `translator.py`, `locales/pt_BR.json`) | Catálogo de mensagens voltadas ao morador desacoplado das tools via `MessageKey` e `Translator` | G1, G2 | [05](05-g2-sessao-apartamento.md), [06](06-g1-confirmacao.md) |
+| **Tools de dados (ADK)** | `infrastructure/adk/tools/` (`context.py`, `reservations.py`, `visitors.py`, `regulation.py`) | Adaptadores `FunctionTool` que leem o apartamento do state e delegam aos casos de uso | G1, G2 | [05](05-g2-sessao-apartamento.md), [06](06-g1-confirmacao.md) |
 | **Busca no regulamento** | `infrastructure/regulation/markdown_parser.py`, `bm25_search.py` | Divide o regulamento em capítulos e artigos; escolhe primeiro o capítulo, depois até 2 artigos dele | G4 | [04](04-g4-regulamento.md) |
 | **Repositório e migrations** | `infrastructure/persistence/` (`connection.py`, `models.py`, `migrations/`, `repository.py`) | ORM SQLAlchemy 2.0, migrations Alembic, transações `BEGIN IMMEDIATE`, emissão de códigos, conversão de violação de unicidade em resultado de negócio | G5, G3 | [02](02-g3-persistencia.md), [03](03-g5-exclusividade.md) |
-| **Carga e restauração** | `application/use_cases/restore_data.py`, `infrastructure/persistence/seed_loader.py`, `interfaces/cli.py` | Aplica migrations e carrega o banco na primeira subida; `aurora-restaurar` volta reservas e visitantes a `dados/` e mantém as sessões | G3 | [02](02-g3-persistencia.md) |
+| **Carga e restauração** | `application/use_cases/restore_data/`, `infrastructure/persistence/seed_loader.py`, `interfaces/cli.py` | Aplica migrations e carrega o banco na primeira subida; `aurora-restaurar` volta reservas e visitantes a `dados/` e mantém as sessões | G3 | [02](02-g3-persistencia.md) |
 | **Empacotamento** | `Dockerfile`, `compose.yaml`, `.dockerignore`; futuro `deploy/k8s/` | Imagem única da API, volume dos bancos, porta publicada em `127.0.0.1`, `stop_grace_period` para o encerramento limpo | G3 (volume) | [00](00-fundacao.md) |
 | **Script do avaliador** | `scripts/evaluator.py` | Reproduz os 15 passos, incluindo reinício e disputa simultânea | Todas (verificação) | [09](09-validacao-readme.md) |
 
@@ -453,7 +454,7 @@ Invariantes do contrato:
 | `create_model(cfg)` | `infrastructure/llm/factory.py` | Todos os agentes |
 | `get_session_apartment(tool_context)` | `infrastructure/adk/tools/context.py` | Todas as tools de dados |
 | `create_reservation`, `cancel_reservation`, `is_area_available`, `list_active_reservations`, `authorize_visitor`, `list_visitors` | `infrastructure/persistence/repository.py` | Tools e rotas de verificação |
-| `restore_from_seed()`, `ensure_schema()` | `application/use_cases/restore_data.py` | `cli.py` e `lifespan` |
+| `RestoreCondominiumData`, `InitializeCondominiumData` | `application/use_cases/restore_data/` | `cli.py` e `lifespan` |
 | `search(query) -> RegulationSearchResult` | `infrastructure/regulation/bm25_search.py` | Tool do regulamento e script do avaliador (detector de vazamento) |
 | `confirmacoes_pendentes(eventos)`, `montar_resposta(id, confirmado)` | `interfaces/http/confirmations.py` | Rotas de mensagens e confirmações |
 
@@ -521,7 +522,7 @@ O alvo da avaliação é **um morador por vez, com picos de duas requisições s
 | A6 | Corrida para reserva dupla | Duas aprovações simultâneas | Índice único parcial + `BEGIN IMMEDIATE` | `infrastructure/persistence/models.py`, `repository.py` (G5) |
 | A7 | Vazamento de contexto do regulamento | Trechos de outros capítulos no histórico | Busca restrita a um capítulo; `AgentTool` isola eventos internos | `infrastructure/regulation/bm25_search.py` (G4) |
 | A8 | Vazamento de segredo | Chave do AI Studio no Git ou numa camada da imagem | `.env` fora do Git e da imagem (`.dockerignore`); `.env.example` só com nomes; chave entra só em tempo de execução (`env_file`/`Secret`); checagem no script do avaliador | `.gitignore`, `.dockerignore`, `compose.yaml`, `scripts/evaluator.py` |
-| A9 | Adulteração da semente | Alterar `dados/` | O código só lê `dados/`; na imagem, sem permissão de escrita para o processo; `git diff --exit-code` no script | `application/use_cases/restore_data.py`, `Dockerfile` |
+| A9 | Adulteração da semente | Alterar `dados/` | O código só lê `dados/`; na imagem, sem permissão de escrita para o processo; `git diff --exit-code` no script | `application/use_cases/restore_data/`, `Dockerfile` |
 | A10 | Uso das rotas de verificação por terceiros | Ler reservas de qualquer apartamento | **Aceito no escopo** (o avaliador precisa delas). Em produção: acesso administrativo | — |
 
 ### Transporte e dados sensíveis

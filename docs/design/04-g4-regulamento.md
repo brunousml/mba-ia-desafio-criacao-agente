@@ -26,24 +26,24 @@ Fora do caminho crítico: o índice e a busca não dependem do ADK e podem ser f
 
 `dados/regulamento.md`: 14 capítulos (`## Capítulo N: Título`) e 96 artigos (`**Art. N.**`), com incisos e parágrafo único dentro do artigo. A piscina é o Capítulo IV; o Art. 22, inciso II, diz "Aos domingos e feriados, a piscina funciona das 9h às 20h". Há frases-isca em outros capítulos (coleira refletiva cor de mostarda, Art. 54, Cap. VIII; plástico bolha lilás, Art. 65, Cap. IX).
 
-### Índice (`src/aurora/domain/entities.py` + `src/aurora/infrastructure/regulation/markdown_parser.py`)
+### Índice (`src/aurora/domain/entities/` + `src/aurora/infrastructure/regulation/markdown_parser.py`)
 
-Lido uma vez na subida, em memória:
+Lido uma vez na subida, em memória (`article.py`, `chapter.py`, `regulation_index.py`):
 
 ```python
 @dataclass(frozen=True)
-class Artigo:
-    numero: int
-    texto: str            # do "**Art. N.**" até o próximo artigo ou capítulo
+class Article:
+    number: int
+    text: str            # do "**Art. N.**" até o próximo artigo ou capítulo
 
 @dataclass(frozen=True)
-class Capitulo:
-    numero: str           # "IV"
-    titulo: str           # "Piscina"
-    artigos: tuple[Artigo, ...]
+class Chapter:
+    number: str          # "IV"
+    title: str           # "Piscina"
+    articles: tuple[Article, ...]
 ```
 
-### Busca (`src/aurora/infrastructure/regulation/bm25_search.py` + `application/use_cases/regulation.py`), em duas etapas
+### Busca (`src/aurora/infrastructure/regulation/bm25_search.py` + `src/aurora/application/use_cases/regulation/search_regulation.py`), em duas etapas
 
 1. **Escolher o capítulo.** Normaliza pergunta e textos (minúsculas, sem acento, sem stopwords em pt-BR) e pontua cada capítulo: termos da pergunta no título valem mais; depois, termos no corpo, com peso pela raridade do termo entre capítulos (um BM25 simplificado). Fica o capítulo com maior nota, se passar do mínimo.
 2. **Escolher os artigos dentro dele.** Mesma pontuação por artigo, só dentro do capítulo escolhido. Devolve o 1º e, se a nota dele for próxima, o 2º.
@@ -55,9 +55,9 @@ Uma lista pequena de sinônimos ajuda a variação de redação (`domingo` ↔ `
 ### Tool (`src/aurora/infrastructure/adk/tools/regulation.py`)
 
 ```python
-def consultar_regulamento(pergunta: str) -> dict:
-    """Busca no regulamento interno os artigos que respondem à pergunta."""
-    # {"chapter": "IV — Piscina", "articles": [{"number": 22, "text": "..."}]}
+def search_regulation(query: str) -> dict[str, Any]:
+    """Search the condominium internal regulation for articles answering the question."""
+    # {"found": True, "chapter": "IV — Piscina", "articles": [{"number": 22, "text": "..."}]}
     # ou {"found": False}
 ```
 
@@ -75,7 +75,7 @@ def consultar_regulamento(pergunta: str) -> dict:
 | T-G4-01 | 1 | Parser do regulamento em capítulos e artigos; conferir 14 capítulos e 96 artigos |
 | T-G4-02 | 1 | Busca em duas etapas + sinônimos |
 | T-G4-03 | 1 | Bateria de perguntas (com variações de redação) → capítulo esperado; inclui "Até que horas a piscina funciona aos domingos?" → Cap. IV, Art. 22 |
-| T-G4-04 | 2 | Tool `consultar_regulamento` |
+| T-G4-04 | 2 | Tool `search_regulation` (`build_regulation_tools`) |
 | T-G4-05 | 3 | Agente `regulamento` + `AgentTool` |
 | T-G4-06 | 5 | Checagem no script: nenhum evento contém texto de artigo de outro capítulo; instruções do principal não contêm texto do regulamento |
 

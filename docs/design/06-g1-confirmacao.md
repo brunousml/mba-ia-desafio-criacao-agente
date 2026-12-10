@@ -38,27 +38,32 @@ A decisão vem da taxa gravada em `areas`, não do modelo.
 
 ### Tools (`src/aurora/infrastructure/adk/tools/reservations.py`, `visitors.py`)
 
-Forma escolhida no spike (Opção A): **`require_confirmation` com função** (`FunctionTool`). O corpo da tool só roda depois da aprovação, e em caso de recusa o ADK devolve `{'error': 'This tool call is rejected.'}` ao modelo.
+Forma escolhida no spike (Opção A): **`require_confirmation` com função** (`FunctionTool`). O corpo da tool só roda depois da aprovação, e em caso de recusa o ADK devolve `{'error': 'This tool call is rejected.'}` ao modelo. A decisão de negócio fica nos casos de uso `ReserveArea.requires_confirmation` (`application/use_cases/reservations/reserve_area.py`) e `AuthorizeVisitor.requires_confirmation` (`application/use_cases/visitors/authorize_visitor.py`).
 
 ```python
-def precisa_confirmar(area: str, data: str, tool_context: ToolContext) -> bool:
-    a = repo.area(normalizar_area(area))
-    return a is not None and a.taxa > 0 and repo.area_livre(a.id, data)
+def _needs_reservation_confirmation(area: str, date: str, tool_context: ToolContext) -> bool:
+    try:
+        get_session_apartment(tool_context)
+    except SessionMissingApartmentError:
+        return False
+    if tool_context.tool_confirmation is not None:
+        return True
+    return reserve_area_uc.requires_confirmation(area, date)
 
-reservar_area_tool = FunctionTool(reservar_area, require_confirmation=precisa_confirmar)
+reserve_area_tool = FunctionTool(reserve_area, require_confirmation=_needs_reservation_confirmation)
 # visitante: pede confirmação só quando nome e data são válidos (senão a tool devolve o erro)
-autorizar_visitante_tool = FunctionTool(autorizar_visitante, require_confirmation=precisa_confirmar_visitante)
+authorize_visitor_tool = FunctionTool(authorize_visitor, require_confirmation=_needs_visitor_confirmation)
 ```
 
-Data ocupada → `precisa_confirmar` devolve `False` → a tool roda → a gravação recusa e devolve `unavailable` (G1-07). Área inválida → idem, a tool devolve erro amigável.
+Data ocupada → `requires_confirmation` devolve `False` → a tool roda → a gravação recusa e devolve `unavailable` (G1-07). Área inválida → idem, a tool devolve erro amigável via `infrastructure/i18n/`.
 
-**Opção B: `tool_context.request_confirmation`** dentro da tool: na 1ª execução valida, pede confirmação com `payload={"area", "data", "taxa"}` e devolve `aguardando_confirmacao`; na retomada lê `tool_context.tool_confirmation.confirmed`.
+**Opção B (não adotada): `tool_context.request_confirmation`** dentro da tool: na 1ª execução valida, pede confirmação com `payload={"area", "data", "taxa"}` e devolve `aguardando_confirmacao`; na retomada lê `tool_context.tool_confirmation.confirmed`.
 
-O corpo das duas tools também recusa gravar sem `tool_confirmation` aprovada (defesa em profundidade).
+O corpo das duas tools também recusa gravar sem `tool_confirmation` aprovada (defesa em profundidade, delegada a `ReserveArea.execute(..., confirmed=...)` e `AuthorizeVisitor.execute(..., confirmed=...)`).
 
 Nas duas: a gravação na aprovação passa pelo índice único ([03](03-g5-exclusividade.md)), que cobre a data ocupada enquanto a pendência esperava (passo 14).
 
-`reservar_area` aceita o id (`salao-de-festas`) ou o nome ("salão de festas"); `normalizar_area` tira acento e caixa e compara com `areas`. Datas são validadas no formato AAAA-MM-DD; erro volta ao modelo como resultado da tool, não exceção.
+`reserve_area` aceita o id (`salao-de-festas`) ou o nome ("salão de festas"); os validadores puros em `src/aurora/domain/validators/` (`normalize_area`, `validate_iso_date`, `validate_visitor_name`) normalizam área, validam datas `AAAA-MM-DD` e nome de visitante; erro volta ao modelo como resultado da tool (mensagens em `infrastructure/i18n/locales/pt_BR.json`), não exceção.
 
 ### Pendências a partir dos eventos (`src/aurora/interfaces/http/confirmations.py`)
 
@@ -112,10 +117,10 @@ A rota de mensagens só cria `Part(text=...)`. O único lugar do código que mon
 
 | ID | Onda | Tarefa |
 | --- | --- | --- |
-| T-G1-01 | 2 | `reservar_area` com confirmação condicional (opção do spike) |
-| T-G1-02 | 2 | `autorizar_visitante` sempre com confirmação |
-| T-G1-03 | 2 | `cancelar_reserva`, `verificar_disponibilidade`, listagens, `listar_areas` sem confirmação |
-| T-G1-04 | 2 | `normalizar_area` e validação de data |
+| T-G1-01 | 2 | `reserve_area` + `ReserveArea` com confirmação condicional (opção do spike) |
+| T-G1-02 | 2 | `authorize_visitor` + `AuthorizeVisitor` com confirmação para entradas válidas |
+| T-G1-03 | 2 | `cancel_reservation`, `check_availability`, `list_my_reservations`, `list_my_visitors`, `list_areas` sem confirmação |
+| T-G1-04 | 2 | Validadores em `domain/validators/` (`normalize_area`, `validate_iso_date`, `validate_visitor_name`) |
 | T-G1-05 | 4 | `confirmations.py`: `confirmacoes_pendentes`, `traduzir`, `montar_resposta` |
 | T-G1-06 | 4 | Rota de confirmações com 404, 409 e trava por sessão |
 | T-G1-07 | 4 | Passos 5 a 9 e 11 no script |

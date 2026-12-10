@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Planejado (08/12/2026; camada de container acrescentada em 09/12/2026). Nenhum teste implementado ou executado |
+| Status | Em execução (Ondas 0, 1 e 2 implementadas e passando; Ondas 3 a 5 planejadas) |
 | Fontes | Critérios de aceite dos [FDDs](../fdd/README.md), [design/09](../09-validacao-readme.md), [plano do spike](../spike/README.md) |
 | Arquivos por onda | [Onda 0](onda-0-fundacao-risco.md) · [Onda 1](onda-1-dados-conhecimento.md) · [Onda 2](onda-2-tools-garantias.md) · [Onda 3](onda-3-agentes-runtime.md) · [Onda 4](onda-4-api-conversa.md) · [Onda 5](onda-5-validacao-entrega.md) |
 
@@ -151,14 +151,22 @@ Os 15 passos do fluxo do avaliador, em `scripts/evaluator.py`, com Gemini. Por p
 
 ```
 tests/
-  conftest.py          # tmp_db, contexto(apartamento), api_client(tmp_path), fake_model
-  static/              # C-01 a C-11
-  unit/                # U-01 a U-07
-  integration/         # I-01 a I-13
-  api/                 # A-01 a A-11
-  fixtures/events/    # eventos gravados no spike (U-06, U-07)
-scripts/evaluator.py   # E2E, 15 passos (--mode docker | --mode local)
-scripts/container-tests.sh  # CT-01 a CT-04
+  conftest.py                # tmp_db, contexto(apartamento), api_client(tmp_path)
+  fake_model.py              # ScriptedLlm para testes determinísticos do fluxo ADK
+  confirmation_flow.py       # helper/gerador das fixtures do fluxo de confirmação
+  test_foundation.py         # Onda 0 (config, LLM factory, locale)
+  test_persistence.py        # Onda 1 + SRP / arquitetura / G3 / G5 / WAL
+  test_regulation.py         # Onda 1 (parser e bateria BM25 G4)
+  test_schemas.py            # Onda 1 (DTOs HTTP)
+  test_verification_api.py   # Onda 1 (rotas de verificação e /saude)
+  test_validators.py         # Onda 2 (domain/validators/)
+  test_i18n.py               # Onda 2 (infrastructure/i18n/)
+  test_tools_contracts.py    # Onda 2 (C-04, C-05, U-05)
+  test_tools_guarantees.py   # Onda 2 (G1, G2, G4, G5)
+  test_confirmation_flow.py  # Onda 2 (fluxo de confirmação com fixtures reais)
+  fixtures/events/           # s1_approved.json, s2_denied.json
+scripts/evaluator.py         # E2E, 15 passos (--mode docker | --mode local)
+scripts/container-tests.sh   # CT-01 a CT-04
 .github/workflows/ci.yml     # CI em PR: checagens estáticas, pytest e testes de container
 ```
 

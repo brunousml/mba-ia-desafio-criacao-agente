@@ -147,31 +147,36 @@ Esquema completo em [design/02](../02-g3-persistencia.md).
 
 ### 5.2 Repositório (`src/aurora/infrastructure/persistence/repository.py`)
 
+Entidades em `src/aurora/domain/entities/` (`reservation.py`, `unavailable.py`), exceção em `src/aurora/domain/exceptions/database_lock_timeout_error.py` e contrato em `src/aurora/domain/ports/condominium_repository.py`:
+
 ```python
 @dataclass(frozen=True)
-class Reserva:
-    codigo: str
+class Reservation:
+    code: str
+    apartment: str
     area: str
-    data: str
+    date: str
+    status: str = "active"
 
 @dataclass(frozen=True)
-class Indisponivel:
+class Unavailable:
     """A área já tem reserva ativa nessa data. Não diz de quem."""
 
-class TemporariamenteIndisponivel(Exception):
+class DatabaseLockTimeoutError(AuroraDomainError):
     """O lock do banco não saiu dentro do busy_timeout."""
 
-def criar_reserva(apartamento: str, area: str, data: str) -> Reserva | Indisponivel: ...
-def cancelar_reserva(apartamento: str, area: str, data: str) -> bool: ...   # True se cancelou
-def area_livre(area: str, data: str) -> bool: ...                           # leitura, sem lock de escrita
-def listar_reservas(apartamento: str) -> list[Reserva]: ...                 # só ativas, ordem (date, code)
+# Métodos em CondominiumRepository / SqlAlchemyCondominiumRepository:
+def create_reservation(self, apartment: str, area: str, date: str) -> Reservation | Unavailable: ...
+def cancel_reservation(self, apartment: str, area: str, date: str) -> bool: ...  # True se cancelou
+def is_area_available(self, area: str, date: str) -> bool: ...                   # leitura, sem lock de escrita
+def list_active_reservations(self, apartment: str) -> list[Reservation]: ...     # só ativas, ordem (date, code)
 ```
 
 Regras do contrato:
 
-- `apartamento` sempre vem de `apartamento_da_sessao` ([FDD 01](01-isolamento-apartamento.md)) ou do caminho da rota de verificação. Nunca do modelo.
-- `Indisponivel` não carrega código, apartamento nem morador da reserva existente.
-- `area_livre` é só uma pré-checagem para não incomodar o morador; ela **não** garante nada.
+- `apartment` sempre vem de `get_session_apartment` ([FDD 01](01-isolamento-apartamento.md)) ou do caminho da rota de verificação. Nunca do modelo.
+- `Unavailable` não carrega código, apartamento nem morador da reserva existente.
+- `is_area_available` é só uma pré-checagem para não incomodar o morador; ela **não** garante nada.
 
 ### 5.3 Formato do código
 
@@ -181,11 +186,11 @@ Os códigos da semente (`RSV-1377`, `RSV-4821`, `RSV-2950`) entram em `issued_co
 
 ### 5.4 Resultado para o modelo
 
-| Retorno do repositório | Resultado da tool `reservar_area` |
+| Retorno do repositório | Resultado da tool `reserve_area` |
 | --- | --- |
-| `Reserva` | `{"status": "created", "code": "RSV-7KQ2MX", "area": "salao-de-festas", "date": "2030-05-11"}` |
-| `Indisponivel` | `{"status": "unavailable", "area": "salao-de-festas", "date": "2030-05-11", "message": "Data indisponível para esta área."}` |
-| `TemporariamenteIndisponivel` | `{"status": "temporary_error", "message": "Não consegui concluir agora. Tente de novo em instantes."}` |
+| `Reservation` | `{"status": "created", "code": "RSV-7KQ2MX", "area": "salao-de-festas", "date": "2030-05-11"}` |
+| `Unavailable` | `{"status": "unavailable", "area": "salao-de-festas", "date": "2030-05-11", "message": "Data indisponível para esta área."}` |
+| `DatabaseLockTimeoutError` | `{"status": "temporary_error", "message": "Não consegui concluir agora. Tente de novo em instantes."}` |
 
 ## 6. Configurações e opções
 

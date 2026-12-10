@@ -29,7 +29,7 @@ Se o spike mostrou que o modelo falso não funciona, A-03 a A-09 viram passos do
 ## Pré-condições
 
 - Ondas 0 a 3 passando.
-- Fixtures `s1_aprovado.json` e `s2_negado.json` em `tests/fixtures/eventos/`, gravadas com as tools reais (`uv run python tests/confirmation_flow.py`).
+- Fixtures `s1_approved.json` e `s2_denied.json` em `tests/fixtures/events/`, gravadas com as tools reais (`uv run python tests/confirmation_flow.py`).
 - Fixture `api(tmp_path)` com o modelo falso roteirizado para: reservar salão, reservar quadra, cancelar, autorizar visitante.
 
 ## Testes

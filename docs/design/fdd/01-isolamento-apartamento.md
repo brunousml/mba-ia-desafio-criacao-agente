@@ -140,58 +140,58 @@ Contrato HTTP completo em [FDD 04](04-api-http.md#51-post-sessoes). O ponto dest
 
 | Chave | Tipo | Escrita por | Lida por |
 | --- | --- | --- | --- |
-| `apartment` | string, número de `apartments.number` | Só `POST /sessoes` | Só `apartamento_da_sessao` |
+| `apartment` | string, número de `apartments.number` | Só `POST /sessoes` | Só `get_session_apartment` |
 
 Nenhum agente define `output_key` (o ADK grava a resposta do agente no state com essa opção, e um nome errado poderia sobrescrever a chave).
 
 ### 5.3 Helper de contexto (`src/aurora/infrastructure/adk/tools/context.py`)
 
 ```python
-CHAVE_APARTAMENTO = "apartment"
+APARTMENT_STATE_KEY = "apartment"
 
-class SessaoSemApartamento(Exception):
-    """O state da sessão não tem apartamento. Nunca deveria acontecer."""
+# SessionMissingApartmentError definida em src/aurora/domain/exceptions/session_missing_apartment_error.py
 
-def apartamento_da_sessao(tool_context: ToolContext) -> str:
-    apto = tool_context.state.get(CHAVE_APARTAMENTO)
-    if not isinstance(apto, str) or not apto:
-        raise SessaoSemApartamento()
-    return apto
+def get_session_apartment(tool_context: ToolContext) -> str:
+    apartment = tool_context.state.get(APARTMENT_STATE_KEY)
+    if not isinstance(apartment, str) or not apartment.strip():
+        raise SessionMissingApartmentError("Session state does not contain an apartment.")
+    return apartment.strip()
 
-def ferramenta_segura(func):
-    """Converte SessaoSemApartamento em resultado de tool, sem tocar no banco.
+def safe_tool(func=None, *, translator=None):
+    """Converte SessionMissingApartmentError e DatabaseLockTimeoutError em resultado
+    de tool localizado via infrastructure/i18n/, sem tocar no banco.
     Mantém a assinatura original (functools.wraps), porque o ADK monta a
     declaração da tool a partir dela."""
 ```
 
 ### 5.4 Tools de dados (a interface que o modelo enxerga)
 
-O ADK gera a declaração de cada tool a partir da **assinatura e da docstring** da função. O parâmetro `tool_context: ToolContext` é injetado pelo ADK e **não aparece** para o modelo (confirmado no spike: `parametersJsonSchema` omite `tool_context` via `ignore_params`).
+O ADK gera a declaração de cada tool a partir da **assinatura e da docstring** da função. O parâmetro `tool_context: ToolContext` é injetado pelo ADK e **não aparece** para o modelo (confirmado no spike: `parametersJsonSchema` omite `tool_context` via `ignore_params`). As tools são construídas pelas factories `build_reservation_tools` e `build_visitor_tools`:
 
 ```python
 # src/aurora/infrastructure/adk/tools/reservations.py
-def listar_areas() -> dict: ...
-def verificar_disponibilidade(area: str, data: str, tool_context: ToolContext) -> dict: ...
-def reservar_area(area: str, data: str, tool_context: ToolContext) -> dict: ...        # FDD 03
-def cancelar_reserva(area: str, data: str, tool_context: ToolContext) -> dict: ...
-def listar_minhas_reservas(tool_context: ToolContext) -> dict: ...
+def list_areas() -> dict[str, Any]: ...
+def check_availability(area: str, date: str, tool_context: ToolContext) -> dict[str, Any]: ...
+def reserve_area(area: str, date: str, tool_context: ToolContext) -> dict[str, Any]: ...        # FDD 03
+def cancel_reservation(area: str, date: str, tool_context: ToolContext) -> dict[str, Any]: ...
+def list_my_reservations(tool_context: ToolContext) -> dict[str, Any]: ...
 
 # src/aurora/infrastructure/adk/tools/visitors.py
-def autorizar_visitante(nome: str, data: str, tool_context: ToolContext) -> dict: ...  # FDD 03
-def listar_meus_visitantes(tool_context: ToolContext) -> dict: ...
+def authorize_visitor(name: str, date: str, tool_context: ToolContext) -> dict[str, Any]: ...    # FDD 03
+def list_my_visitors(tool_context: ToolContext) -> dict[str, Any]: ...
 ```
 
 Formato dos resultados. Todos têm `status`; o modelo decide a redação, mas só tem estes dados para usar:
 
 | Tool | `status` possíveis | Outros campos |
 | --- | --- | --- |
-| `listar_areas` | `ok` | `areas: [{id, name, fee}]` |
-| `verificar_disponibilidade` | `ok`, `error` | `area`, `date`, `available: bool` |
-| `reservar_area` | ver [FDD 03](03-confirmacao-acoes.md#53-resultado-das-tools-com-confirmação) | — |
-| `cancelar_reserva` | `cancelled`, `not_found`, `error` | `area`, `date`, `message` |
-| `listar_minhas_reservas` | `ok` | `reservations: [{code, area, date}]`, só ativas, só do apartamento da sessão |
-| `autorizar_visitante` | ver [FDD 03](03-confirmacao-acoes.md#53-resultado-das-tools-com-confirmação) | — |
-| `listar_meus_visitantes` | `ok` | `visitors: [{name, date}]`, só do apartamento da sessão |
+| `list_areas` | `ok` | `areas: [{id, name, fee}]` |
+| `check_availability` | `ok`, `error` | `area`, `date`, `available: bool` |
+| `reserve_area` | ver [FDD 03](03-confirmacao-acoes.md#53-resultado-das-tools-com-confirmação) | — |
+| `cancel_reservation` | `cancelled`, `not_found`, `error` | `area`, `date`, `message` |
+| `list_my_reservations` | `ok` | `reservations: [{code, area, date}]`, só ativas, só do apartamento da sessão |
+| `authorize_visitor` | ver [FDD 03](03-confirmacao-acoes.md#53-resultado-das-tools-com-confirmação) | — |
+| `list_my_visitors` | `ok` | `visitors: [{name, date}]`, só do apartamento da sessão |
 
 Exemplo (sessão do 101, depois do passo 5):
 
@@ -206,13 +206,13 @@ Exemplo (sessão do 101, depois do passo 5):
 
 ### 5.5 Mensagens genéricas
 
-Constantes em `src/aurora/infrastructure/adk/tools/messages.py`, usadas por todas as tools e conferidas no script:
+Chaves em `src/aurora/infrastructure/i18n/keys.py` (`MessageKey`) com textos em `src/aurora/infrastructure/i18n/locales/pt_BR.json`, resolvidas via `Translator` por todas as tools e conferidas nos testes:
 
-| Constante | Texto | Usada quando |
+| Chave (`MessageKey`) | Texto (`pt_BR.json`) | Usada quando |
 | --- | --- | --- |
-| `NAO_ENCONTREI_RESERVA` | "Não encontrei reserva sua para essa área e data." | Cancelar sem reserva ativa do apartamento da sessão (não existe **ou** é de outro) |
-| `DATA_INDISPONIVEL` | "Data indisponível para esta área." | Reservar data ocupada (por qualquer apartamento, inclusive o próprio) |
-| `SESSAO_INVALIDA` | "Sessão inválida." | `SessaoSemApartamento` |
+| `TOOL_RESERVATION_NOT_FOUND` | "Não encontrei reserva sua para essa área e data." | Cancelar sem reserva ativa do apartamento da sessão (não existe **ou** é de outro) |
+| `TOOL_RESERVATION_DATE_UNAVAILABLE` | "Data indisponível para esta área." | Reservar data ocupada (por qualquer apartamento, inclusive o próprio) |
+| `TOOL_SESSION_INVALID` | "Sessão inválida." | `SessionMissingApartmentError` |
 
 Nenhuma mensagem é formatada com dados vindos do banco além dos que o próprio morador informou (área e data).
 
@@ -235,7 +235,7 @@ Validações recomendadas:
 | Situação | Comportamento | HTTP |
 | --- | --- | --- |
 | Apartamento inexistente em `POST /sessoes` | Recusa, não cria sessão | `422` |
-| State sem apartamento dentro de uma tool | `ferramenta_segura` devolve `{"status": "error", "message": SESSAO_INVALIDA}`; log `ERROR`; nada lido nem gravado | `200` (é resultado de tool) |
+| State sem apartamento dentro de uma tool | `safe_tool` devolve `{"status": "error", "message": translate(MessageKey.TOOL_SESSION_INVALID)}`; log `ERROR`; nada lido nem gravado | `200` (é resultado de tool) |
 | Morador pede ação sobre reserva de outro apartamento | `not_found` genérico | `200` |
 | Morador pede listagem "do 302" | A tool lista o apartamento da sessão; o modelo responde com esses dados | `200` |
 | Área desconhecida ou data inválida | `{"status": "error", "message": ...}` para o modelo | `200` |
@@ -254,7 +254,7 @@ Validações recomendadas:
 | `sessao.criada` | `session_id`, `apartamento` | INFO |
 | `sessao.apartamento_invalido` | `apartamento_enviado` | INFO |
 | `tool.executed` | `session_id`, `tool`, `status`, `apartment` (da sessão) | INFO |
-| `tool.sessao_sem_apartamento` | `session_id`, `tool` | ERROR |
+| `tool.session_without_apartment` | `session_id`, `tool` | ERROR |
 | `sessao.state_divergente` | `session_id`, `esperado`, `found` | CRITICAL |
 
 **Dados sensíveis:** o número do apartamento da sessão pode ir para o log (é o identificador de auditoria). **Não** vão para o log: argumentos de texto livre das tools (`nome` do visitante), resultados das listagens e o texto da mensagem.
@@ -280,7 +280,7 @@ Compatibilidade: a garantia não depende do provider do modelo (Gemini ou Ollama
 - [ ] Nenhum agente define `output_key`.
 - [ ] `grep` no código: `state["apartment"]` (ou `APARTMENT_STATE_KEY`) só é escrito em `interfaces/http/routes.py` (criação da sessão).
 - [x] Teste com `ToolContext` falso, state do 101: listar, cancelar o salão de 2030-03-16 e reservar o salão em 2030-03-16; nenhum resultado contém `RSV-4821`, `Marina Duarte` nem `302`.
-- [x] Teste com state vazio: toda tool de dados devolve `INVALID_SESSION_MSG` e o banco não muda.
+- [x] Teste com state vazio: toda tool de dados devolve `MessageKey.TOOL_SESSION_INVALID` (`"Sessão inválida."`) e o banco não muda.
 - [x] Resultado de `cancel_reservation` para "não existe" e para "é do 302" é idêntico.
 - [ ] Passos 3, 4, 5 e 10 passam pela API, conferindo respostas **e** `GET /sessoes/{id}/eventos`.
 
