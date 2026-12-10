@@ -11,6 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Worktrees:** always use a dedicated `git worktree` (with its own branch) created under `.worktrees/<name>` at the project root, following the `git-worktrees` skill (`.agents/skills/git-worktrees/SKILL.md`). Scripts, searches, and tests run from the root must always ignore `.worktrees/`.
 - **Local tests and validations with subagents:** before sending code for review or opening a PR, run local validations via `./scripts/ci/all.sh` (or the per-layer scripts in `scripts/ci/`) using dedicated subagents.
 - **Code review with a subagent:** after local validations pass, run a code review with an independent subagent before wrapping up or advancing.
+- **Commits:** always use semantic commits (Conventional Commits) written in English.
 
 ## Current State (check with `git log` before assuming)
 

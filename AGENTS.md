@@ -163,6 +163,7 @@ var/                           # SQLite databases for uv run mode (excluded from
 - **Manual tests always with `.http`:** every new scenario delivers `.http` sequences and an idempotent `seed`, as specified in `docs/design/tests/testes.md` (Manual testing section).
 - **Mandatory code review with a subagent:** upon completing any development task or wave — always after local validations pass — run a code review with an independent subagent before finishing or moving to the next stage.
 - **Use of Git worktrees:** always use a dedicated `git worktree` (with its own branch) while developing each wave or deliverable, keeping the base branch clean. Every worktree **must be created under `.worktrees/<name>` inside the project** (follow the `git-worktrees` skill in `.agents/skills/git-worktrees/SKILL.md`). The current directory, `pytest`, the Docker build, and any script/check run from the root must ignore `.worktrees/`.
+- **Commits:** always use semantic commits (Conventional Commits, e.g., `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `ci:`) written in English (EN).
 - **Language:**
   - **Communication and documentation:** in Portuguese (PT-BR).
   - **Code, tools, skills, and internal contracts:** always in standard English (EN) — modules, files, classes, functions, tools, skills (`.agents/skills/`), internal contracts, variables, types, tests, comments, docstrings, and internal logs. This also applies to the **database**: tables, columns, indexes, constraints, and stored values (such as `status`).
