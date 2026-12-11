@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import sys
 import time
 from typing import Any
 from weakref import WeakValueDictionary
 
-import httpx
 from google.adk.events import Event
-from google.genai import errors as genai_errors
 from google.genai import types
 
 from aurora.domain.entities import ConversationTurn, PendingConfirmation
@@ -22,68 +19,25 @@ from aurora.domain.exceptions import (
     SessionNotFoundError,
 )
 from aurora.domain.ports import CondominiumRepository
-from aurora.infrastructure.adk.runtime import AuroraRuntime
-from aurora.interfaces.http.confirmations import (
+from aurora.infrastructure.adk.confirmations import (
     ADK_CONFIRMATION_TOOL_NAME,
+    ConfirmationAction,
     build_confirmation_response,
     extract_confirmation_state,
     pending_confirmations,
     verify_resumption,
 )
+from aurora.infrastructure.adk.error_classifier import (
+    extract_error_status_code,
+    is_model_unavailable_error,
+)
+from aurora.infrastructure.adk.event_extractor import count_model_calls, extract_reply_text
+from aurora.infrastructure.adk.runtime import AuroraRuntime
+from aurora.infrastructure.adk.tools.session_context import APARTMENT_STATE_KEY
 
 logger = logging.getLogger(__name__)
 
 RESIDENT_USER_ID = "resident"
-
-
-def _is_model_unavailable_error(exc: BaseException) -> bool:
-    """Return True for transient LLM/provider transport errors that map to HTTP 503."""
-    if isinstance(
-        exc,
-        (
-            genai_errors.APIError,
-            httpx.TimeoutException,
-            httpx.ConnectError,
-            TimeoutError,
-        ),
-    ):
-        return True
-    litellm_mod = sys.modules.get("litellm")
-    if litellm_mod is not None:
-        litellm_exc = getattr(getattr(litellm_mod, "exceptions", None), "APIError", None)
-        if isinstance(litellm_exc, type) and isinstance(exc, litellm_exc):
-            return True
-    return False
-
-
-def _extract_error_status_code(exc: BaseException) -> str:
-    code = getattr(exc, "code", None)
-    if code is None:
-        code = getattr(exc, "status_code", None)
-    return str(code) if code is not None else "-"
-
-
-def _extract_reply_text(events: list[Event]) -> str:
-    """Collect non-thought text parts from final agent response events."""
-    texts: list[str] = []
-    for event in events:
-        if not event.is_final_response():
-            continue
-        if event.author == "user" or event.content is None or not event.content.parts:
-            continue
-        for part in event.content.parts:
-            if part.text and not part.thought:
-                texts.append(part.text)
-    return "\n".join(texts)
-
-
-def _count_model_calls(events: list[Event]) -> int:
-    """Count model-authored turns in a list of newly produced ADK events."""
-    return sum(
-        1
-        for event in events
-        if event.content is not None and event.content.role == "model" and event.author != "user"
-    )
 
 
 class AdkConversationGateway:
@@ -110,7 +64,7 @@ class AdkConversationGateway:
         session = await self._runtime.session_service.create_session(
             app_name=self._runtime.app.name,
             user_id=RESIDENT_USER_ID,
-            state={"apartment": apartment},
+            state={APARTMENT_STATE_KEY: apartment},
         )
         return session.id
 
@@ -141,7 +95,7 @@ class AdkConversationGateway:
             )
             self._log_new_pending_confirmations(session_id, new_events, pendings)
             return ConversationTurn(
-                reply=_extract_reply_text(new_events),
+                reply=extract_reply_text(new_events),
                 pending_confirmations=tuple(pendings),
             )
 
@@ -170,8 +124,10 @@ class AdkConversationGateway:
             )
             target = next((item for item in current_pendings if item.id == confirmation_id), None)
             if target is None:
-                reason: ConfirmationRejectionReason = (
-                    "already_answered" if confirmation_id in answered_ids else "unknown"
+                reason = (
+                    ConfirmationRejectionReason.ALREADY_ANSWERED
+                    if confirmation_id in answered_ids
+                    else ConfirmationRejectionReason.UNKNOWN
                 )
                 logger.info(
                     "confirmation.rejected session_id=%s confirmation_id=%s reason=%s",
@@ -211,7 +167,7 @@ class AdkConversationGateway:
                 duration_ms,
             )
             return ConversationTurn(
-                reply=_extract_reply_text(new_events),
+                reply=extract_reply_text(new_events),
                 pending_confirmations=tuple(updated_pendings),
             )
 
@@ -240,13 +196,13 @@ class AdkConversationGateway:
             ):
                 new_events.append(event)
         except Exception as exc:
-            if not _is_model_unavailable_error(exc):
+            if not is_model_unavailable_error(exc):
                 raise
             logger.warning(
                 "model.unavailable session_id=%s error=%s status_code=%s",
                 session_id,
                 type(exc).__name__,
-                _extract_error_status_code(exc),
+                extract_error_status_code(exc),
             )
             raise ModelUnavailableError("Model is temporarily unavailable.") from exc
 
@@ -258,7 +214,7 @@ class AdkConversationGateway:
             session_id,
             invocation_id,
             len(new_events),
-            _count_model_calls(new_events),
+            count_model_calls(new_events),
             duration_ms,
         )
         return new_events
@@ -278,7 +234,7 @@ class AdkConversationGateway:
         for pending in pendings:
             if pending.id not in new_ids:
                 continue
-            if pending.action == "reservar_area":
+            if pending.action == ConfirmationAction.RESERVE_AREA:
                 logger.info(
                     "confirmation.requested session_id=%s confirmation_id=%s action=%s "
                     "area=%s date=%s",

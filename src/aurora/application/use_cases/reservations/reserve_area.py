@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from aurora.application.use_cases.reservations.reserve_area_outcome import ReserveAreaOutcome
+from aurora.application.use_cases.reservations.reserve_area_status import ReserveAreaStatus
 from aurora.domain.entities.unavailable import Unavailable
 from aurora.domain.ports.condominium_repository import CondominiumRepository
 from aurora.domain.validators.area import normalize_area
@@ -38,25 +39,29 @@ class ReserveArea:
         """Create the reservation. A paid area is never written without confirmed=True (G1)."""
         area = normalize_area(raw_area, self._repository.list_areas())
         if area is None:
-            return ReserveAreaOutcome(status="invalid_area")
+            return ReserveAreaOutcome(status=ReserveAreaStatus.INVALID_AREA)
 
         valid_date = validate_iso_date(raw_date)
         if valid_date is None:
-            return ReserveAreaOutcome(status="invalid_date", area=area)
+            return ReserveAreaOutcome(status=ReserveAreaStatus.INVALID_DATE, area=area)
 
         if area.fee > 0 and not confirmed:
             if self._repository.is_area_available(area.id, valid_date):
-                status = "confirmation_required"
+                status = ReserveAreaStatus.CONFIRMATION_REQUIRED
             else:
-                status = "unavailable"
+                status = ReserveAreaStatus.UNAVAILABLE
             return ReserveAreaOutcome(status=status, area=area, date=valid_date)
 
         result = self._repository.create_reservation(apartment, area.id, valid_date)
         if isinstance(result, Unavailable):
-            return ReserveAreaOutcome(status="unavailable", area=area, date=valid_date)
+            return ReserveAreaOutcome(
+                status=ReserveAreaStatus.UNAVAILABLE,
+                area=area,
+                date=valid_date,
+            )
 
         return ReserveAreaOutcome(
-            status="created",
+            status=ReserveAreaStatus.CREATED,
             area=area,
             date=valid_date,
             reservation=result,

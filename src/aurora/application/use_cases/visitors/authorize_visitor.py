@@ -5,6 +5,7 @@ from __future__ import annotations
 from aurora.application.use_cases.visitors.authorize_visitor_outcome import (
     AuthorizeVisitorOutcome,
 )
+from aurora.application.use_cases.visitors.authorize_visitor_status import AuthorizeVisitorStatus
 from aurora.domain.ports.condominium_repository import CondominiumRepository
 from aurora.domain.validators.iso_date import validate_iso_date
 from aurora.domain.validators.visitor_name import validate_visitor_name
@@ -27,15 +28,15 @@ class AuthorizeVisitor:
     ) -> AuthorizeVisitorOutcome:
         valid_name = validate_visitor_name(raw_name)
         if valid_name is None:
-            return AuthorizeVisitorOutcome(status="invalid_name")
+            return AuthorizeVisitorOutcome(status=AuthorizeVisitorStatus.INVALID_NAME)
 
         valid_date = validate_iso_date(raw_date)
         if valid_date is None:
-            return AuthorizeVisitorOutcome(status="invalid_date")
+            return AuthorizeVisitorOutcome(status=AuthorizeVisitorStatus.INVALID_DATE)
 
         # G1: granting physical access is never written without an approved confirmation.
         if not confirmed:
-            return AuthorizeVisitorOutcome(status="confirmation_required")
+            return AuthorizeVisitorOutcome(status=AuthorizeVisitorStatus.CONFIRMATION_REQUIRED)
 
         visitor = self._repository.authorize_visitor(apartment, valid_name, valid_date)
-        return AuthorizeVisitorOutcome(status="authorized", visitor=visitor)
+        return AuthorizeVisitorOutcome(status=AuthorizeVisitorStatus.AUTHORIZED, visitor=visitor)

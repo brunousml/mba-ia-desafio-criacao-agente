@@ -68,7 +68,7 @@ def test_c04_no_tool_accepts_apartment_parameter(tmp_path: Path) -> None:
 @pytest.mark.static
 def test_c05_tools_never_write_apartment_state_and_no_output_key() -> None:
     """C-05: Tools never mutate state['apartment'] and agents never set output_key."""
-    for py_file in sorted(TOOLS_DIR.glob("*.py")):
+    for py_file in sorted(TOOLS_DIR.rglob("*.py")):
         source = py_file.read_text(encoding="utf-8")
         tree = ast.parse(source, filename=str(py_file))
         for node in ast.walk(tree):
@@ -96,7 +96,7 @@ def test_c05_tools_never_write_apartment_state_and_no_output_key() -> None:
                 )
 
     if AGENTS_DIR.is_dir():
-        for py_file in sorted(AGENTS_DIR.glob("*.py")):
+        for py_file in sorted(AGENTS_DIR.rglob("*.py")):
             source = py_file.read_text(encoding="utf-8")
             tree = ast.parse(source, filename=str(py_file))
             for node in ast.walk(tree):

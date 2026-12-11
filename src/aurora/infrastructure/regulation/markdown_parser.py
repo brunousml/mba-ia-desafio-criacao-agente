@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from aurora.domain.entities import Article, Chapter, RegulationIndex
-from aurora.infrastructure.persistence.seed_loader import resolve_data_dir
+from aurora.infrastructure.data_dir import resolve_data_dir
 
 _CHAPTER_RE = re.compile(r"^##\s+Cap[ií]tulo\s+([IVXLCDM]+)\s*:\s*(.+?)\s*$")
 _ARTICLE_RE = re.compile(r"^\*\*Art\.\s*(\d+)[º.]\*\*")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from aurora.application.use_cases.reservations.availability_error_code import AvailabilityErrorCode
 from aurora.domain.entities.area import Area
 
 
@@ -14,4 +15,4 @@ class AvailabilityOutcome:
     area: Area | None
     date: str | None
     available: bool | None
-    error_code: str | None = None
+    error_code: AvailabilityErrorCode | None = None

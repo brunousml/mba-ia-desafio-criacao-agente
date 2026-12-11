@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from aurora.domain.entities.reservation_status import ReservationStatus
+
 
 @dataclass(frozen=True)
 class Reservation:
@@ -13,4 +15,4 @@ class Reservation:
     apartment: str
     area: str
     date: str
-    status: str = "active"
+    status: str = ReservationStatus.ACTIVE

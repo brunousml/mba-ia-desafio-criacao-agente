@@ -1,9 +1,9 @@
 # Validação manual da Onda 4 — API de conversa (Passos 1 a 12).
 # Antes: ./docs/design/tests/manual/manual.sh [--docker] seed onda-4
 # Com a API no ar (./docs/design/tests/manual/manual.sh [--docker] serve), rode as requisições em ordem.
-# Ajuste @host para http://localhost:18000 quando rodar via Docker Compose (porta padrão do compose).
+# Ajuste @host para http://localhost:8000 quando rodar localmente fora do Docker Compose (`uv run aurora-api`).
 
-@host = http://localhost:8000
+@host = http://localhost:18000
 
 ### 1. Saúde da API
 GET {{host}}/saude

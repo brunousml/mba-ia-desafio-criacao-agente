@@ -383,6 +383,7 @@ def test_agents_package_lazy_root_agent_export(
 ) -> None:
     """Lazy `root_agent` export works for `adk web` and rejects unknown attributes."""
     import aurora.infrastructure.adk.agents as agents_pkg
+    import aurora.infrastructure.adk.agents.default_root_agent as default_root_agent_mod
     from aurora.infrastructure.config import Config
 
     with pytest.raises(AttributeError):
@@ -414,7 +415,7 @@ def test_agents_package_lazy_root_agent_export(
         "aurora.infrastructure.persistence.repository.SqlAlchemyCondominiumRepository",
         _tracking_repo,
     )
-    monkeypatch.setattr(agents_pkg, "_cached_root_agent", None)
+    monkeypatch.setattr(default_root_agent_mod, "_cached_root_agent", None)
 
     try:
         loaded = agents_pkg.root_agent
@@ -422,7 +423,7 @@ def test_agents_package_lazy_root_agent_export(
         assert loaded.name == ROOT_AGENT_NAME
         assert agents_pkg.root_agent is loaded
     finally:
-        monkeypatch.setattr(agents_pkg, "_cached_root_agent", None)
+        monkeypatch.setattr(default_root_agent_mod, "_cached_root_agent", None)
         for repo in created_repos:
             repo.dispose()
 

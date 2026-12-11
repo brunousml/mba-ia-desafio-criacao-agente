@@ -4,20 +4,29 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 from aurora.infrastructure.i18n.loader import DEFAULT_LOCALE, SUPPORTED_LOCALES
 
-VALID_PROVIDERS = frozenset({"gemini", "ollama"})
+
+class LlmProvider(StrEnum):
+    """Supported LLM backend providers."""
+
+    GEMINI = "gemini"
+    OLLAMA = "ollama"
+
+
+VALID_PROVIDERS: frozenset[str] = frozenset(provider.value for provider in LlmProvider)
 
 
 @dataclass(frozen=True)
 class Config:
     """Immutable application configuration."""
 
-    llm_provider: str = "gemini"
+    llm_provider: str = LlmProvider.GEMINI
     google_api_key: str = ""
     gemini_model: str = "gemini-3.1-flash-lite-preview"
     ollama_model: str = "qwen3.8:27b-mlx"
@@ -37,7 +46,7 @@ def load_config(*, dotenv_path: str | Path | None = None) -> Config:
     """Load and validate configuration from environment variables (after load_dotenv)."""
     load_dotenv(dotenv_path=dotenv_path)
 
-    llm_provider = _env("LLM_PROVIDER", "gemini").lower()
+    llm_provider = _env("LLM_PROVIDER", LlmProvider.GEMINI).lower()
     google_api_key = _env("GOOGLE_API_KEY", "")
     gemini_model = _env("GEMINI_MODEL", "gemini-3.1-flash-lite-preview")
     ollama_model = _env("OLLAMA_MODEL", "qwen3.8:27b-mlx")
@@ -58,9 +67,10 @@ def load_config(*, dotenv_path: str | Path | None = None) -> Config:
             f"Accepted values: {sorted(SUPPORTED_LOCALES)}."
         )
 
-    if llm_provider == "gemini" and not google_api_key:
+    if llm_provider == LlmProvider.GEMINI and not google_api_key:
         raise ValueError(
-            "GOOGLE_API_KEY is required when LLM_PROVIDER='gemini'. Set it in the .env file."
+            f"GOOGLE_API_KEY is required when LLM_PROVIDER='{LlmProvider.GEMINI}'. "
+            "Set it in the .env file."
         )
 
     return Config(

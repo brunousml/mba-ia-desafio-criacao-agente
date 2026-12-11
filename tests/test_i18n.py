@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from aurora.domain.exceptions import DatabaseLockTimeoutError, SessionMissingApartmentError
-from aurora.infrastructure.adk.tools.context import safe_tool
+from aurora.infrastructure.adk.tools.safe_tool import safe_tool
 from aurora.infrastructure.i18n import (
     DEFAULT_LOCALE,
     SUPPORTED_LOCALES,
