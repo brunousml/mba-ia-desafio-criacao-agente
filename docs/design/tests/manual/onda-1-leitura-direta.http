@@ -2,7 +2,7 @@
 # Antes: ./docs/design/tests/manual/manual.sh [--docker] seed leitura-direta
 # Com a API no ar (manual.sh [--docker] serve), rode o arquivo inteiro. Só leitura: pode repetir.
 
-@host = http://localhost:18000
+@host = http://localhost:8000
 
 ### Reserva gravada direto no banco
 GET {{host}}/apartamentos/102/reservas
