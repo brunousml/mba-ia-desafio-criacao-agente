@@ -1,6 +1,6 @@
 # 09 — Validação (fluxo do avaliador) e README de entrega
 
-> **Status:** Ondas 1 a 4 (passos 1 a 14) — ✅ concluídas · Onda 5 (passo 15 e README) — ⏳ pendente.
+> **Status:** Ondas 1 a 5 (passos 1 a 15 e README final) — ✅ concluídas.
 
 | | |
 | --- | --- |
@@ -65,11 +65,11 @@ Fluxos que dependem do modelo pedir algo antes (por exemplo, o assistente pergun
 
 | Garantia | Onde | Por que não depende do modelo |
 | --- | --- | --- |
-| 1 | `infrastructure/adk/tools/reservations.py:reserve_area`, `interfaces/http/confirmations.py` | Só a rota de confirmações monta a resposta ao ADK, depois de checar o `id` |
-| 2 | `infrastructure/adk/tools/context.py:get_session_apartment` | Nenhuma tool recebe apartamento; o state é escrito só na criação |
-| 3 | `infrastructure/adk/runtime.py`, `application/use_cases/restore_data/` | Sessões e dados em SQLite; a subida não recarrega dados |
-| 4 | `infrastructure/regulation/bm25_search.py`, `infrastructure/adk/agents/root.py` | A busca escolhe um capítulo antes dos artigos; o principal não tem o texto |
-| 5 | `infrastructure/persistence/models.py:ux_active_reservation`, `infrastructure/persistence/repository.py:create_reservation` | O banco recusa a 2ª reserva ativa no instante da gravação |
+| 1 | `infrastructure/adk/tools/reservations/reserve_area_tool.py:build_reserve_area_tool`, `infrastructure/adk/confirmations/response_builder.py:build_confirmation_response` | Só a rota de confirmações monta a resposta ao ADK, depois de checar o `id` |
+| 2 | `infrastructure/adk/tools/session_context.py:get_session_apartment`, `infrastructure/adk/conversation_gateway.py:AdkConversationGateway.create_session` | Nenhuma tool recebe apartamento; o state é escrito só na criação |
+| 3 | `infrastructure/adk/session_service.py:create_session_service`, `application/use_cases/restore_data/restore_condominium_data.py:RestoreCondominiumData` | Sessões e dados em SQLite WAL; a subida não recarrega dados |
+| 4 | `infrastructure/regulation/bm25_search.py:Bm25RegulationRepository`, `infrastructure/adk/agents/root.py:build_root_agent` | A busca escolhe um capítulo antes dos artigos; o principal não tem o texto |
+| 5 | `infrastructure/persistence/models/reservation_model.py:ReservationModel` (`ux_active_reservation`), `infrastructure/persistence/repositories/reservation_store.py:ReservationStore.create_reservation` | O banco recusa a 2ª reserva ativa no instante da gravação |
 
 (Tabela final preenchida com os caminhos reais na Onda 5.)
 

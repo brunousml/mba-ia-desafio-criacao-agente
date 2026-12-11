@@ -4,7 +4,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 IMG=aurora-api:local
-API_PORT="${AURORA_API_PORT:-18000}"
+API_PORT="${AURORA_API_PORT:-8000}"
 BASE_URL="http://127.0.0.1:${API_PORT}"
 failures=0
 ok()   { echo "  ok   $1"; }

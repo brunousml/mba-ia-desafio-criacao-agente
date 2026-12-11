@@ -37,7 +37,7 @@ Caminho curto: um terminal com `./docs/design/tests/manual/manual.sh serve`, out
 Para executar contra o **container do Docker Compose** (volume `aurora-var`, sem precisar de `uv` local): passe `--docker` (ou `export MANUAL_MODE=docker`):
 
 ```bash
-# Terminal 1: constrói a imagem atual e sobe a API em http://localhost:18000 (ou AURORA_API_PORT)
+# Terminal 1: constrói a imagem atual e sobe a API em http://localhost:8000 (ou AURORA_API_PORT)
 ./docs/design/tests/manual/manual.sh --docker serve
 
 # Terminal 2: prepara o cenário no volume do container e/ou chama tools isoladas

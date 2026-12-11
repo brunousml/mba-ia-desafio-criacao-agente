@@ -10,7 +10,7 @@ services:
       CONDOMINIUM_DB: /app/var/condominium.db
       SESSIONS_DB: /app/var/sessions.db
     ports:
-      - "127.0.0.1:${AURORA_API_PORT:-18000}:8000"     # only the local host can reach the API
+      - "127.0.0.1:${AURORA_API_PORT:-8000}:8000"     # only the local host can reach the API
     volumes:
       - aurora-var:/app/var       # named volume, never a bind mount of ./var (WAL)
     extra_hosts:

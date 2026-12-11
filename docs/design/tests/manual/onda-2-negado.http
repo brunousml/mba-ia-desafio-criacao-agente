@@ -2,7 +2,7 @@
 # Antes: ./docs/design/tests/manual/manual.sh [--docker] seed onda-2-negado
 # Com a API no ar (manual.sh [--docker] serve), rode o arquivo inteiro. Só leitura: pode repetir.
 
-@host = http://localhost:18000
+@host = http://localhost:8000
 
 ### Reserva do 302 intacta
 GET {{host}}/apartamentos/302/reservas

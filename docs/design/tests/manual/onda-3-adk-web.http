@@ -6,7 +6,7 @@
 # Se você subiu o `adk web` na porta padrão 8000, altere @adk abaixo para http://localhost:8000.
 
 @adk = http://localhost:18001
-@api = http://localhost:18000
+@api = http://localhost:8000
 @app = agents
 @user = morador
 @session = sessao-101

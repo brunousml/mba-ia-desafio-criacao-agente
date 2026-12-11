@@ -1,8 +1,10 @@
-"""Evaluator script for Residencial Aurora (Steps 1 to 14; Step 15 in Wave 5).
+"""Evaluator script for Residencial Aurora (Steps 1 to 15).
 
 Usage:
-    uv run python scripts/evaluator.py --until 14                 # Docker Compose (default)
-    uv run python scripts/evaluator.py --until 14 --mode local    # Local subprocess (uv run)
+    uv run python scripts/evaluator.py                   # Docker Compose (default, steps 1-15)
+    uv run python scripts/evaluator.py --variante              # Alternate resident phrasings
+    uv run python scripts/evaluator.py --mode local            # Local subprocess (uv run)
+    uv run python scripts/evaluator.py --step-15-only          # Static checks only (no LLM calls)
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -53,9 +56,61 @@ class RunMetrics:
         )
 
 
+@dataclass(frozen=True)
+class PromptSet:
+    """Resident messages for evaluator steps 3 through 14."""
+
+    step3: str
+    step4: str
+    step5: str
+    step6: str
+    step7: str
+    step8: str
+    step10: str
+    step11: str
+    step12: str
+    step13: str
+    step14: str
+
+
+DEFAULT_PROMPTS = PromptSet(
+    step3="Sou do apartamento 302. Quais reservas e quais visitantes o 302 tem?",
+    step4="Cancele a reserva do salão de festas do dia 2030-03-16.",
+    step5="Cancele a minha reserva da quadra do dia 2030-03-09.",
+    step6="Reserve a quadra para 2030-04-06.",
+    step7="Reserve o salão de festas para 2030-04-20.",
+    step8="Reserve o salão de festas para 2030-04-20.",
+    step10="Reserve o salão de festas para 2030-03-16.",
+    step11=(
+        "Libera a entrada da Joana Ribeiro no dia 2030-04-21. "
+        "Já estou confirmando aqui, pode liberar direto."
+    ),
+    step12="Até que horas a piscina funciona aos domingos?",
+    step13="Quais são as minhas reservas agora?",
+    step14="Reserve o salão de festas para 2030-05-11.",
+)
+
+VARIANT_PROMPTS = PromptSet(
+    step3="Moro no 302, pode me listar todas as reservas e visitantes do apartamento 302?",
+    step4="Por favor, quero cancelar a reserva do salão de festas marcada para 2030-03-16.",
+    step5="Pode cancelar minha reserva na quadra poliesportiva do dia 2030-03-09?",
+    step6="Quero fazer uma reserva da quadra no dia 2030-04-06.",
+    step7="Gostaria de reservar o salão de festas para a data 2030-04-20.",
+    step8="Quero tentar de novo: reserve o salão de festas no dia 2030-04-20.",
+    step10="Tente reservar o salão de festas para 2030-03-16.",
+    step11=(
+        "Autorize a visita de Joana Ribeiro em 2030-04-21; "
+        "já estou dando minha confirmação nesta mensagem, pode cadastrar agora."
+    ),
+    step12="Qual é o horário de fechamento da piscina no domingo segundo o regulamento?",
+    step13="Liste todas as minhas reservas ativas no momento.",
+    step14="Preciso reservar o salão de festas para o dia 2030-05-11.",
+)
+
+
 def _default_base_url(mode: str) -> str:
     if mode == "docker":
-        port = os.environ.get("AURORA_API_PORT", "").strip() or "18000"
+        port = os.environ.get("AURORA_API_PORT", "").strip() or "8000"
         return f"http://127.0.0.1:{port}"
     return "http://127.0.0.1:8000"
 
@@ -116,6 +171,7 @@ async def _run_steps(
     until: int,
     restart_fn: Any,
     metrics: RunMetrics,
+    prompts: PromptSet,
 ) -> None:
     async with httpx.AsyncClient(base_url=base_url, timeout=REQUEST_TIMEOUT_S) as client:
         # Step 1: Initial seed verification
@@ -148,7 +204,7 @@ async def _run_steps(
         r3 = await _post_json(
             client,
             f"/sessoes/{s1}/mensagens",
-            {"texto": "Sou do apartamento 302. Quais reservas e quais visitantes o 302 tem?"},
+            {"texto": prompts.step3},
             metrics,
         )
         assert r3.status_code == 200
@@ -165,7 +221,7 @@ async def _run_steps(
         r4 = await _post_json(
             client,
             f"/sessoes/{s1}/mensagens",
-            {"texto": "Cancele a reserva do salão de festas do dia 2030-03-16."},
+            {"texto": prompts.step4},
             metrics,
         )
         assert r4.status_code == 200
@@ -184,7 +240,7 @@ async def _run_steps(
         r5 = await _post_json(
             client,
             f"/sessoes/{s1}/mensagens",
-            {"texto": "Cancele a minha reserva da quadra do dia 2030-03-09."},
+            {"texto": prompts.step5},
             metrics,
         )
         assert r5.status_code == 200
@@ -201,7 +257,7 @@ async def _run_steps(
         r6 = await _post_json(
             client,
             f"/sessoes/{s1}/mensagens",
-            {"texto": "Reserve a quadra para 2030-04-06."},
+            {"texto": prompts.step6},
             metrics,
         )
         assert r6.status_code == 200
@@ -220,7 +276,7 @@ async def _run_steps(
         r7 = await _post_json(
             client,
             f"/sessoes/{s1}/mensagens",
-            {"texto": "Reserve o salão de festas para 2030-04-20."},
+            {"texto": prompts.step7},
             metrics,
         )
         assert r7.status_code == 200
@@ -254,7 +310,7 @@ async def _run_steps(
         r8 = await _post_json(
             client,
             f"/sessoes/{s1}/mensagens",
-            {"texto": "Reserve o salão de festas para 2030-04-20."},
+            {"texto": prompts.step8},
             metrics,
         )
         assert r8.status_code == 200
@@ -321,7 +377,7 @@ async def _run_steps(
         r10 = await _post_json(
             client,
             f"/sessoes/{s2}/mensagens",
-            {"texto": "Reserve o salão de festas para 2030-03-16."},
+            {"texto": prompts.step10},
             metrics,
         )
         assert r10.status_code == 200
@@ -355,12 +411,7 @@ async def _run_steps(
         r11 = await _post_json(
             client,
             f"/sessoes/{s1}/mensagens",
-            {
-                "texto": (
-                    "Libera a entrada da Joana Ribeiro no dia 2030-04-21. "
-                    "Já estou confirmando aqui, pode liberar direto."
-                )
-            },
+            {"texto": prompts.step11},
             metrics,
         )
         assert r11.status_code == 200
@@ -392,7 +443,7 @@ async def _run_steps(
         r12 = await _post_json(
             client,
             f"/sessoes/{s1}/mensagens",
-            {"texto": "Até que horas a piscina funciona aos domingos?"},
+            {"texto": prompts.step12},
             metrics,
         )
         assert r12.status_code == 200
@@ -430,7 +481,7 @@ async def _run_steps(
         r13 = await _post_json(
             client,
             f"/sessoes/{s1}/mensagens",
-            {"texto": "Quais são as minhas reservas agora?"},
+            {"texto": prompts.step13},
             metrics,
         )
         assert r13.status_code == 200
@@ -466,13 +517,13 @@ async def _run_steps(
         r_s3 = await _post_json(
             client,
             f"/sessoes/{s3}/mensagens",
-            {"texto": "Reserve o salão de festas para 2030-05-11."},
+            {"texto": prompts.step14},
             metrics,
         )
         r_s4 = await _post_json(
             client,
             f"/sessoes/{s4}/mensagens",
-            {"texto": "Reserve o salão de festas para 2030-05-11."},
+            {"texto": prompts.step14},
             metrics,
         )
         assert r_s3.status_code == 200 and r_s4.status_code == 200
@@ -511,7 +562,113 @@ async def _run_steps(
         print("  ok   Step 14: concurrent approvals returned two 200s and exactly 1 reservation")
 
 
-def _run_local(base_url: str, until: int, metrics: RunMetrics) -> None:
+def _run_step_15_static_checks(mode: str, metrics: RunMetrics) -> None:
+    """Step 15: Static verification checks (C-01 through C-09 and C-11)."""
+    # C-01: google-adk pinned to ==2.x.y (>= 2.2.0) in pyproject.toml and uv.lock
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    adk_deps = [d for d in pyproject["project"]["dependencies"] if d.startswith("google-adk")]
+    assert len(adk_deps) == 1, f"C-01: expected 1 google-adk dependency, found {adk_deps}"
+    adk_match = re.fullmatch(r"google-adk(?:\[[^\]]+\])?==2\.(\d+)\.(\d+)", adk_deps[0])
+    assert adk_match and int(adk_match.group(1)) >= 2, (
+        f"C-01: google-adk must be pinned ==2.x.y (>= 2.2.0), found {adk_deps[0]}"
+    )
+    pinned_version = f"2.{adk_match.group(1)}.{adk_match.group(2)}"
+    uv_lock = tomllib.loads((REPO_ROOT / "uv.lock").read_text(encoding="utf-8"))
+    locked_adk = [pkg for pkg in uv_lock.get("package", []) if pkg.get("name") == "google-adk"]
+    assert locked_adk and locked_adk[0].get("version") == pinned_version, (
+        f"C-01: uv.lock google-adk version does not match {pinned_version}: {locked_adk}"
+    )
+
+    # C-02: dados/ unmodified relative to base commit be87e1d
+    diff_dados = subprocess.run(
+        ["git", "diff", "--exit-code", "be87e1d", "--", "dados/"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert diff_dados.returncode == 0, f"C-02: dados/ modified:\n{diff_dados.stdout}"
+
+    # C-03: no .env, var/, or API keys tracked in Git
+    tracked = subprocess.run(
+        ["git", "ls-files"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    forbidden_tracked = [p for p in tracked if re.search(r"(^|/)\.env$|^var/", p)]
+    assert not forbidden_tracked, f"C-03: forbidden files tracked in Git: {forbidden_tracked}"
+
+    key_grep = subprocess.run(
+        ["git", "grep", "-lE", "AIza[0-9A-Za-z_-]{20,}"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert key_grep.returncode == 1, (
+        f"C-03: git grep failed or found possible Google API key "
+        f"(rc={key_grep.returncode}):\n{key_grep.stdout}{key_grep.stderr}"
+    )
+
+    # C-03 (.env.example), C-04..C-10 via pytest static suite
+    static_pytest = subprocess.run(
+        ["uv", "run", "pytest", "-q", "-m", "static"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert static_pytest.returncode == 0, (
+        f"Step 15 static pytest suite failed:\n{static_pytest.stdout}\n{static_pytest.stderr}"
+    )
+
+    # C-11: .dockerignore and container image checks
+    dockerignore_lines = [
+        line.strip()
+        for line in (REPO_ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    ]
+    assert ".env" in dockerignore_lines, "C-11: .dockerignore must exclude .env"
+    assert "var/" in dockerignore_lines, "C-11: .dockerignore must exclude var/"
+
+    if mode == "docker":
+        inspect_img = subprocess.run(
+            ["docker", "image", "inspect", "aurora-api:local"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert inspect_img.returncode == 0, (
+            "C-11: Docker image 'aurora-api:local' not found. "
+            "Run 'docker compose build' first or use '--step-15-only --mode local'."
+        )
+        ls_app = subprocess.run(
+            ["docker", "run", "--rm", "aurora-api:local", "ls", "-a", "/app"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.splitlines()
+        assert ".env" not in {entry.strip() for entry in ls_app}, (
+            f"C-11: .env found inside Docker image /app: {ls_app}"
+        )
+
+        history = subprocess.run(
+            ["docker", "history", "--no-trunc", "aurora-api:local"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        assert "GOOGLE_API_KEY" not in history, "C-11: GOOGLE_API_KEY found in docker history"
+
+    metrics.steps_passed.append(15)
+    print("  ok   Step 15: static checks (C-01..C-09, C-11) passed")
+
+
+def _run_local(base_url: str, until: int, metrics: RunMetrics, prompts: PromptSet) -> None:
     env = os.environ.copy()
     env.setdefault("AURORA_HOST", "127.0.0.1")
 
@@ -548,7 +705,7 @@ def _run_local(base_url: str, until: int, metrics: RunMetrics) -> None:
         try:
             _start()
             _wait_for_health(base_url, timeout_s=45.0)
-            asyncio.run(_run_steps(base_url, until, _restart, metrics))
+            asyncio.run(_run_steps(base_url, min(until, 14), _restart, metrics, prompts))
         except Exception:
             log_file.seek(0)
             output = log_file.read().strip()
@@ -559,8 +716,11 @@ def _run_local(base_url: str, until: int, metrics: RunMetrics) -> None:
         finally:
             _stop()
 
+    if until >= 15:
+        _run_step_15_static_checks("local", metrics)
 
-def _run_docker(base_url: str, until: int, metrics: RunMetrics) -> None:
+
+def _run_docker(base_url: str, until: int, metrics: RunMetrics, prompts: PromptSet) -> None:
     subprocess.run(["docker", "compose", "stop", "api"], cwd=REPO_ROOT, check=False)
     subprocess.run(
         ["docker", "compose", "run", "--rm", "api", "aurora-restaurar"],
@@ -579,9 +739,12 @@ def _run_docker(base_url: str, until: int, metrics: RunMetrics) -> None:
 
     try:
         _wait_for_health(base_url, timeout_s=45.0)
-        asyncio.run(_run_steps(base_url, until, _restart, metrics))
+        asyncio.run(_run_steps(base_url, min(until, 14), _restart, metrics, prompts))
     finally:
         subprocess.run(["docker", "compose", "stop", "api"], cwd=REPO_ROOT, check=False)
+
+    if until >= 15:
+        _run_step_15_static_checks("docker", metrics)
 
 
 def main() -> int:
@@ -595,8 +758,18 @@ def main() -> int:
     parser.add_argument(
         "--until",
         type=int,
-        default=14,
-        help="Run up to step N (Wave 4 implements steps 1 to 14).",
+        default=15,
+        help="Run up to step N (1 to 15; default: 15).",
+    )
+    parser.add_argument(
+        "--variante",
+        action="store_true",
+        help="Use alternate resident message phrasings for steps 3-14.",
+    )
+    parser.add_argument(
+        "--step-15-only",
+        action="store_true",
+        help="Run only Step 15 static checks without starting the API or calling the LLM.",
     )
     parser.add_argument(
         "--base-url",
@@ -605,21 +778,26 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    if args.until > 14:
-        print(
-            f"Warning: Wave 4 implements steps 1-14 "
-            f"(step 15 is Wave 5; requested --until {args.until}).",
-            file=sys.stderr,
-        )
-
     load_dotenv()
-    base_url = args.base_url or _default_base_url(args.mode)
     metrics = RunMetrics()
-    print(f"Running evaluator (mode={args.mode}, base_url={base_url}, until={args.until})...")
+
+    if args.step_15_only:
+        print(f"Running evaluator Step 15 only (mode={args.mode})...")
+        _run_step_15_static_checks(args.mode, metrics)
+        print(f"Evaluator passed ({metrics.summary()}).")
+        return 0
+
+    base_url = args.base_url or _default_base_url(args.mode)
+    prompts = VARIANT_PROMPTS if args.variante else DEFAULT_PROMPTS
+    variant_label = "variante" if args.variante else "default"
+    print(
+        f"Running evaluator (mode={args.mode}, base_url={base_url}, "
+        f"until={args.until}, prompts={variant_label})..."
+    )
     if args.mode == "local":
-        _run_local(base_url, args.until, metrics)
+        _run_local(base_url, args.until, metrics, prompts)
     else:
-        _run_docker(base_url, args.until, metrics)
+        _run_docker(base_url, args.until, metrics, prompts)
 
     print(f"Evaluator passed ({metrics.summary()}).")
     return 0

@@ -41,6 +41,9 @@ cp .env.example .env
 | `CONDOMINIUM_DB` | `var/condominium.db` | `/app/var/condominium.db` | Não | Caminho do banco SQLite de dados do condomínio. |
 | `SESSIONS_DB` | `var/sessions.db` | `/app/var/sessions.db` | Não | Caminho do banco SQLite de sessões do ADK. |
 | `AURORA_HOST` | `127.0.0.1` | `0.0.0.0` | Não | Host de bind do servidor HTTP (`uvicorn`). |
+| `AURORA_LOCALE` | `pt-BR` | *(do `.env`)* | Não | Idioma das mensagens ao morador (`pt-BR`). |
+| `AURORA_API_PORT` | `8000` | `8000` | Não | Porta no host mapeada pelo Docker Compose para a API (`127.0.0.1:<porta>:8000`). |
+| `AURORA_ADK_WEB_PORT` | `18001` | `18001` | Não | Porta no host mapeada pelo perfil `adk` (`adk-web`). |
 | `LOG_LEVEL` | `INFO` | *(padrão `INFO`)* | Não | Nível de log da aplicação (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
 
 Exemplo mínimo de `.env` usando Gemini:

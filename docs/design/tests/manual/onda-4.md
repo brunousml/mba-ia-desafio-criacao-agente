@@ -11,12 +11,12 @@ Garanta que `.env` tenha uma chave válida (`GOOGLE_API_KEY`) ou um provedor Oll
 ./docs/design/tests/manual/manual.sh seed onda-4
 ./docs/design/tests/manual/manual.sh serve
 
-# Ou modo Docker Compose (volume aurora-var — porta padrão 18000)
+# Ou modo Docker Compose (volume aurora-var — porta padrão 8000)
 ./docs/design/tests/manual/manual.sh --docker seed onda-4
 ./docs/design/tests/manual/manual.sh --docker serve
 ```
 
-> Ao usar Docker Compose com a porta padrão (`18000`), ajuste `@host = http://localhost:18000` no topo de [`onda-4-api-conversa.http`](onda-4-api-conversa.http).
+> Se precisar usar outra porta via `AURORA_API_PORT` no `.env`, ajuste `@host` no topo de [`onda-4-api-conversa.http`](onda-4-api-conversa.http).
 
 ---
 
