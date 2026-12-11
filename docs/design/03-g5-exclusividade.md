@@ -1,6 +1,6 @@
 # 03 — Garantia 5: dois moradores, uma reserva
 
-> **Status:** Onda 1 — ✅ concluída · Onda 2 — ✅ concluída · Onda 4 — ⏳ pendente.
+> **Status:** Onda 1 — ✅ concluída · Onda 2 — ✅ concluída · Onda 4 — ✅ concluída.
 
 | | |
 | --- | --- |

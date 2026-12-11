@@ -14,7 +14,14 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
-from aurora.domain.entities import Area, Reservation, SeedSnapshot, Unavailable, Visitor
+from aurora.domain.entities import (
+    Apartment,
+    Area,
+    Reservation,
+    SeedSnapshot,
+    Unavailable,
+    Visitor,
+)
 from aurora.domain.exceptions import DatabaseLockTimeoutError
 from aurora.infrastructure.persistence.connection import (
     create_sqlite_engine,
@@ -145,6 +152,14 @@ class SqlAlchemyCondominiumRepository:
                         date=vis.date,
                     )
                 )
+
+    def get_apartment(self, apartment: str) -> Apartment | None:
+        engine = self._get_engine()
+        with session_scope(engine, immediate=False) as session:
+            row = session.get(ApartmentModel, apartment)
+            if row is None:
+                return None
+            return Apartment(number=row.number, resident=row.resident)
 
     def list_active_reservations(self, apartment: str) -> list[Reservation]:
         engine = self._get_engine()

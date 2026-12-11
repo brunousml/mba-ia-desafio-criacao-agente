@@ -4,6 +4,8 @@ from aurora.domain.entities.apartment import Apartment
 from aurora.domain.entities.area import Area
 from aurora.domain.entities.article import Article
 from aurora.domain.entities.chapter import Chapter
+from aurora.domain.entities.conversation_turn import ConversationTurn
+from aurora.domain.entities.pending_confirmation import PendingConfirmation
 from aurora.domain.entities.regulation_index import RegulationIndex
 from aurora.domain.entities.regulation_search_result import RegulationSearchResult
 from aurora.domain.entities.reservation import Reservation
@@ -16,6 +18,8 @@ __all__ = [
     "Area",
     "Article",
     "Chapter",
+    "ConversationTurn",
+    "PendingConfirmation",
     "RegulationIndex",
     "RegulationSearchResult",
     "Reservation",

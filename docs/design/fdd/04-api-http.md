@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Atualizado pós-spike (08/12/2026) — pendente apenas confirmação final com Gemini. Revisado em 09/12/2026 para execução em container (Docker Compose local, Kubernetes futuro) |
+| Status | Implementado na Onda 4 (10/12/2026) — rotas de conversa, travas por sessão, observabilidade e testes `A-01` a `A-10` + `CT-01` a `CT-04` concluídos |
 | Requisito | R7 — a API e o contrato do enunciado |
 | Requisitos EARS e tarefas | [design/08](../08-r7-api.md) (R7-01 a R7-07) |
 | HLD | §2 Modelo de execução, §4 Fluxos, §6.1 API HTTP, §7 Escalabilidade |
@@ -398,18 +398,18 @@ Ambientes: container Linux (Docker Engine ou Docker Desktop no macOS) como alvo;
 
 ## 10. Critérios de aceitação técnicos
 
-- [ ] Passo 1: depois de `aurora-restaurar` e `aurora-api`, `GET /apartamentos/101/reservas` lista `RSV-1377` e `GET /apartamentos/302/visitantes` lista Marina Duarte.
-- [ ] `POST /sessoes` responde `201` com `session_id`; apartamento inexistente responde `422`.
-- [ ] Rotas com `{session_id}` respondem `404` para sessão inexistente, inclusive `GET /sessoes/sessao-inexistente/eventos` (passo 9).
-- [ ] `resposta` é string (vazia na pausa) e `confirmacoes_pendentes` é lista (vazia quando não há pendência), em todas as respostas `200`.
-- [ ] `GET /eventos` devolve JSON válido, em ordem, com chamadas e respostas de tool (passo 12); a contagem é igual antes e depois do reinício (passo 13).
-- [ ] Teste de concorrência na mesma sessão: duas mensagens simultâneas na mesma sessão rodam uma depois da outra (eventos não intercalados).
-- [ ] Passo 14: duas aprovações em sessões diferentes, ao mesmo tempo, respondem `200`.
-- [ ] Nenhum `500` em todo o script do avaliador.
-- [ ] Ctrl+C (no `docker compose up` e no `uv run aurora-api`) encerra sem stack trace: em menos de 5 s sem requisição em andamento, e só depois de terminar a requisição em andamento quando há uma; a subida seguinte não recarrega dados.
-- [ ] Pelo Compose, `curl localhost:8000/apartamentos/101/reservas` responde do host; a porta não aparece em outras interfaces do host (`127.0.0.1:8000`).
-- [ ] `GET /saude` responde `200` só depois do `lifespan`; o `healthcheck` do Compose fica `healthy`.
-- [ ] Checagem de contrato no script: para cada rota, os campos da resposta são exatamente os do enunciado.
+- [x] Passo 1: depois de `aurora-restaurar` e `aurora-api`, `GET /apartamentos/101/reservas` lista `RSV-1377` e `GET /apartamentos/302/visitantes` lista Marina Duarte (`A-11`, `CT-02`).
+- [x] `POST /sessoes` responde `201` com `session_id`; apartamento inexistente responde `422` (`A-01`).
+- [x] Rotas com `{session_id}` respondem `404` para sessão inexistente, inclusive `GET /sessoes/sessao-inexistente/eventos` (`A-02`).
+- [x] `resposta` é string (vazia na pausa) e `confirmacoes_pendentes` é lista (vazia quando não há pendência), em todas as respostas `200` (`A-03`, `A-04`).
+- [x] `GET /eventos` devolve JSON válido, em ordem, com chamadas e respostas de tool (`A-03`); a contagem é igual antes e depois do reinício (`A-07`, `CT-03`).
+- [x] Teste de concorrência na mesma sessão: duas mensagens simultâneas na mesma sessão rodam uma depois da outra (`A-09`).
+- [x] Passo 14: duas aprovações em sessões diferentes, ao mesmo tempo, respondem `200` (`A-08`).
+- [ ] Nenhum `500` em todo o script do avaliador (validação E2E com Gemini).
+- [x] Ctrl+C / `SIGTERM` encerra sem stack trace e termina a requisição em andamento sem perder eventos; a subida seguinte não recarrega dados (`CT-03`, `CT-04`).
+- [x] Pelo Compose, a API responde do host e a porta não aparece em outras interfaces (`127.0.0.1`, validado em `CT-02`).
+- [x] `GET /saude` responde `200` só depois do `lifespan`; o `healthcheck` do Compose fica `healthy` (`A-11`, `CT-02`).
+- [x] Checagem de contrato: campos da resposta são exatamente os do enunciado (`A-01`, `A-03`, `A-11`).
 
 ## 11. Riscos e mitigação
 

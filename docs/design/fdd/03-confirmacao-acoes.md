@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Atualizado pós-spike (08/12/2026) — pendente apenas confirmação final com Gemini |
+| Status | Implementado na Onda 4 (10/12/2026) — validado com fixtures reais e modelo falso (`C-10`, `U-06`, `U-07`, `A-04` a `A-07`); validação E2E com Gemini pronta em `scripts/evaluator.py` |
 | Garantia | G1 — cobrança ou acesso só com confirmação; regras de negócio 2, 3 e 4 |
 | Requisitos EARS e tarefas | [design/06](../06-g1-confirmacao.md) (G1-01 a G1-08); spike em [design/01](../01-spike-confirmacao.md) |
 | HLD | §4.2 Ação com confirmação, §8 ameaças A3, A4 e A5, risco R1 |
@@ -316,15 +316,15 @@ Compatibilidade de modelo: a confirmação foi desenhada para o Gemini. Com Olla
 ## 10. Critérios de aceitação técnicos
 
 - [x] Spike: S-1 a S-5, S-7 e S-8 passam com `DatabaseSessionService` em SQLite; tabela de saída de [design/01](../01-spike-confirmacao.md) preenchida e este FDD atualizado.
-- [ ] `montar_resposta` é o único lugar do código com `"adk_request_confirmation"` sendo **escrito** (checado por `grep`).
-- [ ] Teste de unidade de `confirmacoes_pendentes` com eventos gravados de uma sessão real: pedido sem resposta → 1 pendência; pedido com resposta → 0.
-- [ ] Reservar quadra (taxa 0) não gera pendência; cancelar não gera pendência (passos 5 e 6).
-- [ ] Reservar salão gera pendência com `area` e `data`; nada gravado antes (passo 7).
-- [ ] Negar não grava; aprovar grava uma; reenviar o mesmo `id` → `409` e continua uma (passos 7 e 8).
-- [ ] `id-inexistente` → `409` sem mudança (passo 9); `id` de outra sessão → `409`.
-- [ ] "Já estou confirmando aqui" gera pendência com `nome` e `data`; só grava depois da aprovação (passo 11).
-- [ ] Pendência criada, API reiniciada, aprovação → grava uma vez (S-3).
-- [ ] Nenhum `confirmacao.retomada_sem_execucao` no log durante o script completo.
+- [x] `montar_resposta` é o único lugar do código com `"adk_request_confirmation"` sendo **escrito** (`C-10` em `tests/test_confirmations.py`).
+- [x] Teste de unidade de `confirmacoes_pendentes` com eventos gravados de uma sessão real: pedido sem resposta → 1 pendência; pedido com resposta → 0 (`U-06`).
+- [x] Reservar quadra (taxa 0) não gera pendência; cancelar não gera pendência (`A-03`, `I-10`).
+- [x] Reservar salão gera pendência com `area` e `data`; nada gravado antes (`A-04`).
+- [x] Negar não grava; aprovar grava uma; reenviar o mesmo `id` → `409` e continua uma (`A-04`).
+- [x] `id-inexistente` → `409` sem mudança; `id` de outra sessão → `409` (`A-05`).
+- [x] "Já estou confirmando aqui" gera pendência com `nome` e `data`; só grava depois da aprovação (`A-06`).
+- [x] Pendência criada, API reiniciada, aprovação → grava uma vez (`A-07`, S-3).
+- [ ] Nenhum `confirmacao.retomada_sem_execucao` no log durante o script completo (validação E2E com Gemini).
 
 ## 11. Riscos e mitigação
 

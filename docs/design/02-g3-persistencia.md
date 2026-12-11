@@ -1,6 +1,6 @@
 # 02 — Garantia 3: nada se perde no reinício
 
-> **Status:** Onda 1 — ✅ concluída · Onda 4 — ⏳ pendente.
+> **Status:** Onda 1 — ✅ concluída · Onda 4 — ✅ concluída.
 
 | | |
 | --- | --- |

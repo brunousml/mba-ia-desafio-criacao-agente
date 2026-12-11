@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from fake_model import ScriptedLlm
 from fastapi.testclient import TestClient
 
 from aurora.application.use_cases.restore_data import RestoreCondominiumData
@@ -31,6 +32,10 @@ def api_client(tmp_path: Path) -> Iterator[tuple[TestClient, Path, Path]]:
     """Provide a FastAPI TestClient backed by isolated temporary SQLite databases."""
     condominium_db = tmp_path / "condominium.db"
     sessions_db = tmp_path / "sessions.db"
-    app = create_app(condominium_db=condominium_db, sessions_db=sessions_db)
+    app = create_app(
+        condominium_db=condominium_db,
+        sessions_db=sessions_db,
+        model=ScriptedLlm(),
+    )
     with TestClient(app) as client:
         yield client, condominium_db, sessions_db
