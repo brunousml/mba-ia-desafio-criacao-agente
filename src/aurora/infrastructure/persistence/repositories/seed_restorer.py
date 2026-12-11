@@ -7,7 +7,7 @@ from collections.abc import Callable
 from sqlalchemy import Engine, delete
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from aurora.domain.entities import SeedSnapshot
+from aurora.domain.entities import ReservationStatus, SeedSnapshot
 from aurora.infrastructure.persistence.connection import session_scope
 from aurora.infrastructure.persistence.models import (
     ApartmentModel,
@@ -64,7 +64,7 @@ class SeedRestorer:
                         apartment=res.apartment,
                         area=res.area,
                         date=res.date,
-                        status="active",
+                        status=ReservationStatus.ACTIVE,
                     )
                 )
                 code_stmt = (

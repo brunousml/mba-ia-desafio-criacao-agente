@@ -10,7 +10,7 @@ from typing import Any, cast
 from sqlalchemy import CursorResult, Engine, func, select, update
 from sqlalchemy.exc import IntegrityError, OperationalError
 
-from aurora.domain.entities import Reservation, Unavailable
+from aurora.domain.entities import Reservation, ReservationStatus, Unavailable
 from aurora.domain.exceptions import DatabaseLockTimeoutError
 from aurora.infrastructure.persistence.connection import session_scope
 from aurora.infrastructure.persistence.models import ReservationModel
@@ -41,7 +41,7 @@ class ReservationStore:
                 select(ReservationModel)
                 .where(
                     ReservationModel.apartment == apartment,
-                    ReservationModel.status == "active",
+                    ReservationModel.status == ReservationStatus.ACTIVE,
                 )
                 .order_by(ReservationModel.date.asc(), ReservationModel.code.asc())
             )
@@ -63,7 +63,7 @@ class ReservationStore:
             stmt = select(ReservationModel.code).where(
                 ReservationModel.area == area_id,
                 ReservationModel.date == date,
-                ReservationModel.status == "active",
+                ReservationModel.status == ReservationStatus.ACTIVE,
             )
             return session.scalars(stmt).first() is None
 
@@ -86,7 +86,7 @@ class ReservationStore:
                             apartment=apartment,
                             area=area_id,
                             date=date,
-                            status="active",
+                            status=ReservationStatus.ACTIVE,
                         )
                     )
                     session.flush()
@@ -120,7 +120,7 @@ class ReservationStore:
                     apartment=apartment,
                     area=area_id,
                     date=date,
-                    status="active",
+                    status=ReservationStatus.ACTIVE,
                 )
         except OperationalError as exc:
             if is_lock_timeout(exc):
@@ -140,10 +140,10 @@ class ReservationStore:
                         ReservationModel.apartment == apartment,
                         ReservationModel.area == area_id,
                         ReservationModel.date == date,
-                        ReservationModel.status == "active",
+                        ReservationModel.status == ReservationStatus.ACTIVE,
                     )
                     .values(
-                        status="cancelled",
+                        status=ReservationStatus.CANCELLED,
                         cancelled_at=func.datetime("now"),
                     )
                 )

@@ -6,6 +6,7 @@ from aurora.infrastructure.adk.confirmations.constants import (
     ACTION_BY_TOOL,
     ADK_CONFIRMATION_TOOL_NAME,
     TOOL_BY_ACTION,
+    ConfirmationAction,
 )
 from aurora.infrastructure.adk.confirmations.response_builder import build_confirmation_response
 from aurora.infrastructure.adk.confirmations.resumption_verifier import verify_resumption
@@ -19,6 +20,7 @@ __all__ = [
     "ACTION_BY_TOOL",
     "ADK_CONFIRMATION_TOOL_NAME",
     "TOOL_BY_ACTION",
+    "ConfirmationAction",
     "build_confirmation_response",
     "extract_confirmation_state",
     "pending_confirmations",

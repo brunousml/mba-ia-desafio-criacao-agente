@@ -28,7 +28,7 @@ from aurora.application.use_cases.verification import (
 from aurora.infrastructure.adk.conversation_gateway import AdkConversationGateway
 from aurora.infrastructure.adk.runtime import AuroraRuntime, create_runtime
 from aurora.infrastructure.adk.session_service import create_session_service
-from aurora.infrastructure.config import Config, load_config
+from aurora.infrastructure.config import Config, LlmProvider, load_config
 from aurora.infrastructure.data_dir import resolve_data_dir
 from aurora.infrastructure.i18n.loader import DEFAULT_LOCALE
 from aurora.infrastructure.i18n.translator import get_translator
@@ -93,7 +93,7 @@ def build_lifespan(
                 provider_name = active_config.llm_provider
                 model_name = (
                     active_config.gemini_model
-                    if provider_name == "gemini"
+                    if provider_name == LlmProvider.GEMINI
                     else active_config.ollama_model
                 )
                 locale = active_config.aurora_locale

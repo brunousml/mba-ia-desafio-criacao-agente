@@ -21,6 +21,7 @@ from aurora.domain.exceptions import (
 from aurora.domain.ports import CondominiumRepository
 from aurora.infrastructure.adk.confirmations import (
     ADK_CONFIRMATION_TOOL_NAME,
+    ConfirmationAction,
     build_confirmation_response,
     extract_confirmation_state,
     pending_confirmations,
@@ -32,6 +33,7 @@ from aurora.infrastructure.adk.error_classifier import (
 )
 from aurora.infrastructure.adk.event_extractor import count_model_calls, extract_reply_text
 from aurora.infrastructure.adk.runtime import AuroraRuntime
+from aurora.infrastructure.adk.tools.session_context import APARTMENT_STATE_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +64,7 @@ class AdkConversationGateway:
         session = await self._runtime.session_service.create_session(
             app_name=self._runtime.app.name,
             user_id=RESIDENT_USER_ID,
-            state={"apartment": apartment},
+            state={APARTMENT_STATE_KEY: apartment},
         )
         return session.id
 
@@ -122,8 +124,10 @@ class AdkConversationGateway:
             )
             target = next((item for item in current_pendings if item.id == confirmation_id), None)
             if target is None:
-                reason: ConfirmationRejectionReason = (
-                    "already_answered" if confirmation_id in answered_ids else "unknown"
+                reason = (
+                    ConfirmationRejectionReason.ALREADY_ANSWERED
+                    if confirmation_id in answered_ids
+                    else ConfirmationRejectionReason.UNKNOWN
                 )
                 logger.info(
                     "confirmation.rejected session_id=%s confirmation_id=%s reason=%s",
@@ -230,7 +234,7 @@ class AdkConversationGateway:
         for pending in pendings:
             if pending.id not in new_ids:
                 continue
-            if pending.action == "reservar_area":
+            if pending.action == ConfirmationAction.RESERVE_AREA:
                 logger.info(
                     "confirmation.requested session_id=%s confirmation_id=%s action=%s "
                     "area=%s date=%s",

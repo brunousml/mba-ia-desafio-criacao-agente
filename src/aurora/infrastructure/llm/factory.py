@@ -9,7 +9,7 @@ from google.adk.models.google_llm import Gemini
 from google.adk.models.lite_llm import LiteLlm
 from google.genai import types
 
-from aurora.infrastructure.config import Config
+from aurora.infrastructure.config import Config, LlmProvider
 
 DEFAULT_RETRY_OPTIONS = types.HttpRetryOptions(
     attempts=4,
@@ -20,7 +20,7 @@ DEFAULT_RETRY_OPTIONS = types.HttpRetryOptions(
 
 def create_model(cfg: Config) -> Any:
     """Create the configured LLM model instance."""
-    if cfg.llm_provider == "gemini":
+    if cfg.llm_provider == LlmProvider.GEMINI:
         os.environ.setdefault("GOOGLE_API_KEY", cfg.google_api_key)
         return Gemini(
             model=cfg.gemini_model,

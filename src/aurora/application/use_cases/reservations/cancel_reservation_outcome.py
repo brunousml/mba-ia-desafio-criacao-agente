@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from aurora.application.use_cases.reservations.cancel_reservation_status import (
+    CancelReservationStatus,
+)
 from aurora.domain.entities.area import Area
 
 
@@ -11,6 +14,6 @@ from aurora.domain.entities.area import Area
 class CancelReservationOutcome:
     """Result of attempting to cancel a reservation belonging to the session apartment."""
 
-    status: str  # "cancelled" | "not_found" | "invalid_area" | "invalid_date"
+    status: CancelReservationStatus
     area: Area | None = None
     date: str | None = None

@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from aurora.domain.exceptions.aurora_domain_error import AuroraDomainError
-
-ConfirmationRejectionReason = Literal["already_answered", "unknown"]
+from aurora.domain.exceptions.confirmation_rejection_reason import ConfirmationRejectionReason
 
 
 class ConfirmationNotPendingError(AuroraDomainError):
@@ -16,7 +13,7 @@ class ConfirmationNotPendingError(AuroraDomainError):
         self,
         message: str = "Confirmation is not pending in this session.",
         *,
-        reason: ConfirmationRejectionReason = "unknown",
+        reason: ConfirmationRejectionReason = ConfirmationRejectionReason.UNKNOWN,
     ) -> None:
         super().__init__(message)
         self.reason: ConfirmationRejectionReason = reason

@@ -6,8 +6,9 @@ from typing import Any
 
 from google.adk.tools import FunctionTool, ToolContext
 
-from aurora.application.use_cases.visitors import AuthorizeVisitor
+from aurora.application.use_cases.visitors import AuthorizeVisitor, AuthorizeVisitorStatus
 from aurora.domain.exceptions.session_missing_apartment_error import SessionMissingApartmentError
+from aurora.infrastructure.adk.tools.constants import ToolName, ToolStatus
 from aurora.infrastructure.adk.tools.safe_tool import safe_tool
 from aurora.infrastructure.adk.tools.session_context import get_session_apartment
 from aurora.infrastructure.adk.tools.tool_logging import log_tool
@@ -49,33 +50,33 @@ def build_authorize_visitor_tool(
             date,
             confirmed=confirmation is not None and bool(confirmation.confirmed),
         )
-        if outcome.status == "confirmation_required":
-            log_tool("authorize_visitor", "error", tool_context, apartment)
+        if outcome.status == AuthorizeVisitorStatus.CONFIRMATION_REQUIRED:
+            log_tool(ToolName.AUTHORIZE_VISITOR, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_VISITOR_CONFIRMATION_REQUIRED),
             }
-        if outcome.status == "invalid_name":
-            log_tool("authorize_visitor", "error", tool_context, apartment)
+        if outcome.status == AuthorizeVisitorStatus.INVALID_NAME:
+            log_tool(ToolName.AUTHORIZE_VISITOR, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_VISITOR_INVALID_NAME),
             }
-        if outcome.status == "invalid_date":
-            log_tool("authorize_visitor", "error", tool_context, apartment)
+        if outcome.status == AuthorizeVisitorStatus.INVALID_DATE:
+            log_tool(ToolName.AUTHORIZE_VISITOR, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_COMMON_INVALID_DATE),
             }
         if outcome.visitor is None:
-            log_tool("authorize_visitor", "error", tool_context, apartment)
+            log_tool(ToolName.AUTHORIZE_VISITOR, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_VISITOR_INVALID_NAME),
             }
-        log_tool("authorize_visitor", "authorized", tool_context, apartment)
+        log_tool(ToolName.AUTHORIZE_VISITOR, ToolStatus.AUTHORIZED, tool_context, apartment)
         return {
-            "status": "authorized",
+            "status": ToolStatus.AUTHORIZED,
             "name": outcome.visitor.name,
             "date": outcome.visitor.date,
         }

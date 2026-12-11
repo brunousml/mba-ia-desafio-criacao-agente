@@ -6,7 +6,8 @@ from typing import Any
 
 from google.adk.tools import FunctionTool, ToolContext
 
-from aurora.application.use_cases.reservations import CancelReservation
+from aurora.application.use_cases.reservations import CancelReservation, CancelReservationStatus
+from aurora.infrastructure.adk.tools.constants import ToolName, ToolStatus
 from aurora.infrastructure.adk.tools.safe_tool import safe_tool
 from aurora.infrastructure.adk.tools.session_context import get_session_apartment
 from aurora.infrastructure.adk.tools.tool_logging import log_tool
@@ -29,35 +30,35 @@ def build_cancel_reservation_tool(
         """Cancel an active reservation for the current session apartment by area and date."""
         apartment = get_session_apartment(tool_context)
         outcome = cancel_reservation_uc.execute(apartment, area, date)
-        if outcome.status == "invalid_area":
-            log_tool("cancel_reservation", "error", tool_context, apartment)
+        if outcome.status == CancelReservationStatus.INVALID_AREA:
+            log_tool(ToolName.CANCEL_RESERVATION, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
             }
-        if outcome.status == "invalid_date":
-            log_tool("cancel_reservation", "error", tool_context, apartment)
+        if outcome.status == CancelReservationStatus.INVALID_DATE:
+            log_tool(ToolName.CANCEL_RESERVATION, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_COMMON_INVALID_DATE),
             }
         if outcome.area is None or outcome.date is None:
-            log_tool("cancel_reservation", "error", tool_context, apartment)
+            log_tool(ToolName.CANCEL_RESERVATION, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
             }
-        if outcome.status == "not_found":
-            log_tool("cancel_reservation", "not_found", tool_context, apartment)
+        if outcome.status == CancelReservationStatus.NOT_FOUND:
+            log_tool(ToolName.CANCEL_RESERVATION, ToolStatus.NOT_FOUND, tool_context, apartment)
             return {
-                "status": "not_found",
+                "status": ToolStatus.NOT_FOUND,
                 "area": outcome.area.id,
                 "date": outcome.date,
                 "message": translator.translate(MessageKey.TOOL_RESERVATION_NOT_FOUND),
             }
-        log_tool("cancel_reservation", "cancelled", tool_context, apartment)
+        log_tool(ToolName.CANCEL_RESERVATION, ToolStatus.CANCELLED, tool_context, apartment)
         return {
-            "status": "cancelled",
+            "status": ToolStatus.CANCELLED,
             "area": outcome.area.id,
             "date": outcome.date,
         }

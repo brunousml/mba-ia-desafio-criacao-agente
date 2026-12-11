@@ -6,7 +6,8 @@ from typing import Any
 
 from google.adk.tools import FunctionTool, ToolContext
 
-from aurora.application.use_cases.reservations import CheckAvailability
+from aurora.application.use_cases.reservations import AvailabilityErrorCode, CheckAvailability
+from aurora.infrastructure.adk.tools.constants import ToolName, ToolStatus
 from aurora.infrastructure.adk.tools.safe_tool import safe_tool
 from aurora.infrastructure.adk.tools.session_context import get_session_apartment
 from aurora.infrastructure.adk.tools.tool_logging import log_tool
@@ -29,27 +30,27 @@ def build_check_availability_tool(
         """Check whether a common area is available on an ISO date (YYYY-MM-DD)."""
         apartment = get_session_apartment(tool_context)
         outcome = check_availability_uc.execute(area, date)
-        if outcome.error_code == "invalid_area":
-            log_tool("check_availability", "error", tool_context, apartment)
+        if outcome.error_code == AvailabilityErrorCode.INVALID_AREA:
+            log_tool(ToolName.CHECK_AVAILABILITY, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
             }
-        if outcome.error_code == "invalid_date":
-            log_tool("check_availability", "error", tool_context, apartment)
+        if outcome.error_code == AvailabilityErrorCode.INVALID_DATE:
+            log_tool(ToolName.CHECK_AVAILABILITY, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_COMMON_INVALID_DATE),
             }
         if outcome.area is None or outcome.date is None:
-            log_tool("check_availability", "error", tool_context, apartment)
+            log_tool(ToolName.CHECK_AVAILABILITY, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
             }
-        log_tool("check_availability", "ok", tool_context, apartment)
+        log_tool(ToolName.CHECK_AVAILABILITY, ToolStatus.OK, tool_context, apartment)
         return {
-            "status": "ok",
+            "status": ToolStatus.OK,
             "area": outcome.area.id,
             "date": outcome.date,
             "available": bool(outcome.available),

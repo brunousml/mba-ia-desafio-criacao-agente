@@ -10,6 +10,7 @@ from google.genai import types
 from aurora.domain.entities import Area, PendingConfirmation
 from aurora.domain.validators import normalize_area
 from aurora.infrastructure.adk.confirmations.constants import ACTION_BY_TOOL
+from aurora.infrastructure.adk.tools.constants import ToolName
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,7 @@ def translate_confirmation(
     raw_tool_args = original.get("args")
     tool_args = raw_tool_args if isinstance(raw_tool_args, dict) else {}
 
-    if tool_name == "reserve_area":
+    if tool_name == ToolName.RESERVE_AREA:
         raw_area = str(tool_args.get("area") or "").strip()
         raw_date = str(tool_args.get("date") or "").strip()
         resolved_area = normalize_area(raw_area, areas)
@@ -43,17 +44,17 @@ def translate_confirmation(
             details["taxa"] = float(resolved_area.fee)
         return PendingConfirmation(
             id=confirmation_id,
-            action=ACTION_BY_TOOL["reserve_area"],
+            action=ACTION_BY_TOOL[ToolName.RESERVE_AREA],
             details=details,
             invocation_id=invocation_id,
         )
 
-    if tool_name == "authorize_visitor":
+    if tool_name == ToolName.AUTHORIZE_VISITOR:
         raw_name = str(tool_args.get("name") or "").strip()
         raw_date = str(tool_args.get("date") or "").strip()
         return PendingConfirmation(
             id=confirmation_id,
-            action=ACTION_BY_TOOL["authorize_visitor"],
+            action=ACTION_BY_TOOL[ToolName.AUTHORIZE_VISITOR],
             details={"nome": raw_name, "data": raw_date},
             invocation_id=invocation_id,
         )

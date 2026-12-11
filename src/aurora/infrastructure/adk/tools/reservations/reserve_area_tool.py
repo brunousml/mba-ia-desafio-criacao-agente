@@ -6,8 +6,9 @@ from typing import Any
 
 from google.adk.tools import FunctionTool, ToolContext
 
-from aurora.application.use_cases.reservations import ReserveArea
+from aurora.application.use_cases.reservations import ReserveArea, ReserveAreaStatus
 from aurora.domain.exceptions.session_missing_apartment_error import SessionMissingApartmentError
+from aurora.infrastructure.adk.tools.constants import ToolName, ToolStatus
 from aurora.infrastructure.adk.tools.safe_tool import safe_tool
 from aurora.infrastructure.adk.tools.session_context import get_session_apartment
 from aurora.infrastructure.adk.tools.tool_logging import log_tool
@@ -49,47 +50,47 @@ def build_reserve_area_tool(
             date,
             confirmed=confirmation is not None and bool(confirmation.confirmed),
         )
-        if outcome.status == "confirmation_required":
-            log_tool("reserve_area", "error", tool_context, apartment)
+        if outcome.status == ReserveAreaStatus.CONFIRMATION_REQUIRED:
+            log_tool(ToolName.RESERVE_AREA, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_RESERVATION_CONFIRMATION_REQUIRED),
             }
-        if outcome.status == "invalid_area":
-            log_tool("reserve_area", "error", tool_context, apartment)
+        if outcome.status == ReserveAreaStatus.INVALID_AREA:
+            log_tool(ToolName.RESERVE_AREA, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
             }
-        if outcome.status == "invalid_date":
-            log_tool("reserve_area", "error", tool_context, apartment)
+        if outcome.status == ReserveAreaStatus.INVALID_DATE:
+            log_tool(ToolName.RESERVE_AREA, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_COMMON_INVALID_DATE),
             }
-        if outcome.status == "unavailable":
+        if outcome.status == ReserveAreaStatus.UNAVAILABLE:
             if outcome.area is None or outcome.date is None:
-                log_tool("reserve_area", "error", tool_context, apartment)
+                log_tool(ToolName.RESERVE_AREA, ToolStatus.ERROR, tool_context, apartment)
                 return {
-                    "status": "error",
+                    "status": ToolStatus.ERROR,
                     "message": translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
                 }
-            log_tool("reserve_area", "unavailable", tool_context, apartment)
+            log_tool(ToolName.RESERVE_AREA, ToolStatus.UNAVAILABLE, tool_context, apartment)
             return {
-                "status": "unavailable",
+                "status": ToolStatus.UNAVAILABLE,
                 "area": outcome.area.id,
                 "date": outcome.date,
                 "message": translator.translate(MessageKey.TOOL_RESERVATION_DATE_UNAVAILABLE),
             }
         if outcome.reservation is None:
-            log_tool("reserve_area", "error", tool_context, apartment)
+            log_tool(ToolName.RESERVE_AREA, ToolStatus.ERROR, tool_context, apartment)
             return {
-                "status": "error",
+                "status": ToolStatus.ERROR,
                 "message": translator.translate(MessageKey.TOOL_RESERVATION_INVALID_AREA),
             }
-        log_tool("reserve_area", "created", tool_context, apartment)
+        log_tool(ToolName.RESERVE_AREA, ToolStatus.CREATED, tool_context, apartment)
         return {
-            "status": "created",
+            "status": ToolStatus.CREATED,
             "code": outcome.reservation.code,
             "area": outcome.reservation.area,
             "date": outcome.reservation.date,

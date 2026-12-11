@@ -9,6 +9,7 @@ from typing import Any, overload
 
 from aurora.domain.exceptions.database_lock_timeout_error import DatabaseLockTimeoutError
 from aurora.domain.exceptions.session_missing_apartment_error import SessionMissingApartmentError
+from aurora.infrastructure.adk.tools.constants import ToolStatus
 from aurora.infrastructure.adk.tools.session_context import session_id_of
 from aurora.infrastructure.i18n.keys import MessageKey
 from aurora.infrastructure.i18n.translator import Translator, get_translator
@@ -34,13 +35,13 @@ class _SafeToolDecorator:
                     session_id_of(kwargs.get("tool_context")),
                 )
                 return {
-                    "status": "error",
+                    "status": ToolStatus.ERROR,
                     "message": translator.translate(MessageKey.TOOL_SESSION_INVALID),
                 }
             except DatabaseLockTimeoutError:
                 logger.warning("tool.temporary_error tool=%s", target.__name__)
                 return {
-                    "status": "temporary_error",
+                    "status": ToolStatus.TEMPORARY_ERROR,
                     "message": translator.translate(MessageKey.TOOL_TEMPORARY_ERROR),
                 }
 

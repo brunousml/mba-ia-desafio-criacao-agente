@@ -7,6 +7,7 @@ from typing import Any
 from google.adk.tools import FunctionTool, ToolContext
 
 from aurora.application.use_cases.visitors import ListMyVisitors
+from aurora.infrastructure.adk.tools.constants import ToolName, ToolStatus
 from aurora.infrastructure.adk.tools.safe_tool import safe_tool
 from aurora.infrastructure.adk.tools.session_context import get_session_apartment
 from aurora.infrastructure.adk.tools.tool_logging import log_tool
@@ -24,9 +25,9 @@ def build_list_my_visitors_tool(
         """List authorized visitors belonging to the current session apartment."""
         apartment = get_session_apartment(tool_context)
         visitors = list_my_visitors_uc.execute(apartment)
-        log_tool("list_my_visitors", "ok", tool_context, apartment)
+        log_tool(ToolName.LIST_MY_VISITORS, ToolStatus.OK, tool_context, apartment)
         return {
-            "status": "ok",
+            "status": ToolStatus.OK,
             "visitors": [{"name": item.name, "date": item.date} for item in visitors],
         }
 

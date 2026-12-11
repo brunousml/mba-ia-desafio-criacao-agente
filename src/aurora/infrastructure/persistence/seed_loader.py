@@ -9,6 +9,7 @@ from aurora.domain.entities import (
     Apartment,
     Area,
     Reservation,
+    ReservationStatus,
     SeedSnapshot,
     Visitor,
 )
@@ -46,7 +47,7 @@ class JsonSeedDataSource:
                 apartment=str(row["apartamento"]),
                 area=str(row["area"]),
                 date=str(row["data"]),
-                status="active",
+                status=ReservationStatus.ACTIVE,
             )
             for row in self._read_json("reservas.json")
         )
