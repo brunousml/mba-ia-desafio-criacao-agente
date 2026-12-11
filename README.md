@@ -5,7 +5,9 @@ Assistente virtual multiagente construído com **Google ADK (`2.2.0`)** e **Fast
 > **Princípio de desenho:** o modelo conduz a conversa, mas todas as regras críticas do condomínio são impostas em código — nenhuma mensagem do morador consegue furá-las.
 
 - **Guia completo de instalação e operação:** [docs/instalacao-e-execucao.md](docs/instalacao-e-execucao.md)
+- **Painel de testes manuais e execução de evaluation:** [docs/painel-testes-e-evaluation.md](docs/painel-testes-e-evaluation.md)
 - **Design docs, FDDs e estratégia de testes:** [docs/design/README.md](docs/design/README.md)
+- **Enunciado original do desafio (README anterior):** [docs/enunciado-original.md](docs/enunciado-original.md)
 
 ---
 
@@ -152,6 +154,23 @@ uv run python scripts/evaluator.py --variante
 # Execução dos 15 passos no modo local (sem container)
 uv run python scripts/evaluator.py --mode local
 ```
+
+### 6. Painel Web — Relatórios do Avaliador e Chat Manual
+
+O repositório inclui um painel web unificado ([`scripts/evaluator_viewer.html`](scripts/evaluator_viewer.html)) servido por [`scripts/chat_tester_server.py`](scripts/chat_tester_server.py) com proxy local `/api/*`, reunindo duas abas na mesma interface:
+
+- **📊 Relatórios**: visualiza e compara os relatórios JSON gerados pelo `scripts/evaluator.py` em `var/evaluator-reports/` (passos 1–15, métricas de latência, garantias G1–G5 e interações).
+- **💬 Chat Manual**: playground interativo para conversar com o assistente pela API HTTP (`POST /sessoes`, `/mensagens`, `/confirmacoes`), aprovar/recusar confirmações pendentes (**G1**), testar reenvio `409`, alternar entre apartamentos (**G2**), anexar `session_id` existente (**G3**) e inspecionar estado do apartamento, eventos ADK (**G4**) e logs HTTP em tempo real.
+
+```bash
+# Via Docker Compose (sobe a API + o painel com profile "panel")
+docker compose --profile panel up
+
+# Ou localmente (com a API já rodando em http://127.0.0.1:8000)
+python3 scripts/chat_tester_server.py
+```
+
+Acesse `http://127.0.0.1:8001` (ou `http://127.0.0.1:8001/#chat` para abrir direto no Chat Manual). A porta no host pode ser ajustada via `AURORA_PANEL_PORT`. Guia completo de uso do painel e das opções de evaluation em [docs/painel-testes-e-evaluation.md](docs/painel-testes-e-evaluation.md).
 
 ### Alvo futuro: Kubernetes
 

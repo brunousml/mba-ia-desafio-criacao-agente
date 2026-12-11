@@ -7,7 +7,7 @@
 | Dublês | Nenhum novo |
 | Precisa de chave? | Sim |
 | Portão | Script passa nos 15 passos em clone limpo do fork, duas vezes seguidas e uma com `--variante`; checklist de entrega fechado |
-| Estratégia | [testes.md](testes.md) |
+| Estratégia | [testes.md](testes.md) · [roteiro manual](manual/onda-5.md) |
 
 ## Estratégia nesta onda
 
@@ -85,7 +85,7 @@ uv run python scripts/evaluator.py --mode local    # R-4
 
 ## Evidência a registrar
 
-- Relatório das três rodadas: status por passo, novas tentativas, chamadas ao modelo, latência p50/p95.
+- Relatório JSON de cada rodada salvo automaticamente em `var/evaluator-reports/run-<timestamp>-<mode>-<variant>.json` (ou caminho informado via `--output`), estruturado em `metadata`, `summary` (latência p50/p95 e totais) e `steps` (cada passo com `status`, `prompt`, `details`, `error`, `duration_ms` e suas `interactions` de perguntas e respostas).
 - Latência medida no lugar da meta proposta no HLD (p95 < 15 s).
 - Checklist de entrega do plano marcado.
 

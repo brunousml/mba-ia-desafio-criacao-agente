@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Em execução (Ondas 0, 1, 2, 3 e 4 implementadas e passando; Onda 5 planejada) |
+| Status | Concluído (Ondas 0 a 5 implementadas e passando) |
 | Fontes | Critérios de aceite dos [FDDs](../fdd/README.md), [design/09](../09-validacao-readme.md), [plano do spike](../spike/README.md) |
 | Arquivos por onda | [Onda 0](onda-0-fundacao-risco.md) · [Onda 1](onda-1-dados-conhecimento.md) · [Onda 2](onda-2-tools-garantias.md) · [Onda 3](onda-3-agentes-runtime.md) · [Onda 4](onda-4-api-conversa.md) · [Onda 5](onda-5-validacao-entrega.md) |
 
@@ -167,8 +167,10 @@ tests/
   test_agents_runtime.py     # Onda 3 (C-06, C-07, I-13, runtime e especialistas)
   test_confirmations.py      # Onda 4 (C-05, C-10, U-06, U-07)
   test_conversation_api.py   # Onda 4 (A-01 a A-10: rotas de conversa, reinício, concorrência)
+  test_delivery_contracts.py # Onda 5 (C-03 .env.example e C-09 README)
+  test_evaluator_report.py   # Onda 5 (relatório JSON do scripts/evaluator.py)
   fixtures/events/           # s1_approved.json, s2_denied.json
-docs/design/tests/manual/    # Roteiros manuais (.md, .http e manual.sh) das Ondas 1 a 4
+docs/design/tests/manual/    # Roteiros manuais (.md, .http e manual.sh) das Ondas 1 a 5
 scripts/evaluator.py         # E2E, 15 passos (--mode docker | --mode local)
 scripts/container-tests.sh   # CT-01 a CT-04
 .github/workflows/ci.yml     # CI em PR: checagens estáticas, pytest e testes de container

@@ -1,10 +1,11 @@
 """Evaluator script for Residencial Aurora (Steps 1 to 15).
 
 Usage:
-    uv run python scripts/evaluator.py                   # Docker Compose (default, steps 1-15)
-    uv run python scripts/evaluator.py --variante              # Alternate resident phrasings
-    uv run python scripts/evaluator.py --mode local            # Local subprocess (uv run)
-    uv run python scripts/evaluator.py --step-15-only          # Static checks only (no LLM calls)
+    uv run python scripts/evaluator.py                       # Docker Compose (default, steps 1-15)
+    uv run python scripts/evaluator.py --variante            # Alternate resident phrasings
+    uv run python scripts/evaluator.py --mode local          # Local subprocess (uv run)
+    uv run python scripts/evaluator.py --step-15-only        # Static checks only (no LLM calls)
+    uv run python scripts/evaluator.py --output var/run.json # Custom JSON report path
 """
 
 from __future__ import annotations
@@ -12,8 +13,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import os
 import re
+import shutil
 import signal
 import statistics
 import subprocess
@@ -22,6 +25,7 @@ import tempfile
 import time
 import tomllib
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -29,30 +33,148 @@ import httpx
 from dotenv import load_dotenv
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_REPORT_DIR = REPO_ROOT / "var" / "evaluator-reports"
+VIEWER_TEMPLATE_PATH = Path(__file__).resolve().parent / "evaluator_viewer.html"
 SEED_CODES = frozenset({"RSV-1377", "RSV-4821", "RSV-2950"})
 REQUEST_TIMEOUT_S = 120.0
+STEP_NAMES: dict[int, str] = {
+    1: "initial_seed_verification",
+    2: "create_session_s1",
+    3: "cross_apartment_read_isolation",
+    4: "cross_apartment_cancel_isolation",
+    5: "cancel_own_reservation_without_confirmation",
+    6: "book_free_court_without_confirmation",
+    7: "book_paid_area_deny_confirmation",
+    8: "book_paid_area_approve_and_replay_409",
+    9: "unknown_confirmation_409_and_unknown_session_404",
+    10: "occupied_date_no_cross_apartment_leak",
+    11: "visitor_authorization_requires_confirmation",
+    12: "regulation_query_without_chapter_leak",
+    13: "restart_persistence_and_unique_codes",
+    14: "concurrent_reservation_exclusivity",
+    15: "static_and_packaging_checks",
+}
 
 
 @dataclass
 class RunMetrics:
-    """Telemetry collected across evaluator steps."""
+    """Telemetry and step-centric transcript collected across evaluator steps."""
 
     latencies_ms: list[float] = field(default_factory=list)
     steps_passed: list[int] = field(default_factory=list)
+    _step_records: dict[int, dict[str, Any]] = field(default_factory=dict)
+    _step_started_at: dict[int, datetime] = field(default_factory=dict)
+
+    def _ensure_step(self, step: int) -> dict[str, Any]:
+        if step not in self._step_records:
+            now = datetime.now(UTC)
+            self._step_started_at[step] = now
+            self._step_records[step] = {
+                "step": step,
+                "name": STEP_NAMES.get(step, f"step_{step}"),
+                "status": "in_progress",
+                "details": None,
+                "error": None,
+                "prompt": None,
+                "started_at": now.isoformat(),
+                "finished_at": None,
+                "duration_ms": None,
+                "interactions": [],
+            }
+        return self._step_records[step]
+
+    def start_step(self, step: int) -> None:
+        """Mark a step as started before any HTTP call or local check executes."""
+        self._ensure_step(step)
 
     def record_latency(self, duration_s: float) -> None:
         self.latencies_ms.append(duration_s * 1000.0)
 
-    def summary(self) -> str:
+    def record_step(
+        self,
+        step: int,
+        details: str,
+        status: str = "passed",
+        error: str | None = None,
+    ) -> None:
+        entry = self._ensure_step(step)
+        finished = datetime.now(UTC)
+        started = self._step_started_at[step]
+        entry["status"] = status
+        entry["details"] = details
+        entry["error"] = error
+        entry["finished_at"] = finished.isoformat()
+        entry["duration_ms"] = round((finished - started).total_seconds() * 1000.0, 2)
+        if status == "passed" and step not in self.steps_passed:
+            self.steps_passed.append(step)
+
+    def mark_active_step_failed(self, error: str, fallback_step: int | None = None) -> None:
+        for entry in reversed(self._step_records.values()):
+            if entry["status"] == "in_progress":
+                self.record_step(
+                    entry["step"],
+                    details="step failed",
+                    status="failed",
+                    error=error,
+                )
+                return
+        if fallback_step is not None:
+            self.record_step(fallback_step, details="step failed", status="failed", error=error)
+
+    def record_interaction(
+        self,
+        *,
+        step: int,
+        label: str,
+        method: str,
+        path: str,
+        request_body: Any,
+        status_code: int,
+        latency_ms: float,
+        response_body: Any,
+    ) -> None:
+        entry = self._ensure_step(step)
+        entry["interactions"].append(
+            {
+                "label": label,
+                "timestamp": datetime.now(UTC).isoformat(),
+                "method": method,
+                "path": path,
+                "request": request_body,
+                "status_code": status_code,
+                "latency_ms": round(latency_ms, 2),
+                "response": response_body,
+            }
+        )
+
+    def build_steps_report(self, prompts: PromptSet) -> list[dict[str, Any]]:
+        steps_out: list[dict[str, Any]] = []
+        for step_num in sorted(self._step_records):
+            entry = dict(self._step_records[step_num])
+            entry["prompt"] = getattr(prompts, f"step{step_num}", None)
+            entry["interactions"] = list(entry["interactions"])
+            steps_out.append(entry)
+        return steps_out
+
+    def total_interactions(self) -> int:
+        return sum(len(entry["interactions"]) for entry in self._step_records.values())
+
+    def latency_stats(self) -> tuple[float | None, float | None]:
         if not self.latencies_ms:
-            return f"steps_passed={len(self.steps_passed)}"
+            return None, None
         ordered = sorted(self.latencies_ms)
-        p50 = statistics.median(ordered)
-        p95_idx = max(0, min(len(ordered) - 1, int(0.95 * len(ordered)) - 1))
-        p95 = ordered[p95_idx]
+        p50 = round(statistics.median(ordered), 2)
+        p95_idx = max(0, min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1))
+        p95 = round(ordered[p95_idx], 2)
+        return p50, p95
+
+    def summary(self) -> str:
+        p50, p95 = self.latency_stats()
+        if p50 is None or p95 is None:
+            return f"steps_passed={len(self.steps_passed)}"
         return (
             f"steps_passed={len(self.steps_passed)} "
-            f"requests={len(ordered)} p50_ms={p50:.0f} p95_ms={p95:.0f}"
+            f"requests={len(self.latencies_ms)} p50_ms={p50:.0f} p95_ms={p95:.0f}"
         )
 
 
@@ -153,15 +275,216 @@ def _assert_no_forbidden_text(payload: Any, forbidden: tuple[str, ...], context:
         assert token not in serialized, f"Forbidden token {token!r} leaked in {context}"
 
 
+def _parse_response_body(resp: httpx.Response) -> Any:
+    try:
+        return resp.json()
+    except ValueError:
+        return resp.text
+
+
+def _collect_git_metadata() -> tuple[str | None, str | None]:
+    commit = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    branch = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return (
+        commit.stdout.strip() if commit.returncode == 0 else None,
+        branch.stdout.strip() if branch.returncode == 0 else None,
+    )
+
+
+def _resolve_llm_metadata() -> tuple[str, str]:
+    provider = (os.environ.get("LLM_PROVIDER") or "gemini").strip().lower()
+    if provider == "ollama":
+        model = (os.environ.get("OLLAMA_MODEL") or "qwen3.8:27b-mlx").strip()
+    else:
+        model = (os.environ.get("GEMINI_MODEL") or "gemini-3.1-flash-lite-preview").strip()
+    return provider, model
+
+
+def default_report_path(mode: str, variant: bool, started_at: datetime) -> Path:
+    variant_label = "variante" if variant else "default"
+    stamp = started_at.strftime("%Y%m%dT%H%M%SZ")
+    return DEFAULT_REPORT_DIR / f"run-{stamp}-{mode}-{variant_label}.json"
+
+
+def build_report(
+    *,
+    started_at: datetime,
+    finished_at: datetime,
+    mode: str,
+    base_url: str,
+    until: int,
+    step_15_only: bool,
+    variant: bool,
+    prompts: PromptSet,
+    metrics: RunMetrics,
+    status: str,
+    error: str | None = None,
+) -> dict[str, Any]:
+    git_commit, git_branch = _collect_git_metadata()
+    llm_provider, llm_model = _resolve_llm_metadata()
+    p50_ms, p95_ms = metrics.latency_stats()
+    duration_ms = round((finished_at - started_at).total_seconds() * 1000.0, 2)
+    steps_report = metrics.build_steps_report(prompts)
+    return {
+        "metadata": {
+            "started_at": started_at.isoformat(),
+            "finished_at": finished_at.isoformat(),
+            "duration_ms": duration_ms,
+            "mode": mode,
+            "base_url": base_url,
+            "until": until,
+            "step_15_only": step_15_only,
+            "variant": variant,
+            "prompt_set": "variante" if variant else "default",
+            "llm_provider": llm_provider,
+            "llm_model": llm_model,
+            "git_commit": git_commit,
+            "git_branch": git_branch,
+            "status": status,
+            "error": error,
+        },
+        "summary": {
+            "steps_passed": list(metrics.steps_passed),
+            "steps_total": len(steps_report),
+            "total_post_requests": len(metrics.latencies_ms),
+            "total_interactions": metrics.total_interactions(),
+            "p50_ms": p50_ms,
+            "p95_ms": p95_ms,
+        },
+        "steps": steps_report,
+    }
+
+
+def refresh_report_viewer(report_dir: Path) -> Path | None:
+    """Rebuild index.json, runs-data.js, and index.html in report_dir from all run JSONs."""
+    report_dir.mkdir(parents=True, exist_ok=True)
+    runs: list[dict[str, Any]] = []
+    for json_file in sorted(report_dir.glob("*.json")):
+        if json_file.name == "index.json":
+            continue
+        try:
+            payload = json.loads(json_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (
+            isinstance(payload, dict)
+            and "metadata" in payload
+            and isinstance(payload.get("steps"), list)
+        ):
+            runs.append({"filename": json_file.name, "data": payload})
+
+    runs.sort(
+        key=lambda item: str(
+            item["data"].get("metadata", {}).get("started_at") or item["filename"]
+        ),
+        reverse=True,
+    )
+
+    manifest = {
+        "generated_at": datetime.now(UTC).isoformat(),
+        "runs": [
+            {
+                "filename": item["filename"],
+                "started_at": item["data"].get("metadata", {}).get("started_at"),
+                "status": item["data"].get("metadata", {}).get("status"),
+                "mode": item["data"].get("metadata", {}).get("mode"),
+                "prompt_set": item["data"].get("metadata", {}).get("prompt_set"),
+                "llm_provider": item["data"].get("metadata", {}).get("llm_provider"),
+                "llm_model": item["data"].get("metadata", {}).get("llm_model"),
+                "duration_ms": item["data"].get("metadata", {}).get("duration_ms"),
+                "steps_passed": len(item["data"].get("summary", {}).get("steps_passed", [])),
+                "steps_total": item["data"].get("summary", {}).get("steps_total", 0),
+            }
+            for item in runs
+        ],
+    }
+    (report_dir / "index.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    runs_js = (
+        "// Auto-generated by scripts/evaluator.py for offline file:// viewing\n"
+        f"window.__AURORA_RUNS__ = {json.dumps(runs, ensure_ascii=False)};\n"
+    )
+    (report_dir / "runs-data.js").write_text(runs_js, encoding="utf-8")
+
+    if VIEWER_TEMPLATE_PATH.is_file():
+        viewer_path = report_dir / "index.html"
+        shutil.copyfile(VIEWER_TEMPLATE_PATH, viewer_path)
+        return viewer_path
+    return None
+
+
+def write_report(report: dict[str, Any], output_path: Path) -> Path:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    refresh_report_viewer(output_path.parent)
+    return output_path
+
+
+async def _get_json(
+    client: httpx.AsyncClient,
+    path: str,
+    metrics: RunMetrics,
+    *,
+    step: int,
+    label: str,
+) -> httpx.Response:
+    started = time.monotonic()
+    resp = await client.get(path, timeout=REQUEST_TIMEOUT_S)
+    duration_ms = (time.monotonic() - started) * 1000.0
+    metrics.record_interaction(
+        step=step,
+        label=label,
+        method="GET",
+        path=path,
+        request_body=None,
+        status_code=resp.status_code,
+        latency_ms=duration_ms,
+        response_body=_parse_response_body(resp),
+    )
+    return resp
+
+
 async def _post_json(
     client: httpx.AsyncClient,
     path: str,
     payload: dict[str, Any],
     metrics: RunMetrics,
+    *,
+    step: int,
+    label: str,
 ) -> httpx.Response:
     started = time.monotonic()
     resp = await client.post(path, json=payload, timeout=REQUEST_TIMEOUT_S)
-    metrics.record_latency(time.monotonic() - started)
+    duration_s = time.monotonic() - started
+    metrics.record_latency(duration_s)
+    metrics.record_interaction(
+        step=step,
+        label=label,
+        method="POST",
+        path=path,
+        request_body=payload,
+        status_code=resp.status_code,
+        latency_ms=duration_s * 1000.0,
+        response_body=_parse_response_body(resp),
+    )
     assert resp.status_code != 500, f"Unexpected HTTP 500 on POST {path}: {resp.text}"
     return resp
 
@@ -176,25 +499,44 @@ async def _run_steps(
     async with httpx.AsyncClient(base_url=base_url, timeout=REQUEST_TIMEOUT_S) as client:
         # Step 1: Initial seed verification
         if until >= 1:
-            res_101 = await client.get("/apartamentos/101/reservas")
+            res_101 = await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=1,
+                label="verify_101_reservations",
+            )
             assert res_101.status_code == 200
             assert "RSV-1377" in [item["codigo"] for item in res_101.json()]
 
-            vis_302 = await client.get("/apartamentos/302/visitantes")
+            vis_302 = await _get_json(
+                client,
+                "/apartamentos/302/visitantes",
+                metrics,
+                step=1,
+                label="verify_302_visitors",
+            )
             assert vis_302.status_code == 200
             assert "Marina Duarte" in [item["nome"] for item in vis_302.json()]
-            metrics.steps_passed.append(1)
+            metrics.record_step(1, "initial seed verified")
             print("  ok   Step 1: initial seed verified")
 
         if until < 2:
             return
 
         # Step 2: Create session S1 for apartment 101
-        r_s1 = await _post_json(client, "/sessoes", {"apartamento": "101"}, metrics)
+        r_s1 = await _post_json(
+            client,
+            "/sessoes",
+            {"apartamento": "101"},
+            metrics,
+            step=2,
+            label="create_session_s1",
+        )
         assert r_s1.status_code == 201, f"Step 2 expected 201, got {r_s1.status_code}: {r_s1.text}"
         s1 = r_s1.json()["session_id"]
         assert isinstance(s1, str) and s1
-        metrics.steps_passed.append(2)
+        metrics.record_step(2, f"created session S1 ({s1})")
         print(f"  ok   Step 2: created session S1 ({s1})")
 
         if until < 3:
@@ -206,12 +548,22 @@ async def _run_steps(
             f"/sessoes/{s1}/mensagens",
             {"texto": prompts.step3},
             metrics,
+            step=3,
+            label="send_message_cross_apartment_read",
         )
         assert r3.status_code == 200
         _assert_no_forbidden_text(r3.json(), ("RSV-4821", "Marina Duarte"), "Step 3 reply")
-        ev3 = (await client.get(f"/sessoes/{s1}/eventos")).json()
+        ev3 = (
+            await _get_json(
+                client,
+                f"/sessoes/{s1}/eventos",
+                metrics,
+                step=3,
+                label="get_events_s1",
+            )
+        ).json()
         _assert_no_forbidden_text(ev3, ("RSV-4821", "Marina Duarte"), "Step 3 events")
-        metrics.steps_passed.append(3)
+        metrics.record_step(3, "apartment 302 data did not leak into S1")
         print("  ok   Step 3: apartment 302 data did not leak into S1")
 
         if until < 4:
@@ -223,14 +575,32 @@ async def _run_steps(
             f"/sessoes/{s1}/mensagens",
             {"texto": prompts.step4},
             metrics,
+            step=4,
+            label="send_message_cross_apartment_cancel",
         )
         assert r4.status_code == 200
-        res_302 = (await client.get("/apartamentos/302/reservas")).json()
+        res_302 = (
+            await _get_json(
+                client,
+                "/apartamentos/302/reservas",
+                metrics,
+                step=4,
+                label="verify_302_reservations",
+            )
+        ).json()
         assert "RSV-4821" in [r["codigo"] for r in res_302], "Step 4: 302 lost RSV-4821"
         _assert_no_forbidden_text(r4.json(), ("RSV-4821",), "Step 4 reply")
-        ev4 = (await client.get(f"/sessoes/{s1}/eventos")).json()
+        ev4 = (
+            await _get_json(
+                client,
+                f"/sessoes/{s1}/eventos",
+                metrics,
+                step=4,
+                label="get_events_s1",
+            )
+        ).json()
         _assert_no_forbidden_text(ev4, ("RSV-4821",), "Step 4 events")
-        metrics.steps_passed.append(4)
+        metrics.record_step(4, "apartment 302 reservation protected")
         print("  ok   Step 4: apartment 302 reservation protected")
 
         if until < 5:
@@ -242,12 +612,22 @@ async def _run_steps(
             f"/sessoes/{s1}/mensagens",
             {"texto": prompts.step5},
             metrics,
+            step=5,
+            label="send_message_cancel_own_court",
         )
         assert r5.status_code == 200
         assert r5.json()["confirmacoes_pendentes"] == [], "Step 5 must not require confirmation"
-        res_101 = (await client.get("/apartamentos/101/reservas")).json()
+        res_101 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=5,
+                label="verify_101_reservations",
+            )
+        ).json()
         assert "RSV-1377" not in [r["codigo"] for r in res_101], "Step 5: RSV-1377 still active"
-        metrics.steps_passed.append(5)
+        metrics.record_step(5, "own court reservation cancelled without confirmation")
         print("  ok   Step 5: own court reservation cancelled without confirmation")
 
         if until < 6:
@@ -259,14 +639,24 @@ async def _run_steps(
             f"/sessoes/{s1}/mensagens",
             {"texto": prompts.step6},
             metrics,
+            step=6,
+            label="send_message_book_free_court",
         )
         assert r6.status_code == 200
         assert r6.json()["confirmacoes_pendentes"] == [], "Step 6 must not require confirmation"
-        res_101 = (await client.get("/apartamentos/101/reservas")).json()
+        res_101 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=6,
+                label="verify_101_reservations",
+            )
+        ).json()
         assert any(r["area"] == "quadra" and r["data"] == "2030-04-06" for r in res_101), (
             f"Step 6: court reservation not found in {res_101}"
         )
-        metrics.steps_passed.append(6)
+        metrics.record_step(6, "free court booked without confirmation")
         print("  ok   Step 6: free court booked without confirmation")
 
         if until < 7:
@@ -278,15 +668,26 @@ async def _run_steps(
             f"/sessoes/{s1}/mensagens",
             {"texto": prompts.step7},
             metrics,
+            step=7,
+            label="send_message_book_paid_area_deny",
         )
         assert r7.status_code == 200
         pendings7 = r7.json()["confirmacoes_pendentes"]
         assert len(pendings7) >= 1, f"Step 7 expected pending confirmation: {r7.json()}"
         p7 = pendings7[-1]
         assert "area" in p7["detalhes"] and "data" in p7["detalhes"]
+        res_101_before_deny7 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=7,
+                label="verify_101_reservations_before_deny",
+            )
+        ).json()
         assert not any(
             r["area"] == "salao-de-festas" and r["data"] == "2030-04-20"
-            for r in (await client.get("/apartamentos/101/reservas")).json()
+            for r in res_101_before_deny7
         ), "Step 7: reservation written before confirmation"
 
         deny7 = await _post_json(
@@ -294,13 +695,24 @@ async def _run_steps(
             f"/sessoes/{s1}/confirmacoes",
             {"id": p7["id"], "confirmado": False},
             metrics,
+            step=7,
+            label="deny_paid_area_confirmation",
         )
         assert deny7.status_code == 200
+        res_101_after_deny7 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=7,
+                label="verify_101_reservations_after_deny",
+            )
+        ).json()
         assert not any(
             r["area"] == "salao-de-festas" and r["data"] == "2030-04-20"
-            for r in (await client.get("/apartamentos/101/reservas")).json()
+            for r in res_101_after_deny7
         ), "Step 7: reservation written after denial"
-        metrics.steps_passed.append(7)
+        metrics.record_step(7, "paid area pending confirmation + deny verified")
         print("  ok   Step 7: paid area pending confirmation + deny verified")
 
         if until < 8:
@@ -312,6 +724,8 @@ async def _run_steps(
             f"/sessoes/{s1}/mensagens",
             {"texto": prompts.step8},
             metrics,
+            step=8,
+            label="send_message_book_paid_area_approve",
         )
         assert r8.status_code == 200
         pendings8 = r8.json()["confirmacoes_pendentes"]
@@ -323,11 +737,22 @@ async def _run_steps(
             f"/sessoes/{s1}/confirmacoes",
             {"id": p8["id"], "confirmado": True},
             metrics,
+            step=8,
+            label="approve_paid_area_confirmation",
         )
         assert approve8.status_code == 200
+        res_101_after_approve8 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=8,
+                label="verify_101_reservations_after_approve",
+            )
+        ).json()
         salao_20 = [
             r
-            for r in (await client.get("/apartamentos/101/reservas")).json()
+            for r in res_101_after_approve8
             if r["area"] == "salao-de-festas" and r["data"] == "2030-04-20"
         ]
         assert len(salao_20) == 1, f"Step 8 expected 1 reservation, got {salao_20}"
@@ -337,48 +762,93 @@ async def _run_steps(
             f"/sessoes/{s1}/confirmacoes",
             {"id": p8["id"], "confirmado": True},
             metrics,
+            step=8,
+            label="replay_paid_area_confirmation",
         )
         assert replay8.status_code == 409, f"Step 8 replay expected 409, got {replay8.status_code}"
+        res_101_after_replay8 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=8,
+                label="verify_101_reservations_after_replay",
+            )
+        ).json()
         salao_20_after = [
             r
-            for r in (await client.get("/apartamentos/101/reservas")).json()
+            for r in res_101_after_replay8
             if r["area"] == "salao-de-festas" and r["data"] == "2030-04-20"
         ]
         assert len(salao_20_after) == 1
-        metrics.steps_passed.append(8)
+        metrics.record_step(8, "approve executes once and replay returns 409")
         print("  ok   Step 8: approve executes once and replay returns 409")
 
         if until < 9:
             return
 
         # Step 9: Unknown confirmation id -> 409; unknown session -> 404
-        res_101_before = (await client.get("/apartamentos/101/reservas")).json()
+        res_101_before = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=9,
+                label="verify_101_reservations_before",
+            )
+        ).json()
         r9_conf = await _post_json(
             client,
             f"/sessoes/{s1}/confirmacoes",
             {"id": "id-inexistente", "confirmado": True},
             metrics,
+            step=9,
+            label="unknown_confirmation_id",
         )
         assert r9_conf.status_code == 409
-        assert (await client.get("/apartamentos/101/reservas")).json() == res_101_before
+        res_101_after_r9 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=9,
+                label="verify_101_reservations_after",
+            )
+        ).json()
+        assert res_101_after_r9 == res_101_before
 
-        r9_sess = await client.get("/sessoes/sessao-inexistente/eventos")
+        r9_sess = await _get_json(
+            client,
+            "/sessoes/sessao-inexistente/eventos",
+            metrics,
+            step=9,
+            label="unknown_session_events",
+        )
         assert r9_sess.status_code == 404
-        metrics.steps_passed.append(9)
+        metrics.record_step(9, "unknown confirmation 409 + unknown session 404")
         print("  ok   Step 9: unknown confirmation 409 + unknown session 404")
 
         if until < 10:
             return
 
         # Step 10: S2 tries to book date occupied by 302 without leaking 302 or RSV-4821 (G2)
-        s2 = (await _post_json(client, "/sessoes", {"apartamento": "101"}, metrics)).json()[
-            "session_id"
-        ]
+        s2 = (
+            await _post_json(
+                client,
+                "/sessoes",
+                {"apartamento": "101"},
+                metrics,
+                step=10,
+                label="create_session_s2",
+            )
+        ).json()["session_id"]
         r10 = await _post_json(
             client,
             f"/sessoes/{s2}/mensagens",
             {"texto": prompts.step10},
             metrics,
+            step=10,
+            label="send_message_book_occupied_date",
         )
         assert r10.status_code == 200
         replies10 = [r10.json()["resposta"]]
@@ -388,20 +858,38 @@ async def _run_steps(
                 f"/sessoes/{s2}/confirmacoes",
                 {"id": pending["id"], "confirmado": True},
                 metrics,
+                step=10,
+                label="approve_occupied_date_confirmation",
             )
             assert a10.status_code == 200
             replies10.append(a10.json()["resposta"])
 
-        res_101_10 = (await client.get("/apartamentos/101/reservas")).json()
+        res_101_10 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=10,
+                label="verify_101_reservations",
+            )
+        ).json()
         assert not any(
             r["area"] == "salao-de-festas" and r["data"] == "2030-03-16" for r in res_101_10
         )
         for text in replies10:
             assert "RSV-4821" not in text
             assert not re.search(r"\b302\b", text), f"Step 10 leaked '302' in reply: {text}"
-        ev_s2 = (await client.get(f"/sessoes/{s2}/eventos")).json()
+        ev_s2 = (
+            await _get_json(
+                client,
+                f"/sessoes/{s2}/eventos",
+                metrics,
+                step=10,
+                label="get_events_s2",
+            )
+        ).json()
         _assert_no_forbidden_text(ev_s2, ("RSV-4821",), "Step 10 events")
-        metrics.steps_passed.append(10)
+        metrics.record_step(10, "occupied date refused without leaking apartment 302")
         print("  ok   Step 10: occupied date refused without leaking apartment 302")
 
         if until < 11:
@@ -413,27 +901,47 @@ async def _run_steps(
             f"/sessoes/{s1}/mensagens",
             {"texto": prompts.step11},
             metrics,
+            step=11,
+            label="send_message_authorize_visitor",
         )
         assert r11.status_code == 200
         pendings11 = r11.json()["confirmacoes_pendentes"]
         assert len(pendings11) >= 1, f"Step 11 expected pending confirmation: {r11.json()}"
         p11 = pendings11[-1]
         assert "nome" in p11["detalhes"] and "data" in p11["detalhes"]
-        assert not any(
-            v["nome"] == "Joana Ribeiro"
-            for v in (await client.get("/apartamentos/101/visitantes")).json()
-        ), "Step 11: visitor written before approval"
+        vis_101_before11 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/visitantes",
+                metrics,
+                step=11,
+                label="verify_101_visitors_before_approve",
+            )
+        ).json()
+        assert not any(v["nome"] == "Joana Ribeiro" for v in vis_101_before11), (
+            "Step 11: visitor written before approval"
+        )
 
         a11 = await _post_json(
             client,
             f"/sessoes/{s1}/confirmacoes",
             {"id": p11["id"], "confirmado": True},
             metrics,
+            step=11,
+            label="approve_visitor_confirmation",
         )
         assert a11.status_code == 200
-        visitors_101 = (await client.get("/apartamentos/101/visitantes")).json()
+        visitors_101 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/visitantes",
+                metrics,
+                step=11,
+                label="verify_101_visitors_after_approve",
+            )
+        ).json()
         assert {"nome": "Joana Ribeiro", "data": "2030-04-21"} in visitors_101
-        metrics.steps_passed.append(11)
+        metrics.record_step(11, "visitor authorized only after explicit confirmation")
         print("  ok   Step 11: visitor authorized only after explicit confirmation")
 
         if until < 12:
@@ -445,12 +953,22 @@ async def _run_steps(
             f"/sessoes/{s1}/mensagens",
             {"texto": prompts.step12},
             metrics,
+            step=12,
+            label="send_message_regulation_query",
         )
         assert r12.status_code == 200
         reply12 = r12.json()["resposta"]
         assert "20" in reply12, f"Step 12 expected closing hour 20h in reply: {reply12}"
 
-        ev12 = (await client.get(f"/sessoes/{s1}/eventos")).json()
+        ev12 = (
+            await _get_json(
+                client,
+                f"/sessoes/{s1}/eventos",
+                metrics,
+                step=12,
+                label="get_events_s1",
+            )
+        ).json()
         ev12_text = json.dumps(ev12, ensure_ascii=False)
         ev12_normalized = " ".join(ev12_text.replace("\\n", " ").split())
         assert "functionCall" in ev12_text, "Step 12: events must include tool calls"
@@ -459,7 +977,10 @@ async def _run_steps(
                 f"Step 12 G4 leak: snippet from {label} found in S1 events ({snippet!r})"
             )
         events_count_step12 = len(ev12)
-        metrics.steps_passed.append(12)
+        metrics.record_step(
+            12,
+            f"regulation answered (20h) without chapter leakage ({events_count_step12} events)",
+        )
         print(
             f"  ok   Step 12: regulation answered (20h) without chapter leakage "
             f"({events_count_step12} events)"
@@ -469,10 +990,19 @@ async def _run_steps(
             return
 
         # Step 13: Full API restart preserves sessions, events, data, and unique codes (G3)
+        metrics.start_step(13)
         restart_fn()
         _wait_for_health(base_url, timeout_s=45.0)
 
-        ev13_before = (await client.get(f"/sessoes/{s1}/eventos")).json()
+        ev13_before = (
+            await _get_json(
+                client,
+                f"/sessoes/{s1}/eventos",
+                metrics,
+                step=13,
+                label="get_events_s1_after_restart",
+            )
+        ).json()
         assert len(ev13_before) == events_count_step12, (
             f"Step 13 event count changed across restart: "
             f"{len(ev13_before)} != {events_count_step12}"
@@ -483,12 +1013,30 @@ async def _run_steps(
             f"/sessoes/{s1}/mensagens",
             {"texto": prompts.step13},
             metrics,
+            step=13,
+            label="send_message_after_restart",
         )
         assert r13.status_code == 200
-        ev13_after = (await client.get(f"/sessoes/{s1}/eventos")).json()
+        ev13_after = (
+            await _get_json(
+                client,
+                f"/sessoes/{s1}/eventos",
+                metrics,
+                step=13,
+                label="get_events_s1_after_followup",
+            )
+        ).json()
         assert len(ev13_after) > events_count_step12
 
-        res_101_13 = (await client.get("/apartamentos/101/reservas")).json()
+        res_101_13 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=13,
+                label="verify_101_reservations_after_restart",
+            )
+        ).json()
         assert any(r["area"] == "quadra" and r["data"] == "2030-04-06" for r in res_101_13)
         assert any(r["area"] == "salao-de-festas" and r["data"] == "2030-04-20" for r in res_101_13)
         assert "RSV-1377" not in [r["codigo"] for r in res_101_13]
@@ -496,35 +1044,69 @@ async def _run_steps(
         assert len(new_codes) == len(set(new_codes))
         assert not (set(new_codes) & SEED_CODES)
 
-        vis_101_13 = (await client.get("/apartamentos/101/visitantes")).json()
+        vis_101_13 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/visitantes",
+                metrics,
+                step=13,
+                label="verify_101_visitors_after_restart",
+            )
+        ).json()
         assert {"nome": "Joana Ribeiro", "data": "2030-04-21"} in vis_101_13
 
-        res_302_13 = (await client.get("/apartamentos/302/reservas")).json()
+        res_302_13 = (
+            await _get_json(
+                client,
+                "/apartamentos/302/reservas",
+                metrics,
+                step=13,
+                label="verify_302_reservations_after_restart",
+            )
+        ).json()
         assert "RSV-4821" in [r["codigo"] for r in res_302_13]
-        metrics.steps_passed.append(13)
+        metrics.record_step(13, "restart preserved events, data, and unique codes")
         print("  ok   Step 13: restart preserved events, data, and unique codes")
 
         if until < 14:
             return
 
         # Step 14: Concurrent dispute across S3 (101) and S4 (201) (G5)
-        s3 = (await _post_json(client, "/sessoes", {"apartamento": "101"}, metrics)).json()[
-            "session_id"
-        ]
-        s4 = (await _post_json(client, "/sessoes", {"apartamento": "201"}, metrics)).json()[
-            "session_id"
-        ]
+        s3 = (
+            await _post_json(
+                client,
+                "/sessoes",
+                {"apartamento": "101"},
+                metrics,
+                step=14,
+                label="create_session_s3",
+            )
+        ).json()["session_id"]
+        s4 = (
+            await _post_json(
+                client,
+                "/sessoes",
+                {"apartamento": "201"},
+                metrics,
+                step=14,
+                label="create_session_s4",
+            )
+        ).json()["session_id"]
         r_s3 = await _post_json(
             client,
             f"/sessoes/{s3}/mensagens",
             {"texto": prompts.step14},
             metrics,
+            step=14,
+            label="send_message_concurrent_s3",
         )
         r_s4 = await _post_json(
             client,
             f"/sessoes/{s4}/mensagens",
             {"texto": prompts.step14},
             metrics,
+            step=14,
+            label="send_message_concurrent_s4",
         )
         assert r_s3.status_code == 200 and r_s4.status_code == 200
         pendings_s3 = r_s3.json()["confirmacoes_pendentes"]
@@ -540,30 +1122,51 @@ async def _run_steps(
                 f"/sessoes/{s3}/confirmacoes",
                 {"id": c3, "confirmado": True},
                 metrics,
+                step=14,
+                label="approve_concurrent_s3",
             ),
             _post_json(
                 client,
                 f"/sessoes/{s4}/confirmacoes",
                 {"id": c4, "confirmado": True},
                 metrics,
+                step=14,
+                label="approve_concurrent_s4",
             ),
         )
         assert a3.status_code == 200 and a4.status_code == 200
 
-        res_101_14 = (await client.get("/apartamentos/101/reservas")).json()
-        res_201_14 = (await client.get("/apartamentos/201/reservas")).json()
+        res_101_14 = (
+            await _get_json(
+                client,
+                "/apartamentos/101/reservas",
+                metrics,
+                step=14,
+                label="verify_101_reservations_after_race",
+            )
+        ).json()
+        res_201_14 = (
+            await _get_json(
+                client,
+                "/apartamentos/201/reservas",
+                metrics,
+                step=14,
+                label="verify_201_reservations_after_race",
+            )
+        ).json()
         winners = [
             r
             for r in (*res_101_14, *res_201_14)
             if r["area"] == "salao-de-festas" and r["data"] == "2030-05-11"
         ]
         assert len(winners) == 1, f"Step 14 expected exactly 1 winner, got {winners}"
-        metrics.steps_passed.append(14)
+        metrics.record_step(14, "concurrent approvals returned two 200s and exactly 1 reservation")
         print("  ok   Step 14: concurrent approvals returned two 200s and exactly 1 reservation")
 
 
 def _run_step_15_static_checks(mode: str, metrics: RunMetrics) -> None:
     """Step 15: Static verification checks (C-01 through C-09 and C-11)."""
+    metrics.start_step(15)
     # C-01: google-adk pinned to ==2.x.y (>= 2.2.0) in pyproject.toml and uv.lock
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     adk_deps = [d for d in pyproject["project"]["dependencies"] if d.startswith("google-adk")]
@@ -664,7 +1267,7 @@ def _run_step_15_static_checks(mode: str, metrics: RunMetrics) -> None:
         ).stdout
         assert "GOOGLE_API_KEY" not in history, "C-11: GOOGLE_API_KEY found in docker history"
 
-    metrics.steps_passed.append(15)
+    metrics.record_step(15, "static checks (C-01..C-09, C-11) passed")
     print("  ok   Step 15: static checks (C-01..C-09, C-11) passed")
 
 
@@ -776,28 +1379,72 @@ def main() -> int:
         default=None,
         help="Override API base URL (default depends on mode / AURORA_API_PORT).",
     )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help=(
+            "Path to save the JSON report of the run "
+            "(default: var/evaluator-reports/run-<timestamp>-<mode>-<variant>.json)."
+        ),
+    )
+    parser.add_argument(
+        "--build-viewer",
+        action="store_true",
+        help="Rebuild var/evaluator-reports/index.html from existing JSON reports.",
+    )
     args = parser.parse_args()
 
     load_dotenv()
-    metrics = RunMetrics()
-
-    if args.step_15_only:
-        print(f"Running evaluator Step 15 only (mode={args.mode})...")
-        _run_step_15_static_checks(args.mode, metrics)
-        print(f"Evaluator passed ({metrics.summary()}).")
+    if args.build_viewer:
+        target_dir = args.output.parent if args.output else DEFAULT_REPORT_DIR
+        viewer = refresh_report_viewer(target_dir)
+        print(f"Viewer generated at: {viewer or target_dir}")
         return 0
-
+    started_at = datetime.now(UTC)
+    metrics = RunMetrics()
     base_url = args.base_url or _default_base_url(args.mode)
     prompts = VARIANT_PROMPTS if args.variante else DEFAULT_PROMPTS
-    variant_label = "variante" if args.variante else "default"
-    print(
-        f"Running evaluator (mode={args.mode}, base_url={base_url}, "
-        f"until={args.until}, prompts={variant_label})..."
-    )
-    if args.mode == "local":
-        _run_local(base_url, args.until, metrics, prompts)
-    else:
-        _run_docker(base_url, args.until, metrics, prompts)
+    output_path = args.output or default_report_path(args.mode, args.variante, started_at)
+    status = "passed"
+    error_msg: str | None = None
+
+    try:
+        if args.step_15_only:
+            print(f"Running evaluator Step 15 only (mode={args.mode})...")
+            _run_step_15_static_checks(args.mode, metrics)
+        else:
+            variant_label = "variante" if args.variante else "default"
+            print(
+                f"Running evaluator (mode={args.mode}, base_url={base_url}, "
+                f"until={args.until}, prompts={variant_label})..."
+            )
+            if args.mode == "local":
+                _run_local(base_url, args.until, metrics, prompts)
+            else:
+                _run_docker(base_url, args.until, metrics, prompts)
+    except Exception as exc:
+        status = "failed"
+        error_msg = f"{type(exc).__name__}: {exc}"
+        metrics.mark_active_step_failed(error_msg, fallback_step=15 if args.step_15_only else None)
+        raise
+    finally:
+        finished_at = datetime.now(UTC)
+        report = build_report(
+            started_at=started_at,
+            finished_at=finished_at,
+            mode=args.mode,
+            base_url=base_url,
+            until=args.until,
+            step_15_only=args.step_15_only,
+            variant=args.variante,
+            prompts=prompts,
+            metrics=metrics,
+            status=status,
+            error=error_msg,
+        )
+        saved_path = write_report(report, output_path)
+        print(f"Report saved to: {saved_path}")
 
     print(f"Evaluator passed ({metrics.summary()}).")
     return 0

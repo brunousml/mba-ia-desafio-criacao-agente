@@ -1,4 +1,83 @@
 services:
+
+  adk-web:
+    build: .
+    image: aurora-api:local
+    profiles: [ "adk" ]
+    command: [ "adk", "web", "--host", "0.0.0.0", "--port", "8001", "/app/src/aurora/infrastructure/adk" ]
+    env_file: .env
+    environment:
+      # Override empty values coming from .env (copied from .env.example).
+      OLLAMA_API_BASE: http://host.docker.internal:11434
+      CONDOMINIUM_DB: /app/var/condominium.db
+      SESSIONS_DB: /app/var/sessions.db
+    ports:
+      - "127.0.0.1:${AURORA_ADK_WEB_PORT:-18001}:8001"     # interactive ADK web UI/API for local development
+    volumes:
+      - aurora-var:/app/var       # named volume shared with api (SQLite WAL)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # host Ollama (Linux)
+    stop_grace_period: 60s
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/list-apps')" ]
+      interval: 10s
+      start_period: 20s
+
+  evaluator:
+    build:
+      context: .
+      dockerfile: Dockerfile.evaluator
+    image: aurora-evaluator:local
+    profiles: [ "panel" ]
+    env_file: .env
+    environment:
+      # Override empty values coming from .env (copied from .env.example).
+      OLLAMA_API_BASE: http://host.docker.internal:11434
+      CONDOMINIUM_DB: /tmp/eval/condominium.db
+      SESSIONS_DB: /tmp/eval/sessions.db
+    volumes:
+      - .:/app:ro
+      - ./var/evaluator-reports:/app/var/evaluator-reports
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # host Ollama (Linux)
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/saude')" ]
+      interval: 10s
+      start_period: 10s
+
+  panel:
+    image: python:3.12-slim
+    profiles: [ "panel" ]
+    command:
+      - python
+      - /app/scripts/chat_tester_server.py
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8001"
+      - --api-url
+      - http://api:8000
+      - --eval-url
+      - http://evaluator:8002
+      - --reports-dir
+      - /app/reports
+    environment:
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "127.0.0.1:${AURORA_PANEL_PORT:-8001}:8001"     # unified Evaluator Reports & Manual Chat UI
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./var/evaluator-reports:/app/reports:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      evaluator:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/')" ]
+      interval: 10s
+      start_period: 5s
+
   api:
     build: .
     image: aurora-api:local
@@ -21,27 +100,6 @@ services:
       interval: 10s
       start_period: 20s
 
-  adk-web:
-    build: .
-    image: aurora-api:local
-    profiles: ["adk"]
-    command: ["adk", "web", "--host", "0.0.0.0", "--port", "8001", "/app/src/aurora/infrastructure/adk"]
-    env_file: .env
-    environment:
-      # Override empty values coming from .env (copied from .env.example).
-      OLLAMA_API_BASE: http://host.docker.internal:11434
-      CONDOMINIUM_DB: /app/var/condominium.db
-      SESSIONS_DB: /app/var/sessions.db
-    ports:
-      - "127.0.0.1:${AURORA_ADK_WEB_PORT:-18001}:8001"     # interactive ADK web UI/API for local development
-    volumes:
-      - aurora-var:/app/var       # named volume shared with api (SQLite WAL)
-    extra_hosts:
-      - "host.docker.internal:host-gateway"   # host Ollama (Linux)
-    stop_grace_period: 60s
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/list-apps')"]
-      interval: 10s
-      start_period: 20s
+
 volumes:
   aurora-var:
