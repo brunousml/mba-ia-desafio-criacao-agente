@@ -1724,11 +1724,212 @@
     }
 
     .chat-data-row:first-of-type { border-top: none; padding-top: 0; }
+
+    /* ===== Evaluator Runner Modal ===== */
+    .eval-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 11, 20, 0.72);
+      backdrop-filter: blur(4px);
+      z-index: 120;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .eval-modal-backdrop.open {
+      display: flex;
+    }
+
+    .eval-modal {
+      width: 100%;
+      max-width: 780px;
+      max-height: 88vh;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .eval-modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .eval-modal-header h3 {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .eval-modal-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .eval-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .eval-form-grid { grid-template-columns: 1fr; }
+    }
+
+    .eval-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .eval-field label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .eval-checks {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--text);
+    }
+
+    .eval-checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .eval-cmd-box {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      overflow-x: auto;
+    }
+
+    .eval-notice {
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      line-height: 1.45;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      background: var(--amber-soft);
+      color: var(--text);
+      display: none;
+    }
+
+    .eval-notice code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: var(--bg-code);
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .eval-console {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      min-height: 200px;
+      max-height: 320px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
   </style>
 </head>
 <body>
   <div class="drop-overlay" id="dropOverlay">
     <div class="drop-box">Solte o arquivo JSON do avaliador aqui</div>
+  </div>
+
+  <!-- Evaluator Runner Modal -->
+  <div class="eval-modal-backdrop" id="evalModal" role="dialog" aria-modal="true" aria-labelledby="evalModalTitle">
+    <div class="eval-modal">
+      <div class="eval-modal-header">
+        <h3 id="evalModalTitle">
+          <span>▶ Executar Evaluation (scripts/evaluator.py)</span>
+          <span class="chat-badge chat-badge-accent" id="evalStatusBadge">Ocioso</span>
+        </h3>
+        <button class="icon-btn" id="evalModalCloseBtn" type="button" title="Fechar">✕</button>
+      </div>
+      <div class="eval-modal-body">
+        <div class="eval-notice" id="evalNotice"></div>
+
+        <div class="eval-form-grid">
+          <div class="eval-field">
+            <label for="evalModeSelect">Modo de execução (--mode)</label>
+            <select class="chat-select" id="evalModeSelect">
+              <option value="docker">docker (Docker Compose — padrão)</option>
+              <option value="local">local (uv run, sem container)</option>
+            </select>
+          </div>
+          <div class="eval-field">
+            <label for="evalUntilSelect">Executar até o passo (--until)</label>
+            <select class="chat-select" id="evalUntilSelect">
+              <option value="15" selected>15 — Completo (todos os passos + C-01..C-11)</option>
+              <option value="14">14 — Até disputa simultânea G5 (sem Passo 15)</option>
+              <option value="13">13 — Até reinício completo G3</option>
+              <option value="12">12 — Até regulamento G4</option>
+              <option value="11">11 — Até visitante G1</option>
+              <option value="8">8 — Até reserva paga + 409</option>
+              <option value="5">5 — Até isolamento e cancelamento</option>
+              <option value="1">1 — Apenas verificação inicial do seed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="eval-checks">
+          <label><input type="checkbox" id="evalVarianteCheck" /> Usar mensagens alternativas (<code>--variante</code>)</label>
+          <label><input type="checkbox" id="evalStep15Check" /> Somente Passo 15 estático (<code>--step-15-only</code>, sem LLM)</label>
+        </div>
+
+        <div class="eval-cmd-box">
+          <span id="evalCmdPreview">uv run python scripts/evaluator.py --mode docker --until 15</span>
+          <button class="chat-btn chat-btn-ghost chat-btn-sm" id="evalCopyCmdBtn" type="button">Copiar</button>
+        </div>
+
+        <div class="chat-row" style="justify-content:space-between; flex-wrap:wrap;">
+          <div class="chat-row">
+            <button class="chat-btn chat-btn-emerald" id="evalRunBtn" type="button">▶ Executar Evaluation</button>
+            <button class="chat-btn chat-btn-rose" id="evalStopBtn" type="button" style="display:none;">■ Parar</button>
+          </div>
+          <span id="evalMetaInfo" style="font-size:11.5px; color:var(--text-muted);"></span>
+        </div>
+
+        <pre class="eval-console" id="evalConsole">Pronto para executar scripts/evaluator.py. Escolha as opções acima e clique em "Executar Evaluation".</pre>
+      </div>
+    </div>
   </div>
 
   <div class="app-shell">
@@ -1762,6 +1963,7 @@
             <button class="mini-pill" data-run-filter="passed">Passaram</button>
             <button class="mini-pill" data-run-filter="failed">Falharam</button>
           </div>
+          <button class="chat-btn chat-btn-primary chat-btn-full" id="openEvalModalBtn" type="button">▶ Executar Evaluation</button>
         </div>
 
         <div class="runs-list" id="runsList"></div>
@@ -2646,6 +2848,7 @@
       if (e.dataTransfer?.files?.length) ingestFiles(e.dataTransfer.files);
     });
 
+    window.__auroraReloadRuns = loadInitialRuns;
     loadInitialRuns();
   </script>
 
@@ -3457,6 +3660,233 @@
       els.apiBaseInput.value = chatState.apiBase;
       renderAll();
       setMode(chatState.mode);
+    })();
+  </script>
+
+  <!-- Evaluator Runner Script (isolated IIFE) -->
+  <script>
+    (() => {
+      const els = {
+        openBtn: document.getElementById("openEvalModalBtn"),
+        modal: document.getElementById("evalModal"),
+        closeBtn: document.getElementById("evalModalCloseBtn"),
+        statusBadge: document.getElementById("evalStatusBadge"),
+        notice: document.getElementById("evalNotice"),
+        modeSelect: document.getElementById("evalModeSelect"),
+        untilSelect: document.getElementById("evalUntilSelect"),
+        varianteCheck: document.getElementById("evalVarianteCheck"),
+        step15Check: document.getElementById("evalStep15Check"),
+        cmdPreview: document.getElementById("evalCmdPreview"),
+        copyCmdBtn: document.getElementById("evalCopyCmdBtn"),
+        runBtn: document.getElementById("evalRunBtn"),
+        stopBtn: document.getElementById("evalStopBtn"),
+        metaInfo: document.getElementById("evalMetaInfo"),
+        consoleEl: document.getElementById("evalConsole"),
+      };
+
+      let pollTimer = null;
+      let wasRunning = false;
+      let capabilities = null;
+
+      function buildCliPreview() {
+        const mode = els.modeSelect.value;
+        const until = els.untilSelect.value;
+        const parts = ["uv run python scripts/evaluator.py", `--mode ${mode}`];
+        if (els.step15Check.checked) {
+          parts.push("--step-15-only");
+        } else {
+          if (until !== "15") parts.push(`--until ${until}`);
+          if (els.varianteCheck.checked) parts.push("--variante");
+        }
+        els.cmdPreview.textContent = parts.join(" ");
+        els.untilSelect.disabled = els.step15Check.checked;
+        els.varianteCheck.disabled = els.step15Check.checked;
+      }
+
+      function setNotice(html) {
+        if (!html) {
+          els.notice.style.display = "none";
+          els.notice.innerHTML = "";
+          return;
+        }
+        els.notice.innerHTML = html;
+        els.notice.style.display = "block";
+      }
+
+      function applyStatus(data) {
+        capabilities = data.capabilities || null;
+        const running = Boolean(data.running);
+
+        if (capabilities && !capabilities.can_run) {
+          setNotice(
+            `<strong>Execução direta indisponível neste servidor:</strong> ${capabilities.reason || ""}`
+          );
+          els.runBtn.disabled = true;
+        } else {
+          setNotice("");
+          els.runBtn.disabled = running;
+        }
+
+        if (capabilities && Array.isArray(capabilities.available_modes) && capabilities.available_modes.length) {
+          for (const opt of els.modeSelect.options) {
+            opt.disabled = !capabilities.available_modes.includes(opt.value);
+          }
+          if (!capabilities.available_modes.includes(els.modeSelect.value)) {
+            els.modeSelect.value = capabilities.available_modes[0];
+            buildCliPreview();
+          }
+        }
+
+        els.stopBtn.style.display = running ? "inline-flex" : "none";
+        els.openBtn.textContent = running ? "⏳ Evaluation rodando..." : "▶ Executar Evaluation";
+
+        if (running) {
+          els.statusBadge.className = "chat-badge chat-badge-amber";
+          els.statusBadge.textContent = "Executando...";
+        } else if (data.exit_code === 0) {
+          els.statusBadge.className = "chat-badge chat-badge-emerald";
+          els.statusBadge.textContent = "Passou (exit 0)";
+        } else if (typeof data.exit_code === "number") {
+          els.statusBadge.className = "chat-badge chat-badge-rose";
+          els.statusBadge.textContent = `Falhou (exit ${data.exit_code})`;
+        } else {
+          els.statusBadge.className = "chat-badge chat-badge-accent";
+          els.statusBadge.textContent = "Ocioso";
+        }
+
+        if (data.report_filename) {
+          els.metaInfo.textContent = `Relatório: ${data.report_filename}`;
+        }
+
+        if (Array.isArray(data.logs) && data.logs.length > 0) {
+          els.consoleEl.textContent = data.logs.join("\n");
+          els.consoleEl.scrollTop = els.consoleEl.scrollHeight;
+        }
+
+        if (wasRunning && !running) {
+          stopPolling();
+          if (typeof window.__auroraReloadRuns === "function") {
+            window.__auroraReloadRuns();
+          }
+        }
+        wasRunning = running;
+
+        if (running && !pollTimer) {
+          startPolling();
+        }
+      }
+
+      async function fetchStatus() {
+        if (!window.location.protocol.startsWith("http")) {
+          setNotice(
+            "<strong>Modo offline (file://):</strong> para executar o evaluator pelo navegador, inicie o servidor com <code>python3 scripts/chat_tester_server.py</code> e abra <code>http://127.0.0.1:8001</code>."
+          );
+          els.runBtn.disabled = true;
+          return;
+        }
+        try {
+          const resp = await fetch("/eval/status", { cache: "no-store" });
+          if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status}`);
+          }
+          const data = await resp.json();
+          applyStatus(data);
+        } catch {
+          setNotice(
+            "<strong>Runner `/eval/status` indisponível:</strong> inicie o painel via <code>python3 scripts/chat_tester_server.py</code> para executar o script pelo navegador."
+          );
+          els.runBtn.disabled = true;
+          stopPolling();
+        }
+      }
+
+      function startPolling() {
+        if (pollTimer) return;
+        pollTimer = setInterval(fetchStatus, 1000);
+      }
+
+      function stopPolling() {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      async function startRun() {
+        els.runBtn.disabled = true;
+        els.consoleEl.textContent = "Iniciando scripts/evaluator.py...";
+        try {
+          const resp = await fetch("/eval/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              mode: els.modeSelect.value,
+              until: Number(els.untilSelect.value),
+              variante: els.varianteCheck.checked,
+              step_15_only: els.step15Check.checked,
+            }),
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            setNotice(`<strong>Erro (${resp.status}):</strong> ${data.detail || "Falha ao iniciar execução."}`);
+            els.runBtn.disabled = false;
+            return;
+          }
+          wasRunning = true;
+          applyStatus(data);
+          startPolling();
+        } catch (err) {
+          setNotice(`<strong>Erro de rede:</strong> ${err instanceof Error ? err.message : String(err)}`);
+          els.runBtn.disabled = false;
+        }
+      }
+
+      async function stopRun() {
+        try {
+          const resp = await fetch("/eval/stop", { method: "POST" });
+          const data = await resp.json();
+          if (resp.ok) applyStatus(data);
+        } catch {
+          // ignore
+        }
+      }
+
+      els.openBtn.addEventListener("click", () => {
+        els.modal.classList.add("open");
+        buildCliPreview();
+        fetchStatus();
+      });
+      els.closeBtn.addEventListener("click", () => els.modal.classList.remove("open"));
+      els.modal.addEventListener("click", (e) => {
+        if (e.target === els.modal) els.modal.classList.remove("open");
+      });
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && els.modal.classList.contains("open")) {
+          els.modal.classList.remove("open");
+        }
+      });
+
+      els.modeSelect.addEventListener("change", buildCliPreview);
+      els.untilSelect.addEventListener("change", buildCliPreview);
+      els.varianteCheck.addEventListener("change", buildCliPreview);
+      els.step15Check.addEventListener("change", buildCliPreview);
+
+      els.copyCmdBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(els.cmdPreview.textContent || "");
+          els.copyCmdBtn.textContent = "Copiado!";
+          setTimeout(() => {
+            els.copyCmdBtn.textContent = "Copiar";
+          }, 1200);
+        } catch {
+          prompt("Copie o comando:", els.cmdPreview.textContent || "");
+        }
+      });
+
+      els.runBtn.addEventListener("click", startRun);
+      els.stopBtn.addEventListener("click", stopRun);
+
+      buildCliPreview();
     })();
   </script>
 </body>

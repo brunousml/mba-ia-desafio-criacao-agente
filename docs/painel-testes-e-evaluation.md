@@ -148,6 +148,8 @@ No topo da barra lateral esquerda, alterne livremente entre os dois modos:
 ### Aba 📊 Relatórios (`#reports`)
 
 - **Lista de execuções**: mostra todas as rodadas presentes em `var/evaluator-reports/`, ordenadas da mais recente para a mais antiga, com filtro por status (`Todas`, `Passaram`, `Falharam`).
+- **▶ Executar Evaluation direto do navegador**: abre um modal para escolher `--mode` (`docker` / `local`), `--until` (`1`–`15`), `--variante` e `--step-15-only`, acompanha o log em tempo real, permite interromper (**■ Parar**) e recarrega automaticamente o relatório recém-gerado na lista ao concluir.
+  - *Nota:* requer que o servidor do painel esteja rodando no host (`python3 scripts/chat_tester_server.py`), onde `uv`/`docker` e escrita em `var/evaluator-reports/` estão disponíveis. No container `panel` (ou via `file://`), o modal exibe o comando CLI pronto com botão **Copiar**.
 - **Importação ad-hoc**: botão **+ Carregar JSON** ou arrastar e soltar (drag-and-drop) qualquer relatório `.json` para comparar rodadas.
 - **Resumo e Garantias**: KPIs de aprovação, latência (`p50`/`p95`), duração total e matriz de cobertura das garantias **G1–G5** e checagens **C**.
 - **Detalhe por passo**: exibe prompt enviado, resposta do modelo, confirmações pendentes, chamadas de tools/eventos e payloads HTTP de cada interação.

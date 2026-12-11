@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Local dev server + reverse proxy for scripts/evaluator_viewer.html.
+"""Local dev server + reverse proxy + evaluator runner for scripts/evaluator_viewer.html.
 
 Serves the unified Evaluator Reports & Manual Chat UI on http://127.0.0.1:8001,
-exposes saved report files from var/evaluator-reports/, and proxies /api/*
-requests to the Residencial Aurora API (default http://127.0.0.1:8000),
-avoiding CORS restrictions without modifying the production FastAPI app.
+exposes saved report files from var/evaluator-reports/, proxies /api/* requests
+to the Residencial Aurora API (default http://127.0.0.1:8000), and exposes
+/eval/* endpoints so the HTML panel can run scripts/evaluator.py directly.
 
 Usage:
     python3 scripts/chat_tester_server.py
@@ -14,17 +14,29 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import deque
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPTS_DIR.parent
 HTML_PATH = SCRIPTS_DIR / "evaluator_viewer.html"
+EVALUATOR_PATH = SCRIPTS_DIR / "evaluator.py"
 DEFAULT_REPORTS_DIR = REPO_ROOT / "var" / "evaluator-reports"
 
+MAX_LOG_LINES = 400
 HOP_BY_HOP_HEADERS = frozenset(
     {
         "connection",
@@ -41,7 +53,180 @@ HOP_BY_HOP_HEADERS = frozenset(
 )
 
 
-def make_handler(api_base_url: str, reports_dir: Path) -> type[BaseHTTPRequestHandler]:
+def _is_writable_dir(directory: Path) -> bool:
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return False
+    return os.access(directory, os.W_OK)
+
+
+class EvaluatorRunner:
+    """Thread-safe subprocess manager for executing scripts/evaluator.py from the UI."""
+
+    def __init__(self, reports_dir: Path) -> None:
+        self._reports_dir = reports_dir.resolve()
+        self._lock = threading.Lock()
+        self._process: subprocess.Popen[str] | None = None
+        self._logs: deque[str] = deque(maxlen=MAX_LOG_LINES)
+        self._started_at: str | None = None
+        self._finished_at: str | None = None
+        self._exit_code: int | None = None
+        self._command: list[str] = []
+        self._report_filename: str | None = None
+
+    def capabilities(self) -> dict[str, Any]:
+        has_script = EVALUATOR_PATH.is_file()
+        has_uv = shutil.which("uv") is not None
+        has_httpx = importlib.util.find_spec("httpx") is not None
+        has_docker = shutil.which("docker") is not None
+        writable = _is_writable_dir(self._reports_dir)
+
+        available_modes: list[str] = []
+        if has_script and writable and (has_uv or has_httpx):
+            if has_docker:
+                available_modes.append("docker")
+            if has_uv:
+                available_modes.append("local")
+
+        reason: str | None = None
+        if not has_script:
+            reason = "scripts/evaluator.py não encontrado."
+        elif not writable:
+            reason = (
+                "Diretório de relatórios está somente-leitura (ex.: container panel). "
+                "Rode `python3 scripts/chat_tester_server.py` no host para executar pelo navegador."
+            )
+        elif not available_modes:
+            reason = (
+                "uv/docker não disponíveis neste ambiente (ex.: container panel). "
+                "Rode `python3 scripts/chat_tester_server.py` no host para executar pelo navegador."
+            )
+
+        return {
+            "can_run": bool(available_modes),
+            "available_modes": available_modes,
+            "has_uv": has_uv,
+            "has_docker": has_docker,
+            "reports_writable": writable,
+            "reason": reason,
+        }
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            running = self._process is not None and self._process.poll() is None
+            return {
+                "capabilities": self.capabilities(),
+                "running": running,
+                "exit_code": self._exit_code,
+                "started_at": self._started_at,
+                "finished_at": self._finished_at,
+                "command": list(self._command),
+                "logs": list(self._logs),
+                "report_filename": self._report_filename,
+            }
+
+    def start(
+        self,
+        *,
+        mode: str,
+        until: int,
+        variante: bool,
+        step_15_only: bool,
+    ) -> tuple[int, dict[str, Any]]:
+        caps = self.capabilities()
+        if not caps["can_run"]:
+            return 501, {"detail": caps["reason"] or "Execução indisponível neste ambiente."}
+        if mode not in ("docker", "local"):
+            return 400, {"detail": "Parâmetro 'mode' deve ser 'docker' ou 'local'."}
+        if mode not in caps["available_modes"]:
+            return 400, {"detail": f"Modo '{mode}' indisponível neste ambiente."}
+        if not (1 <= until <= 15):
+            return 400, {"detail": "Parâmetro 'until' deve estar entre 1 e 15."}
+
+        with self._lock:
+            if self._process is not None and self._process.poll() is None:
+                return 409, {"detail": "Já existe uma execução do evaluator em andamento."}
+
+            now = datetime.now(UTC)
+            stamp = now.strftime("%Y%m%dT%H%M%SZ")
+            variant_label = "variante" if variante else "default"
+            report_name = f"run-{stamp}-{mode}-{variant_label}.json"
+            output_path = self._reports_dir / report_name
+
+            prefix = ["uv", "run", "python"] if caps["has_uv"] else [sys.executable]
+            cmd = [
+                *prefix,
+                str(EVALUATOR_PATH),
+                "--mode",
+                mode,
+                "--until",
+                str(until),
+                "--output",
+                str(output_path),
+            ]
+            if variante:
+                cmd.append("--variante")
+            if step_15_only:
+                cmd.append("--step-15-only")
+
+            self._logs.clear()
+            self._logs.append(f"$ {' '.join(cmd)}")
+            self._started_at = now.isoformat()
+            self._finished_at = None
+            self._exit_code = None
+            self._command = cmd
+            self._report_filename = report_name
+
+            env = os.environ.copy()
+            env["PYTHONUNBUFFERED"] = "1"
+            self._process = subprocess.Popen(
+                cmd,
+                cwd=REPO_ROOT,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                env=env,
+            )
+
+            thread = threading.Thread(
+                target=self._stream_output,
+                args=(self._process,),
+                daemon=True,
+            )
+            thread.start()
+
+        return 202, self.status()
+
+    def stop(self) -> tuple[int, dict[str, Any]]:
+        with self._lock:
+            proc = self._process
+            if proc is None or proc.poll() is not None:
+                return 409, {"detail": "Nenhuma execução em andamento."}
+            self._logs.append("[panel] Solicitando encerramento (SIGTERM)...")
+            proc.terminate()
+        return 200, self.status()
+
+    def _stream_output(self, proc: subprocess.Popen[str]) -> None:
+        try:
+            if proc.stdout is not None:
+                for line in proc.stdout:
+                    with self._lock:
+                        self._logs.append(line.rstrip("\r\n"))
+        finally:
+            code = proc.wait()
+            with self._lock:
+                self._exit_code = code
+                self._finished_at = datetime.now(UTC).isoformat()
+                self._logs.append(f"[panel] Processo encerrado com código {code}.")
+
+
+def make_handler(
+    api_base_url: str,
+    reports_dir: Path,
+    eval_runner: EvaluatorRunner,
+) -> type[BaseHTTPRequestHandler]:
     target_base = api_base_url.rstrip("/")
     resolved_reports_dir = reports_dir.resolve()
 
@@ -53,6 +238,9 @@ def make_handler(api_base_url: str, reports_dir: Path) -> type[BaseHTTPRequestHa
             if path in ("/", "/index.html", "/evaluator_viewer.html"):
                 self._serve_file(HTML_PATH, "text/html; charset=utf-8")
                 return
+            if path == "/eval/status":
+                self._send_json(200, eval_runner.status())
+                return
             if path.startswith("/api/"):
                 self._proxy_request("GET")
                 return
@@ -61,7 +249,17 @@ def make_handler(api_base_url: str, reports_dir: Path) -> type[BaseHTTPRequestHa
             self.send_error(404, "Not Found")
 
         def do_POST(self) -> None:
-            if self.path.startswith("/api/"):
+            parsed = urllib.parse.urlsplit(self.path)
+            path = parsed.path
+
+            if path == "/eval/run":
+                self._handle_eval_run()
+                return
+            if path == "/eval/stop":
+                status_code, payload = eval_runner.stop()
+                self._send_json(status_code, payload)
+                return
+            if path.startswith("/api/"):
                 self._proxy_request("POST")
                 return
             self.send_error(404, "Not Found")
@@ -72,6 +270,35 @@ def make_handler(api_base_url: str, reports_dir: Path) -> type[BaseHTTPRequestHa
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.end_headers()
+
+        def _handle_eval_run(self) -> None:
+            content_length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(content_length) if content_length > 0 else b"{}"
+            try:
+                body = json.loads(raw.decode("utf-8")) if raw else {}
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._send_json(400, {"detail": "JSON inválido."})
+                return
+            if not isinstance(body, dict):
+                self._send_json(400, {"detail": "Corpo deve ser um objeto JSON."})
+                return
+
+            mode = str(body.get("mode", "docker"))
+            try:
+                until = int(body.get("until", 15))
+            except (TypeError, ValueError):
+                self._send_json(400, {"detail": "Parâmetro 'until' inválido."})
+                return
+            variante = bool(body.get("variante", False))
+            step_15_only = bool(body.get("step_15_only", False))
+
+            status_code, payload = eval_runner.start(
+                mode=mode,
+                until=until,
+                variante=variante,
+                step_15_only=step_15_only,
+            )
+            self._send_json(status_code, payload)
 
         def _try_serve_report_asset(self, url_path: str) -> bool:
             rel_name = urllib.parse.unquote(url_path.lstrip("/"))
@@ -103,6 +330,15 @@ def make_handler(api_base_url: str, reports_dir: Path) -> type[BaseHTTPRequestHa
                 self.send_error(500, f"Could not read {file_path.name}: {exc}")
                 return
             self._send_bytes(content, content_type)
+
+        def _send_json(self, status_code: int, payload: dict[str, Any]) -> None:
+            body = json.dumps(payload, ensure_ascii=False).encode()
+            self.send_response(status_code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
 
         def _send_bytes(self, content: bytes, content_type: str) -> None:
             self.send_response(200)
@@ -186,13 +422,15 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    eval_runner = EvaluatorRunner(args.reports_dir)
     server = ThreadingHTTPServer(
         (args.host, args.port),
-        make_handler(args.api_url, args.reports_dir),
+        make_handler(args.api_url, args.reports_dir, eval_runner),
     )
     print(f"Painel Residencial Aurora (Relatórios + Chat): http://{args.host}:{args.port}")
     print(f"Relatórios servidos de: {args.reports_dir}")
     print(f"Proxy /api/* -> {args.api_url.rstrip('/')}")
+    print("Endpoints do runner: GET /eval/status, POST /eval/run, POST /eval/stop")
     print("Pressione Ctrl+C para encerrar.")
     try:
         server.serve_forever()
