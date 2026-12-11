@@ -6,6 +6,7 @@ Assistente virtual multiagente construído com **Google ADK (`2.2.0`)** e **Fast
 
 - **Guia completo de instalação e operação:** [docs/instalacao-e-execucao.md](docs/instalacao-e-execucao.md)
 - **Design docs, FDDs e estratégia de testes:** [docs/design/README.md](docs/design/README.md)
+- **Enunciado original do desafio (README anterior):** [docs/enunciado-original.md](docs/enunciado-original.md)
 
 ---
 
