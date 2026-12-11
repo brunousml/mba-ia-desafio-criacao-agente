@@ -15,6 +15,7 @@
 - **V-02** O script DEVE conferir textos proibidos nas respostas **e** nos eventos, não só nas respostas.
 - **V-03** O script DEVE automatizar o reinício do passo 13 e a disputa simultânea do passo 14, nos dois modos de execução (container e `uv run`).
 - **V-04** O README DEVE ter as seções Arquitetura, Garantias e Como rodar, e a seção Garantias DEVE apontar arquivos e trechos que existem.
+- **V-05** Cada rodada do script (`scripts/evaluator.py`) DEVE gerar e salvar um arquivo JSON focado nos passos (`steps`), contendo `metadata` (timestamps, modo, provedor/modelo, commit/branch, status), `summary` (passos aprovados, latências p50/p95) e a lista `steps`, onde cada passo agrupa seu `status`, `prompt`, `details`, `error`, `duration_ms` e todas as suas `interactions` (perguntas, respostas, confirmações, verificações e eventos), tanto em sucesso quanto em falha. Por padrão o relatório é salvo em `var/evaluator-reports/run-<timestamp>-<mode>-<variant>.json` (fora do Git) ou no caminho informado via `--output`.
 
 ## Design
 
@@ -43,6 +44,8 @@ Antes de restaurar, o script garante que a API está parada (`docker compose sto
 | 15 | Checagens estáticas abaixo | 5 |
 
 Fluxos que dependem do modelo pedir algo antes (por exemplo, o assistente perguntar a data) ficam com uma resposta de complemento automática, como o avaliador faria. Uma opção `--variante` troca as mensagens por redações alternativas, para testar robustez.
+
+Cada rodada grava automaticamente o relatório completo em JSON (`var/evaluator-reports/run-<timestamp>-<mode>-<variant>.json`, sobrescrevível via `--output`), estruturado em `metadata`, `summary` e `steps` — onde cada passo reúne seu `prompt`, `status`, `details`, `error`, `duration_ms` e todas as `interactions` (perguntas, respostas, confirmações, consultas de verificação e eventos de sessão, nunca incluindo chaves de API).
 
 ### Checagens estáticas (passo 15)
 

@@ -1,6 +1,6 @@
-# Roteiro de validação manual — Ondas 1 a 4
+# Roteiro de validação manual — Ondas 1 a 5
 
-Complementa os testes automáticos ([Onda 1](../onda-1-dados-conhecimento.md), [Onda 2](../onda-2-tools-garantias.md), [Onda 3](../onda-3-agentes-runtime.md), [Onda 4](../onda-4-api-conversa.md)): aqui uma pessoa observa o comportamento. Ondas 1 e 2 não precisam de chave de modelo; Ondas 3 e 4 usam o LLM configurado no `.env`.
+Complementa os testes automáticos ([Onda 1](../onda-1-dados-conhecimento.md), [Onda 2](../onda-2-tools-garantias.md), [Onda 3](../onda-3-agentes-runtime.md), [Onda 4](../onda-4-api-conversa.md), [Onda 5](../onda-5-validacao-entrega.md)): aqui uma pessoa observa o comportamento. Ondas 1 e 2 não precisam de chave de modelo; Ondas 3, 4 e 5 usam o LLM configurado no `.env`.
 
 | Roteiro | Cobre | Como |
 | --- | --- | --- |
@@ -8,6 +8,7 @@ Complementa os testes automáticos ([Onda 1](../onda-1-dados-conhecimento.md), [
 | [Onda 2](onda-2.md) | Tools com G1, G2, G4 e G5 | [`run_tool.py`](run_tool.py) e `.http` |
 | [Onda 3](onda-3.md) | Agente principal, especialistas e `adk web` | `adk web` e `.http` |
 | [Onda 4](onda-4.md) | API de conversa (`/sessoes`, `/mensagens`, `/confirmacoes`, `/eventos`) | `.http` e `scripts/evaluator.py` |
+| [Onda 5](onda-5.md) | Mensagens variantes, reinício manual, disputa G5, clone limpo, Passo 15 e relatório JSON | `.http`, `README.md` e `scripts/evaluator.py` |
 
 No roteiro da Onda 2, o `run_tool.py` chama o `FunctionTool` real com um `ToolContext` substituto para testar as tools de forma isolada, antes de exercitar agentes (Onda 3) e a API de conversa completa (Onda 4).
 
@@ -55,6 +56,7 @@ Para executar contra o **container do Docker Compose** (volume `aurora-var`, sem
 | 4 | `onda-2-aprovado` | [`onda-2-aprovado.http`](onda-2-aprovado.http) | Onda 2 |
 | 5 | `inicial` | [`onda-3-adk-web.http`](onda-3-adk-web.http) / [`onda-3-verificacao.http`](onda-3-verificacao.http) | Onda 3 |
 | 6 | `onda-4` | [`onda-4-api-conversa.http`](onda-4-api-conversa.http) | Onda 4 |
+| 7 | `onda-5` | [`onda-5-variante.http`](onda-5-variante.http) / [`onda-5-reinicio-e-entrega.http`](onda-5-reinicio-e-entrega.http) | Onda 5 |
 
 ## Antes de começar: automáticos
 

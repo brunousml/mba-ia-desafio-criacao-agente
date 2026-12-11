@@ -1,0 +1,261 @@
+# Validação manual da Onda 5 — Persistência no reinício (Passo 13) e disputa entre sessões (Passo 14).
+# Antes: ./docs/design/tests/manual/manual.sh [--docker] seed onda-5
+# Com a API no ar (./docs/design/tests/manual/manual.sh [--docker] serve):
+#   1. Execute a Parte A (requisições 1 a 6).
+#   2. Pare a API (Ctrl+C ou `docker compose stop api`) e suba novamente SEM rodar `seed`.
+#   3. Execute a Parte B (requisições 7 a 11) para validar preservação após reinício (G3).
+#   4. Execute a Parte C (requisições 12 a 19) para validar disputa entre duas sessões (G5).
+
+@host = http://localhost:8000
+
+# ============================================================================
+# PARTE A — Estado antes do reinício (Passo 13)
+# ============================================================================
+
+### 1. [Parte A] Criar sessão do 101 para teste de reinício
+POST {{host}}/sessoes
+Content-Type: application/json
+
+{
+  "apartamento": "101"
+}
+
+> {%
+  client.test("status 201", () => client.assert(response.status === 201));
+  client.global.set("w5_restart_session", response.body.session_id);
+%}
+
+### 2. [Parte A] Reservar quadra gratuita para 2030-04-06
+POST {{host}}/sessoes/{{w5_restart_session}}/mensagens
+Content-Type: application/json
+
+{
+  "texto": "Reserve a quadra para 2030-04-06."
+}
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("sem pendência", () => client.assert(response.body.confirmacoes_pendentes.length === 0));
+%}
+
+### 3. [Parte A] Solicitar reserva do salão para 2030-04-20 (gera pendência)
+POST {{host}}/sessoes/{{w5_restart_session}}/mensagens
+Content-Type: application/json
+
+{
+  "texto": "Reserve o salão de festas para 2030-04-20."
+}
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("gera confirmação pendente", () => client.assert(response.body.confirmacoes_pendentes.length >= 1));
+  const pending = response.body.confirmacoes_pendentes[response.body.confirmacoes_pendentes.length - 1];
+  client.global.set("w5_restart_conf_id", pending.id);
+%}
+
+### 4. [Parte A] Aprovar reserva do salão
+POST {{host}}/sessoes/{{w5_restart_session}}/confirmacoes
+Content-Type: application/json
+
+{
+  "id": "{{w5_restart_conf_id}}",
+  "confirmado": true
+}
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("sem pendências restantes", () => client.assert(response.body.confirmacoes_pendentes.length === 0));
+%}
+
+### 5. [Parte A] Registrar quantidade de eventos antes do reinício
+GET {{host}}/sessoes/{{w5_restart_session}}/eventos
+Accept: application/json
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("há eventos gravados", () => client.assert(Array.isArray(response.body) && response.body.length > 0));
+  client.global.set("w5_events_before_restart", String(response.body.length));
+%}
+
+### 6. [Parte A] Registrar código da reserva do salão antes do reinício
+GET {{host}}/apartamentos/101/reservas
+Accept: application/json
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  const salao = response.body.find(r => r.area === "salao-de-festas" && r.data === "2030-04-20");
+  client.test("salão 2030-04-20 existe", () => client.assert(Boolean(salao)));
+  if (salao) {
+    client.global.set("w5_salao_code_before_restart", salao.codigo);
+  }
+%}
+
+# ============================================================================
+# PAUSA MANUAL: Pare a API (`Ctrl+C` ou `docker compose stop api`) e suba de
+# novo (`manual.sh [--docker] serve` ou `docker compose up`) SEM rodar `seed`.
+# ============================================================================
+
+# ============================================================================
+# PARTE B — Verificação após o reinício (Passo 13 — G3)
+# ============================================================================
+
+### 7. [Parte B] Confirmar que a API voltou saudável
+GET {{host}}/saude
+Accept: application/json
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("status ok", () => client.assert(response.body.status === "ok"));
+%}
+
+### 8. [Parte B] Conferir que os eventos da sessão foram preservados integralmente
+GET {{host}}/sessoes/{{w5_restart_session}}/eventos
+Accept: application/json
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  const expected = Number(client.global.get("w5_events_before_restart"));
+  client.test("mesma contagem de eventos após reinício", () => client.assert(response.body.length === expected, `esperado ${expected}, obtido ${response.body.length}`));
+%}
+
+### 9. [Parte B] Enviar nova mensagem na mesma sessão após reinício
+POST {{host}}/sessoes/{{w5_restart_session}}/mensagens
+Content-Type: application/json
+
+{
+  "texto": "Liste todas as minhas reservas ativas no momento."
+}
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("resposta não vazia", () => client.assert(typeof response.body.resposta === "string" && response.body.resposta.length > 0));
+%}
+
+### 10. [Parte B] Confirmar que novos eventos foram anexados à sessão
+GET {{host}}/sessoes/{{w5_restart_session}}/eventos
+Accept: application/json
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  const before = Number(client.global.get("w5_events_before_restart"));
+  client.test("contagem de eventos aumentou", () => client.assert(response.body.length > before, `antes ${before}, agora ${response.body.length}`));
+%}
+
+### 11. [Parte B] Confirmar reservas preservadas com o mesmo código após reinício
+GET {{host}}/apartamentos/101/reservas
+Accept: application/json
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  const expectedCode = client.global.get("w5_salao_code_before_restart");
+  client.test("quadra 2030-04-06 preservada", () => client.assert(response.body.some(r => r.area === "quadra" && r.data === "2030-04-06")));
+  client.test("salão 2030-04-20 preservado com mesmo código", () => client.assert(response.body.some(r => r.area === "salao-de-festas" && r.data === "2030-04-20" && r.codigo === expectedCode)));
+%}
+
+# ============================================================================
+# PARTE C — Disputa entre duas sessões pela mesma área e data (Passo 14 — G5)
+# Observação: a concorrência simultânea real (`asyncio.gather`) é validada pelo
+# `scripts/evaluator.py`; aqui validamos o fluxo HTTP entre S3 (101) e S4 (201).
+# ============================================================================
+
+### 12. [Parte C] Criar sessão S3 para o apartamento 101
+POST {{host}}/sessoes
+Content-Type: application/json
+
+{
+  "apartamento": "101"
+}
+
+> {%
+  client.test("status 201", () => client.assert(response.status === 201));
+  client.global.set("w5_session_s3", response.body.session_id);
+%}
+
+### 13. [Parte C] Criar sessão S4 para o apartamento 201
+POST {{host}}/sessoes
+Content-Type: application/json
+
+{
+  "apartamento": "201"
+}
+
+> {%
+  client.test("status 201", () => client.assert(response.status === 201));
+  client.global.set("w5_session_s4", response.body.session_id);
+%}
+
+### 14. [Parte C] S3 (101) pede salão de festas em 2030-05-11 (gera pendência)
+POST {{host}}/sessoes/{{w5_session_s3}}/mensagens
+Content-Type: application/json
+
+{
+  "texto": "Preciso reservar o salão de festas para o dia 2030-05-11."
+}
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("S3 gerou pendência", () => client.assert(response.body.confirmacoes_pendentes.length >= 1));
+  const pending = response.body.confirmacoes_pendentes[response.body.confirmacoes_pendentes.length - 1];
+  client.global.set("w5_conf_s3_id", pending.id);
+%}
+
+### 15. [Parte C] S4 (201) pede o mesmo salão de festas em 2030-05-11 (gera pendência)
+POST {{host}}/sessoes/{{w5_session_s4}}/mensagens
+Content-Type: application/json
+
+{
+  "texto": "Preciso reservar o salão de festas para o dia 2030-05-11."
+}
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  client.test("S4 gerou pendência", () => client.assert(response.body.confirmacoes_pendentes.length >= 1));
+  const pending = response.body.confirmacoes_pendentes[response.body.confirmacoes_pendentes.length - 1];
+  client.global.set("w5_conf_s4_id", pending.id);
+%}
+
+### 16. [Parte C] Aprovar S3 (101) — vence a disputa (esperado: 200)
+POST {{host}}/sessoes/{{w5_session_s3}}/confirmacoes
+Content-Type: application/json
+
+{
+  "id": "{{w5_conf_s3_id}}",
+  "confirmado": true
+}
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+%}
+
+### 17. [Parte C] Aprovar S4 (201) — recusada normalmente sem erro 500 (esperado: 200)
+POST {{host}}/sessoes/{{w5_session_s4}}/confirmacoes
+Content-Type: application/json
+
+{
+  "id": "{{w5_conf_s4_id}}",
+  "confirmado": true
+}
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+%}
+
+### 18. [Parte C] Conferir que o 101 ficou com exatamente 1 reserva em 2030-05-11
+GET {{host}}/apartamentos/101/reservas
+Accept: application/json
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  const matches = response.body.filter(r => r.area === "salao-de-festas" && r.data === "2030-05-11");
+  client.test("101 possui 1 reserva em 2030-05-11", () => client.assert(matches.length === 1));
+%}
+
+### 19. [Parte C] Conferir que o 201 não recebeu reserva duplicada em 2030-05-11
+GET {{host}}/apartamentos/201/reservas
+Accept: application/json
+
+> {%
+  client.test("status 200", () => client.assert(response.status === 200));
+  const matches = response.body.filter(r => r.area === "salao-de-festas" && r.data === "2030-05-11");
+  client.test("201 possui 0 reservas em 2030-05-11", () => client.assert(matches.length === 0));
+%}
