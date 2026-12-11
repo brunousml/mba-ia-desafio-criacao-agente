@@ -5,6 +5,7 @@ Assistente virtual multiagente construído com **Google ADK (`2.2.0`)** e **Fast
 > **Princípio de desenho:** o modelo conduz a conversa, mas todas as regras críticas do condomínio são impostas em código — nenhuma mensagem do morador consegue furá-las.
 
 - **Guia completo de instalação e operação:** [docs/instalacao-e-execucao.md](docs/instalacao-e-execucao.md)
+- **Painel de testes manuais e execução de evaluation:** [docs/painel-testes-e-evaluation.md](docs/painel-testes-e-evaluation.md)
 - **Design docs, FDDs e estratégia de testes:** [docs/design/README.md](docs/design/README.md)
 - **Enunciado original do desafio (README anterior):** [docs/enunciado-original.md](docs/enunciado-original.md)
 
@@ -169,7 +170,7 @@ docker compose --profile panel up
 python3 scripts/chat_tester_server.py
 ```
 
-Acesse `http://127.0.0.1:8001` (ou `http://127.0.0.1:8001/#chat` para abrir direto no Chat Manual). A porta no host pode ser ajustada via `AURORA_PANEL_PORT`.
+Acesse `http://127.0.0.1:8001` (ou `http://127.0.0.1:8001/#chat` para abrir direto no Chat Manual). A porta no host pode ser ajustada via `AURORA_PANEL_PORT`. Guia completo de uso do painel e das opções de evaluation em [docs/painel-testes-e-evaluation.md](docs/painel-testes-e-evaluation.md).
 
 ### Alvo futuro: Kubernetes
 

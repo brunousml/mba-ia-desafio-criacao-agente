@@ -81,6 +81,8 @@ python3 scripts/chat_tester_server.py
 - **Relatórios**: `http://127.0.0.1:8001/#reports` (carrega automaticamente os JSONs de `var/evaluator-reports/`).
 - **Chat Manual**: `http://127.0.0.1:8001/#chat` (cria/anexa sessões por apartamento, aprova/recusa/reenvia confirmações G1 e exibe Estado do Apto, Eventos ADK e HTTP Log ao lado do chat).
 
+Guia completo do painel e dos flags de `scripts/evaluator.py`: [docs/painel-testes-e-evaluation.md](../../../painel-testes-e-evaluation.md).
+
 ## Registro da execução
 
 | Data | Quem | Commit | Onda 1 | Onda 2 | Observações |
