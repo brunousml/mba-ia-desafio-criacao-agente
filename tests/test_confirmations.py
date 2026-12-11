@@ -11,7 +11,7 @@ from google.adk.events import Event
 from google.genai import types
 
 from aurora.domain.entities import Area, PendingConfirmation
-from aurora.interfaces.http.confirmations import (
+from aurora.infrastructure.adk.confirmations import (
     ADK_CONFIRMATION_TOOL_NAME,
     build_confirmation_response,
     pending_confirmations,
@@ -38,7 +38,7 @@ def _load_fixture_events(filename: str) -> list[Event]:
 @pytest.mark.static
 def test_c05_apartment_state_written_only_on_session_creation() -> None:
     """C-05: state['apartment'] is only written in create_session (conversation_gateway.py)."""
-    allowed_file = SRC_DIR / "interfaces" / "http" / "conversation_gateway.py"
+    allowed_file = SRC_DIR / "infrastructure" / "adk" / "conversation_gateway.py"
     for py_file in sorted(SRC_DIR.rglob("*.py")):
         source = py_file.read_text(encoding="utf-8")
         tree = ast.parse(source, filename=str(py_file))
@@ -107,8 +107,10 @@ def test_c05_apartment_state_written_only_on_session_creation() -> None:
 
 @pytest.mark.static
 def test_c10_adk_request_confirmation_written_only_in_build_confirmation_response() -> None:
-    """C-10: FunctionResponse for adk_request_confirmation is only built in confirmations.py."""
-    confirmations_file = SRC_DIR / "interfaces" / "http" / "confirmations.py"
+    """C-10: FunctionResponse for adk_request_confirmation is only built in response_builder.py."""
+    confirmations_file = (
+        SRC_DIR / "infrastructure" / "adk" / "confirmations" / "response_builder.py"
+    )
     matches: list[tuple[Path, str]] = []
 
     def _is_confirmation_name_expr(expr: ast.expr) -> bool:
