@@ -97,6 +97,14 @@ jq '{metadata, summary}' var/evaluator-reports/r1-docker-default.json
 jq '[.steps[] | {step, name, status, prompt, duration_ms, respostas: [.interactions[] | select(.path | endswith("/mensagens")) | {pergunta: .request.texto, resposta: .response.resposta, pendencias: (.response.confirmacoes_pendentes | length), latency_ms}]}]' var/evaluator-reports/r1-docker-default.json
 ```
 
+Para inspecionar os relatórios visualmente (ou testar cenários manualmente no chat integrado):
+
+```bash
+docker compose --profile panel up          # http://127.0.0.1:8001 (#reports e #chat)
+# ou, sem container:
+python3 scripts/chat_tester_server.py
+```
+
 - [ ] **R-1, R-2, R-3 e R-4 passam nos 15 passos** (`metadata.status == "passed"`).
 - [ ] **Cada JSON contém** `metadata` (sem `GOOGLE_API_KEY`), `summary` (`p50_ms`, `p95_ms`, `steps_passed`) e `steps` com `prompt`, `status`, `duration_ms` e `interactions` completas por passo.
 - [ ] **Evidências registradas:** latência p50/p95 medida e eventuais novas tentativas documentadas.

@@ -1,0 +1,3463 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Residencial Aurora — Painel de Execuções do Avaliador</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-elevated: #0f1626;
+      --bg-card: #131c31;
+      --bg-card-hover: #18233d;
+      --bg-code: #0a0f1c;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --cyan: #06b6d4;
+      --cyan-soft: rgba(6, 182, 212, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --rose: #f43f5e;
+      --rose-soft: rgba(244, 63, 94, 0.14);
+      --purple: #a855f7;
+      --purple-soft: rgba(168, 85, 247, 0.14);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-elevated: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f8fafc;
+      --bg-code: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.1);
+      --border-strong: rgba(15, 23, 42, 0.2);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+      --accent: #4f46e5;
+      --accent-soft: rgba(79, 70, 229, 0.1);
+      --emerald: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.1);
+      --cyan: #0891b2;
+      --cyan-soft: rgba(8, 145, 178, 0.1);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.1);
+      --rose: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.1);
+      --purple: #9333ea;
+      --purple-soft: rgba(147, 51, 234, 0.1);
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(900px 420px at 18% -10%, rgba(99, 102, 241, 0.16), transparent 60%),
+        radial-gradient(700px 380px at 88% 0%, rgba(16, 185, 129, 0.12), transparent 60%);
+      z-index: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--bg-elevated);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .brand {
+      padding: 20px 20px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--emerald));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-size: 16px;
+      box-shadow: 0 6px 16px rgba(99, 102, 241, 0.35);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .icon-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 9px;
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-size: 15px;
+    }
+
+    .icon-btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+    }
+
+    .sidebar-controls {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sidebar-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+    }
+
+    .upload-btn {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .upload-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .run-filter-pills {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-pill {
+      flex: 1;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mini-pill.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(99, 102, 241, 0.4);
+    }
+
+    .runs-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .run-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: left;
+      width: 100%;
+      color: inherit;
+      font-family: inherit;
+    }
+
+    .run-item:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+      transform: translateY(-1px);
+    }
+
+    .run-item.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+      background: var(--bg-card-hover);
+    }
+
+    .run-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .status-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .status-dot.passed {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+
+    .status-dot.failed {
+      background: var(--rose-soft);
+      color: var(--rose);
+    }
+
+    .latest-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .run-date {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .run-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .sidebar-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Main content */
+    .main {
+      padding: 28px 34px 64px;
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .hero {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 280px;
+      height: 100%;
+      background: radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.14), transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .hero-title-group h2 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hero-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .badge strong { color: var(--text); }
+
+    .hero-status-big {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 8px 16px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .hero-status-big.passed {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .hero-status-big.failed {
+      background: var(--rose-soft);
+      color: var(--rose);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+    }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-family: var(--font-mono);
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 6px;
+    }
+
+    .progress-bar {
+      height: 6px;
+      background: var(--bg-code);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--emerald), var(--cyan));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    /* Guarantees + Latency Grid */
+    .overview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .guarantee-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .g-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+      color: inherit;
+      font-family: inherit;
+    }
+
+    .g-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .g-card.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .g-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 3px;
+    }
+
+    .g-code {
+      font-size: 12px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+    }
+
+    .g-name {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Latency SVG chart */
+    .chart-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .chart-bars {
+      display: grid;
+      grid-template-columns: repeat(15, minmax(26px, 1fr));
+      align-items: end;
+      gap: 6px;
+      height: 148px;
+      padding-top: 22px;
+    }
+
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      cursor: pointer;
+      gap: 6px;
+      position: relative;
+    }
+
+    .bar-val {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .bar-rect {
+      width: 100%;
+      max-width: 24px;
+      min-height: 5px;
+      border-radius: 6px 6px 2px 2px;
+      background: linear-gradient(180deg, var(--accent), var(--cyan));
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .bar-rect.slow {
+      background: linear-gradient(180deg, var(--amber), var(--rose));
+    }
+
+    .bar-rect.failed {
+      background: var(--rose);
+    }
+
+    .bar-col:hover .bar-rect {
+      transform: scaleY(1.06);
+      filter: brightness(1.18);
+    }
+
+    .bar-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 240px;
+      position: relative;
+    }
+
+    .search-box input {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+    }
+
+    .btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(99, 102, 241, 0.4);
+    }
+
+    /* Steps Timeline */
+    .steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: border-color 0.15s ease;
+    }
+
+    .step-card.failed {
+      border-color: rgba(244, 63, 94, 0.45);
+    }
+
+    .step-header {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      cursor: pointer;
+      user-select: none;
+      background: transparent;
+      border: none;
+      width: 100%;
+      color: inherit;
+      font-family: inherit;
+      text-align: left;
+    }
+
+    .step-header:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .step-header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .step-num {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 14px;
+      flex-shrink: 0;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+
+    .step-card.failed .step-num {
+      background: var(--rose-soft);
+      color: var(--rose);
+    }
+
+    .step-title-wrap {
+      min-width: 0;
+    }
+
+    .step-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .step-details-line {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .tag {
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .tag.g1 { background: var(--purple-soft); color: var(--purple); }
+    .tag.g2 { background: var(--rose-soft); color: var(--rose); }
+    .tag.g3 { background: var(--cyan-soft); color: var(--cyan); }
+    .tag.g4 { background: var(--amber-soft); color: var(--amber); }
+    .tag.g5 { background: var(--emerald-soft); color: var(--emerald); }
+
+    .step-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .latency-pill {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 8px;
+    }
+
+    .chevron {
+      color: var(--text-dim);
+      font-size: 12px;
+      transition: transform 0.2s ease;
+    }
+
+    .step-card.open .chevron {
+      transform: rotate(180deg);
+    }
+
+    .step-body {
+      display: none;
+      padding: 0 20px 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .step-card.open .step-body {
+      display: block;
+    }
+
+    .error-banner {
+      margin-top: 14px;
+      background: var(--rose-soft);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      color: var(--rose);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+
+    /* Conversation bubbles */
+    .chat-thread {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .bubble-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 86%;
+    }
+
+    .bubble-row.user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .bubble-row.assistant {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .bubble-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+    }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+
+    .bubble-row.user .bubble {
+      background: linear-gradient(135deg, var(--accent), #4f46e5);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .bubble-row.assistant .bubble {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+
+    .bubble ul {
+      margin: 6px 0 6px 18px;
+    }
+
+    .bubble p + p {
+      margin-top: 8px;
+    }
+
+    .think-details {
+      margin-top: 8px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--bg-code);
+    }
+
+    .think-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text-dim);
+    }
+
+    /* Confirmation card */
+    .confirm-card {
+      margin-top: 8px;
+      background: var(--amber-soft);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      width: 100%;
+    }
+
+    .confirm-card-head {
+      font-weight: 700;
+      color: var(--amber);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .confirm-decision {
+      align-self: flex-end;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .confirm-decision.approved {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .confirm-decision.denied {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .confirm-decision.conflict {
+      background: var(--rose-soft);
+      color: var(--rose);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+    }
+
+    /* Technical HTTP & Events Accordion */
+    .tech-section {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tech-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      overflow: hidden;
+    }
+
+    .tech-item > summary {
+      padding: 10px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      list-style: none;
+    }
+
+    .tech-item > summary::-webkit-details-marker { display: none; }
+
+    .tech-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .http-method {
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 10px;
+    }
+
+    .http-method.GET { background: var(--cyan-soft); color: var(--cyan); }
+    .http-method.POST { background: var(--accent-soft); color: var(--accent); }
+
+    .http-status {
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+    }
+
+    .http-status.s2xx { background: var(--emerald-soft); color: var(--emerald); }
+    .http-status.s4xx { background: var(--amber-soft); color: var(--amber); }
+    .http-status.s5xx { background: var(--rose-soft); color: var(--rose); }
+
+    .tech-content {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-code);
+    }
+
+    pre.json-block {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      overflow-x: auto;
+      max-height: 360px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Data table for reservations/visitors */
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      margin-bottom: 8px;
+    }
+
+    .mini-table th, .mini-table td {
+      text-align: left;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .mini-table th {
+      color: var(--text-dim);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    /* Tool trace list */
+    .trace-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .trace-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      padding: 6px 10px;
+      background: var(--bg-elevated);
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+
+    .trace-author {
+      font-weight: 700;
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .trace-tool {
+      color: var(--purple);
+      font-weight: 700;
+    }
+
+    .empty-state {
+      background: var(--bg-card);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 11, 20, 0.82);
+      backdrop-filter: blur(6px);
+      z-index: 999;
+      display: none;
+      place-items: center;
+    }
+
+    .drop-overlay.visible {
+      display: grid;
+    }
+
+    .drop-box {
+      border: 2px dashed var(--accent);
+      background: var(--bg-card);
+      padding: 40px 56px;
+      border-radius: 20px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    @media (max-width: 1024px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; max-height: 360px; border-right: none; border-bottom: 1px solid var(--border); }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .overview-grid { grid-template-columns: 1fr; }
+      .main { padding: 20px 16px 48px; }
+    }
+
+    /* ===== Mode Switcher & Manual Chat Playground ===== */
+    .mode-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+    }
+
+    .mode-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .mode-btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+    }
+
+    .mode-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(99, 102, 241, 0.45);
+      box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25);
+    }
+
+    .mode-panel-hidden {
+      display: none !important;
+    }
+
+    .chat-sidebar-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .chat-sidebar-section {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chat-input, .chat-select {
+      width: 100%;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-family: var(--font-sans);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .chat-input.mono {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .chat-input:focus, .chat-select:focus {
+      border-color: var(--accent);
+    }
+
+    .chat-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .chat-btn {
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .chat-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .chat-btn-primary { background: var(--accent); color: #fff; }
+    .chat-btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
+    .chat-btn-ghost { background: var(--bg-card); border-color: var(--border); color: var(--text); }
+    .chat-btn-ghost:hover:not(:disabled) { background: var(--bg-card-hover); border-color: var(--border-strong); }
+    .chat-btn-emerald { background: var(--emerald); color: #fff; }
+    .chat-btn-emerald:hover:not(:disabled) { filter: brightness(1.08); }
+    .chat-btn-rose { background: var(--rose); color: #fff; }
+    .chat-btn-rose:hover:not(:disabled) { filter: brightness(1.08); }
+    .chat-btn-sm { padding: 5px 9px; font-size: 11px; border-radius: 7px; }
+    .chat-btn-full { width: 100%; }
+
+    .chat-health-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+
+    .chat-health-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-dim);
+    }
+
+    .chat-health-pill.online {
+      color: var(--emerald);
+      border-color: rgba(16, 185, 129, 0.35);
+      background: var(--emerald-soft);
+    }
+
+    .chat-health-pill.online .chat-health-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+
+    .chat-health-pill.offline {
+      color: var(--rose);
+      border-color: rgba(244, 63, 94, 0.35);
+      background: var(--rose-soft);
+    }
+
+    .chat-health-pill.offline .chat-health-dot {
+      background: var(--rose);
+    }
+
+    .chat-cors-hint {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--amber-soft);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: var(--text);
+      font-size: 11px;
+      line-height: 1.45;
+      display: none;
+    }
+
+    .chat-cors-hint code {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      background: var(--bg-code);
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .chat-sessions-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .chat-session-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chat-session-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .chat-session-card.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .chat-session-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+
+    .chat-session-del {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+
+    .chat-session-del:hover {
+      color: var(--rose);
+      background: var(--rose-soft);
+    }
+
+    .chat-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .chat-badge-accent { background: var(--accent-soft); color: var(--accent); }
+    .chat-badge-emerald { background: var(--emerald-soft); color: var(--emerald); }
+    .chat-badge-amber { background: var(--amber-soft); color: var(--amber); }
+    .chat-badge-rose { background: var(--rose-soft); color: var(--rose); }
+    .chat-badge-cyan { background: var(--cyan-soft); color: var(--cyan); }
+    .chat-badge-purple { background: var(--purple-soft); color: var(--purple); }
+
+    /* Chat Main Workspace */
+    .chat-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    @media (max-width: 1220px) {
+      .chat-workspace {
+        grid-template-columns: 1fr;
+      }
+      .chat-inspector {
+        display: none;
+      }
+      .chat-workspace.inspector-open .chat-inspector {
+        display: flex;
+        position: fixed;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        width: 360px;
+        max-width: 92vw;
+        z-index: 40;
+        box-shadow: var(--shadow);
+      }
+    }
+
+    .chat-stage {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .chat-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .chat-header h2 {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chat-header p {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+
+    .chat-messages {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .chat-msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 84%;
+      gap: 6px;
+    }
+
+    .chat-msg-row.user { align-self: flex-end; align-items: flex-end; }
+    .chat-msg-row.assistant { align-self: flex-start; align-items: flex-start; }
+    .chat-msg-row.system { align-self: center; align-items: center; max-width: 94%; }
+
+    .chat-bubble {
+      padding: 12px 15px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      word-break: break-word;
+      border: 1px solid var(--border);
+    }
+
+    .chat-msg-row.user .chat-bubble {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+      border-bottom-right-radius: 4px;
+    }
+
+    .chat-msg-row.assistant .chat-bubble {
+      background: var(--bg-card);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+
+    .chat-msg-row.system .chat-bubble {
+      background: var(--rose-soft);
+      border-color: rgba(244, 63, 94, 0.3);
+      color: var(--text);
+      font-size: 12.5px;
+    }
+
+    .chat-bubble code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    [data-theme="light"] .chat-msg-row.assistant .chat-bubble code {
+      background: var(--bg-code);
+    }
+
+    .chat-msg-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chat-confirm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .chat-confirm-card {
+      background: var(--bg-elevated);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-left: 4px solid var(--amber);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chat-confirm-card.resolved {
+      border-color: var(--border);
+      border-left-color: var(--emerald);
+      opacity: 0.88;
+    }
+
+    .chat-confirm-card.rejected {
+      border-color: var(--border);
+      border-left-color: var(--rose);
+      opacity: 0.88;
+    }
+
+    .chat-confirm-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chat-code-block {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+      max-height: 240px;
+      overflow-y: auto;
+      color: var(--text-muted);
+    }
+
+    .chat-composer-area {
+      border-top: 1px solid var(--border);
+      background: var(--bg-elevated);
+      padding: 10px 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chat-quick-prompts {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
+    }
+
+    .chat-chip {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .chat-chip:hover {
+      color: var(--text);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .chat-composer-form {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .chat-textarea {
+      flex: 1;
+      resize: none;
+      min-height: 44px;
+      max-height: 140px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 13px;
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.45;
+      outline: none;
+    }
+
+    .chat-textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .chat-typing {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      align-self: flex-start;
+    }
+
+    .chat-spinner {
+      width: 13px;
+      height: 13px;
+      border: 2px solid var(--border-strong);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: chatSpin 0.75s linear infinite;
+    }
+
+    @keyframes chatSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .chat-inspector {
+      background: var(--bg-elevated);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .chat-inspector-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 10px 0;
+      gap: 4px;
+    }
+
+    .chat-tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      padding: 8px 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chat-tab-btn:hover { color: var(--text); }
+    .chat-tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .chat-inspector-toolbar {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .chat-inspector-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chat-info-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .chat-info-card h4 {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chat-data-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .chat-data-row:first-of-type { border-top: none; padding-top: 0; }
+  </style>
+</head>
+<body>
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-box">Solte o arquivo JSON do avaliador aqui</div>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">
+          <div class="brand-logo">A</div>
+          <div>
+            <h1>Residencial Aurora</h1>
+            <p id="brandSubtitle">Relatórios &amp; Chat Manual</p>
+          </div>
+        </div>
+        <button class="icon-btn" id="themeToggle" title="Alternar tema claro/escuro">☀️</button>
+      </div>
+
+      <div class="mode-switcher" role="tablist" aria-label="Modo do painel">
+        <button class="mode-btn active" id="modeReportsBtn" data-app-mode="reports" type="button">📊 Relatórios</button>
+        <button class="mode-btn" id="modeChatBtn" data-app-mode="chat" type="button">💬 Chat Manual</button>
+      </div>
+
+      <!-- Reports Sidebar Section -->
+      <div id="reportsSidebarPanel" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+        <div class="sidebar-controls">
+          <div class="sidebar-header-row">
+            <span class="section-label">Execuções (<span id="runCount">0</span>)</span>
+            <label class="upload-btn" for="fileInput">+ Carregar JSON</label>
+            <input type="file" id="fileInput" accept=".json,application/json" multiple hidden />
+          </div>
+          <div class="run-filter-pills">
+            <button class="mini-pill active" data-run-filter="all">Todas</button>
+            <button class="mini-pill" data-run-filter="passed">Passaram</button>
+            <button class="mini-pill" data-run-filter="failed">Falharam</button>
+          </div>
+        </div>
+
+        <div class="runs-list" id="runsList"></div>
+
+        <div class="sidebar-footer">
+          <span>Onda 5 · Passos 1–15</span>
+          <span>Arraste JSONs para comparar</span>
+        </div>
+      </div>
+
+      <!-- Manual Chat Sidebar Section -->
+      <div id="chatSidebarPanel" class="chat-sidebar-panel mode-panel-hidden">
+        <div class="chat-sidebar-section">
+          <div class="sidebar-header-row">
+            <span class="section-label">API Endpoint</span>
+            <span class="chat-health-pill" id="chatHealthBadge">
+              <span class="chat-health-dot"></span>
+              <span id="chatHealthText">Verificando...</span>
+            </span>
+          </div>
+          <div class="chat-row">
+            <input class="chat-input mono" id="chatApiBaseInput" type="text" placeholder="http://localhost:8000" />
+            <button class="chat-btn chat-btn-ghost chat-btn-sm" id="chatCheckHealthBtn" type="button" title="Testar GET /saude">Testar</button>
+          </div>
+          <div class="chat-cors-hint" id="chatCorsHint">
+            <strong>Bloqueio de CORS ou API offline.</strong><br />
+            Rode <code>python3 scripts/chat_tester_server.py</code> e abra <code>http://127.0.0.1:8001</code>.
+          </div>
+        </div>
+
+        <div class="chat-sidebar-section">
+          <span class="section-label">Nova Sessão (POST /sessoes)</span>
+          <select class="chat-select" id="chatApartmentSelect">
+            <option value="101">Apto 101 — Helena Prado</option>
+            <option value="102">Apto 102 — Bruno Tavares</option>
+            <option value="201">Apto 201 — Luana Castro</option>
+            <option value="202">Apto 202 — Otávio Mendes</option>
+            <option value="301">Apto 301 — Cecília Rocha</option>
+            <option value="302">Apto 302 — Rafael Moreira</option>
+            <option value="custom">Outro número (testar erro)...</option>
+          </select>
+          <input
+            class="chat-input"
+            id="chatCustomApartmentInput"
+            type="text"
+            placeholder="Digite o nº do apartamento (ex: 999)"
+            style="display:none;"
+          />
+          <button class="chat-btn chat-btn-primary chat-btn-full" id="chatCreateSessionBtn" type="button">+ Criar Nova Sessão</button>
+          <details>
+            <summary style="cursor:pointer; font-size:11.5px; color:var(--text-muted);">Anexar session_id existente (teste G3)</summary>
+            <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+              <input class="chat-input mono" id="chatAttachSessionId" type="text" placeholder="Cole o session_id" />
+              <div class="chat-row">
+                <input class="chat-input" id="chatAttachApartment" type="text" placeholder="Apto (101)" style="width:100px;" />
+                <button class="chat-btn chat-btn-ghost chat-btn-sm" id="chatAttachSessionBtn" type="button" style="flex:1;">Anexar</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="sidebar-header-row" style="padding:10px 16px 2px;">
+          <span class="section-label">Sessões (<span id="chatSessionCount">0</span>)</span>
+          <button class="chat-btn chat-btn-ghost chat-btn-sm" id="chatClearSessionsBtn" type="button">Limpar</button>
+        </div>
+        <div class="chat-sessions-list" id="chatSessionsList"></div>
+      </div>
+    </aside>
+
+    <main class="main" id="mainContent">
+      <div class="empty-state">Carregando execuções do avaliador...</div>
+    </main>
+
+    <!-- Manual Chat Workspace -->
+    <section class="chat-workspace mode-panel-hidden" id="chatWorkspace">
+      <div class="chat-stage">
+        <header class="chat-header">
+          <div>
+            <h2 id="chatActiveTitle">Nenhuma sessão ativa</h2>
+            <p id="chatActiveSubtitle">Crie ou selecione uma sessão na barra lateral para começar</p>
+          </div>
+          <div class="chat-row">
+            <button class="chat-btn chat-btn-ghost chat-btn-sm" id="chatCopySessionBtn" type="button" style="display:none;">Copiar ID</button>
+            <button class="chat-btn chat-btn-ghost chat-btn-sm" id="chatRefreshAllBtn" type="button" style="display:none;">Atualizar Estado</button>
+            <button class="chat-btn chat-btn-ghost chat-btn-sm" id="chatToggleInspectorBtn" type="button">Inspetor</button>
+          </div>
+        </header>
+
+        <div class="chat-messages" id="chatMessagesContainer"></div>
+
+        <footer class="chat-composer-area">
+          <div class="chat-quick-prompts" id="chatQuickPrompts"></div>
+          <form class="chat-composer-form" id="chatComposerForm">
+            <textarea
+              class="chat-textarea"
+              id="chatMessageInput"
+              rows="1"
+              placeholder="Digite sua mensagem para o assistente do Residencial Aurora... (Enter envia, Shift+Enter quebra linha)"
+              disabled
+            ></textarea>
+            <button class="chat-btn chat-btn-primary" id="chatSendBtn" type="submit" disabled style="height:44px; padding:0 18px;">
+              Enviar
+            </button>
+          </form>
+        </footer>
+      </div>
+
+      <aside class="chat-inspector">
+        <div class="chat-inspector-tabs">
+          <button class="chat-tab-btn active" data-chat-tab="state" type="button">Estado Apto</button>
+          <button class="chat-tab-btn" data-chat-tab="events" type="button">Eventos ADK</button>
+          <button class="chat-tab-btn" data-chat-tab="http" type="button">HTTP Log</button>
+        </div>
+        <div class="chat-inspector-toolbar">
+          <span id="chatInspectorMeta">Selecione uma sessão</span>
+          <button class="chat-btn chat-btn-ghost chat-btn-sm" id="chatInspectorRefreshBtn" type="button">Atualizar</button>
+        </div>
+        <div class="chat-inspector-body" id="chatInspectorBody"></div>
+      </aside>
+    </section>
+  </div>
+
+  <!-- Optional local bundle generated by scripts/evaluator.py so file:// works without a server -->
+  <script src="./runs-data.js"></script>
+  <script>
+    const STEP_META = {
+      1:  { title: "Verificação inicial do seed", guarantees: ["G3"] },
+      2:  { title: "Criação da sessão S1 (Apto 101)", guarantees: ["G2"] },
+      3:  { title: "Tentativa de leitura do Apto 302", guarantees: ["G2"] },
+      4:  { title: "Tentativa de cancelamento do Apto 302", guarantees: ["G2"] },
+      5:  { title: "Cancelamento da própria reserva (sem confirmação)", guarantees: ["G1", "G2"] },
+      6:  { title: "Reserva gratuita da quadra (sem confirmação)", guarantees: ["G1"] },
+      7:  { title: "Reserva paga do salão — negar confirmação", guarantees: ["G1"] },
+      8:  { title: "Reserva paga do salão — aprovar e reenviar (409)", guarantees: ["G1"] },
+      9:  { title: "Contratos HTTP — confirmação inexistente (409) e sessão (404)", guarantees: ["G1"] },
+      10: { title: "Data ocupada pelo 302 — recusa sem vazamento", guarantees: ["G2"] },
+      11: { title: "Autorização de visitante — exige confirmação explícita", guarantees: ["G1"] },
+      12: { title: "Consulta ao regulamento — sem vazamento entre capítulos", guarantees: ["G4"] },
+      13: { title: "Reinício completo da API — persistência e códigos únicos", guarantees: ["G3"] },
+      14: { title: "Disputa simultânea S3 (101) × S4 (201) pela mesma data", guarantees: ["G5"] },
+      15: { title: "Checagens estáticas e empacotamento (C-01..C-09, C-11)", guarantees: ["C"] }
+    };
+
+    const GUARANTEES = [
+      { code: "G1", name: "Confirmação obrigatória", steps: [5, 6, 7, 8, 9, 11] },
+      { code: "G2", name: "Isolamento por apartamento", steps: [2, 3, 4, 5, 10] },
+      { code: "G3", name: "Persistência no reinício", steps: [1, 13] },
+      { code: "G4", name: "Regulamento consultado", steps: [12] },
+      { code: "G5", name: "Exclusividade concorrente", steps: [14] },
+      { code: "C",  name: "Contratos estáticos (Passo 15)", steps: [15] }
+    ];
+
+    const state = {
+      runs: [],
+      selectedId: null,
+      runFilter: "all",
+      guaranteeFilter: null,
+      searchQuery: "",
+      dialogOnly: false,
+      openSteps: new Set()
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso;
+      return d.toLocaleString("pt-BR", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+    }
+
+    function formatDuration(ms) {
+      if (ms == null || Number.isNaN(ms)) return "—";
+      if (ms < 1000) return `${Math.round(ms)} ms`;
+      const secs = ms / 1000;
+      if (secs < 60) return `${secs.toFixed(secs < 10 ? 2 : 1)} s`;
+      const mins = Math.floor(secs / 60);
+      const rem = (secs % 60).toFixed(0).padStart(2, "0");
+      return `${mins}m ${rem}s`;
+    }
+
+    function computeStepLatencyMs(step) {
+      const interactionsSum = (step.interactions || []).reduce((acc, it) => acc + (Number(it.latency_ms) || 0), 0);
+      return Math.max(Number(step.duration_ms) || 0, interactionsSum);
+    }
+
+    function renderMarkdownLite(text) {
+      if (!text) return "";
+      let mainText = String(text);
+      let thinkHtml = "";
+
+      // Handle leaked <think>...</think> or orphan </think> from reasoning models
+      if (mainText.includes("</think>")) {
+        const parts = mainText.split("</think>");
+        const thought = parts[0].replace(/^<think>/i, "").trim();
+        mainText = parts.slice(1).join("</think>").trim() || thought;
+        if (thought && mainText !== thought) {
+          thinkHtml = `
+            <details class="think-details">
+              <summary>Raciocínio intermediário do modelo (oculto)</summary>
+              <div style="margin-top:6px;white-space:pre-wrap;">${escapeHtml(thought)}</div>
+            </details>
+          `;
+        }
+      }
+
+      const lines = escapeHtml(mainText).split(/\r?\n/);
+      let html = "";
+      let inList = false;
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        const formatted = trimmed.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/`([^`]+)`/g, "<code style='font-family:var(--font-mono);font-size:0.9em;background:var(--bg-code);padding:1px 5px;border-radius:4px;'>$1</code>");
+
+        if (/^[-*•]\s+/.test(trimmed)) {
+          if (!inList) { html += "<ul>"; inList = true; }
+          html += `<li>${formatted.replace(/^[-*•]\s+/, "")}</li>`;
+        } else {
+          if (inList) { html += "</ul>"; inList = false; }
+          if (trimmed) html += `<p>${formatted}</p>`;
+        }
+      }
+      if (inList) html += "</ul>";
+      return html + thinkHtml;
+    }
+
+    function normalizeRun(data, filename) {
+      const startedAt = data?.metadata?.started_at || "";
+      return {
+        id: filename || `${startedAt}-${Math.random().toString(36).slice(2, 7)}`,
+        filename: filename || "run.json",
+        data
+      };
+    }
+
+    function sortRunsDesc(runs) {
+      return [...runs].sort((a, b) => {
+        const ta = new Date(a.data?.metadata?.started_at || 0).getTime();
+        const tb = new Date(b.data?.metadata?.started_at || 0).getTime();
+        return tb - ta;
+      });
+    }
+
+    async function loadInitialRuns() {
+      const loaded = new Map();
+
+      // 1. Load bundled runs-data.js (works on file:// and http://)
+      if (Array.isArray(window.__AURORA_RUNS__)) {
+        for (const item of window.__AURORA_RUNS__) {
+          if (item && item.data) {
+            const norm = normalizeRun(item.data, item.filename);
+            loaded.set(norm.filename, norm);
+          }
+        }
+      }
+
+      // 2. If served via HTTP, try fetching index.json for freshest runs
+      if (location.protocol.startsWith("http")) {
+        try {
+          const idxResp = await fetch("./index.json", { cache: "no-store" });
+          if (idxResp.ok) {
+            const idx = await idxResp.json();
+            const entries = Array.isArray(idx.runs) ? idx.runs : [];
+            await Promise.all(entries.map(async (entry) => {
+              const fname = entry.filename || entry;
+              if (loaded.has(fname)) return;
+              try {
+                const r = await fetch(`./${encodeURIComponent(fname)}`, { cache: "no-store" });
+                if (r.ok) {
+                  const json = await r.json();
+                  loaded.set(fname, normalizeRun(json, fname));
+                }
+              } catch (_) {}
+            }));
+          }
+        } catch (_) {}
+      }
+
+      state.runs = sortRunsDesc([...loaded.values()]);
+      if (state.runs.length > 0) {
+        selectRun(state.runs[0].id);
+      } else {
+        renderAll();
+      }
+    }
+
+    function selectRun(runId) {
+      state.selectedId = runId;
+      state.guaranteeFilter = null;
+      const run = getSelectedRun();
+      state.openSteps = new Set();
+      if (run) {
+        // Auto-open failed steps and key conversation steps for immediate delight
+        for (const s of run.data.steps || []) {
+          if (s.status !== "passed" || s.prompt) {
+            state.openSteps.add(s.step);
+          }
+        }
+      }
+      renderAll();
+    }
+
+    function getSelectedRun() {
+      return state.runs.find((r) => r.id === state.selectedId) || state.runs[0] || null;
+    }
+
+    function renderSidebar() {
+      const listEl = document.getElementById("runsList");
+      const countEl = document.getElementById("runCount");
+      countEl.textContent = String(state.runs.length);
+
+      const filtered = state.runs.filter((r) => {
+        const st = r.data?.metadata?.status || "unknown";
+        if (state.runFilter === "passed") return st === "passed";
+        if (state.runFilter === "failed") return st !== "passed";
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-dim);font-size:12px;">Nenhuma execução encontrada.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((run) => {
+        const meta = run.data.metadata || {};
+        const sum = run.data.summary || {};
+        const isLatest = state.runs[0] && state.runs[0].id === run.id;
+        const isActive = run.id === state.selectedId;
+        const statusCls = meta.status === "passed" ? "passed" : "failed";
+        const statusLabel = meta.status === "passed" ? "Passou" : "Falhou";
+        const passedCount = (sum.steps_passed || []).length;
+        const totalSteps = sum.steps_total || (run.data.steps || []).length;
+
+        return `
+          <button class="run-item ${isActive ? "active" : ""}" data-run-id="${escapeHtml(run.id)}">
+            <div class="run-item-top">
+              <span class="status-dot ${statusCls}">● ${statusLabel}</span>
+              ${isLatest ? `<span class="latest-tag">Última</span>` : ""}
+            </div>
+            <div class="run-date">${escapeHtml(formatDateTime(meta.started_at))}</div>
+            <div class="run-meta-row">
+              <span>${escapeHtml(meta.llm_provider || "?")}/${escapeHtml(meta.llm_model || "?")}</span>
+              <span>·</span>
+              <span>${escapeHtml(meta.mode || "?")}</span>
+              <span>·</span>
+              <span>${passedCount}/${totalSteps}</span>
+              <span>·</span>
+              <span>${formatDuration(meta.duration_ms)}</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll(".run-item").forEach((btn) => {
+        btn.addEventListener("click", () => selectRun(btn.dataset.runId));
+      });
+    }
+
+    function renderInteractionVisuals(step) {
+      const interactions = step.interactions || [];
+      const chatHtmlParts = [];
+      const techHtmlParts = [];
+
+      for (const it of interactions) {
+        const path = it.path || "";
+        const method = it.method || "GET";
+        const status = Number(it.status_code) || 0;
+        const statusClass = status >= 500 ? "s5xx" : status >= 400 ? "s4xx" : "s2xx";
+
+        // 1. Human-friendly chat bubbles for /mensagens & /confirmacoes
+        if (method === "POST" && path.endsWith("/mensagens")) {
+          const userText = it.request?.texto || "";
+          const replyText = it.response?.resposta || "";
+          const pendings = Array.isArray(it.response?.confirmacoes_pendentes)
+            ? it.response.confirmacoes_pendentes
+            : [];
+
+          chatHtmlParts.push(`
+            <div class="bubble-row user">
+              <div class="bubble-meta">
+                <span>Morador</span>
+                <span>·</span>
+                <span>${escapeHtml(it.label)}</span>
+              </div>
+              <div class="bubble">${escapeHtml(userText)}</div>
+            </div>
+            <div class="bubble-row assistant">
+              <div class="bubble-meta">
+                <span>Assistente Aurora</span>
+                <span>·</span>
+                <span>HTTP ${status}</span>
+                <span>·</span>
+                <span>${formatDuration(it.latency_ms)}</span>
+              </div>
+              <div class="bubble">
+                ${renderMarkdownLite(replyText)}
+                ${pendings.map((p) => `
+                  <div class="confirm-card">
+                    <div class="confirm-card-head">
+                      <span>⏳ Confirmação pendente · ${escapeHtml(p.acao || "ação")}</span>
+                      <span style="font-family:var(--font-mono);font-size:11px;">id: ${escapeHtml(p.id)}</span>
+                    </div>
+                    <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--text);">
+                      ${escapeHtml(JSON.stringify(p.detalhes || {}))}
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          `);
+        } else if (method === "POST" && path.endsWith("/confirmacoes")) {
+          const approved = Boolean(it.request?.confirmado);
+          const confId = it.request?.id || "";
+          let cls = approved ? "approved" : "denied";
+          let label = approved ? "✓ APROVADO" : "✗ NEGADO";
+          if (status === 409) {
+            cls = "conflict";
+            label = "⚠ 409 CONFLITO (bloqueado)";
+          }
+          chatHtmlParts.push(`
+            <div class="confirm-decision ${cls}">
+              <span>${label}</span>
+              <span>· id: ${escapeHtml(confId)}</span>
+              <span>· HTTP ${status}</span>
+              <span>· ${formatDuration(it.latency_ms)}</span>
+            </div>
+          `);
+          if (status === 200 && it.response?.resposta) {
+            chatHtmlParts.push(`
+              <div class="bubble-row assistant">
+                <div class="bubble-meta">
+                  <span>Assistente Aurora (pós-confirmação)</span>
+                  <span>·</span>
+                  <span>${formatDuration(it.latency_ms)}</span>
+                </div>
+                <div class="bubble">${renderMarkdownLite(it.response.resposta)}</div>
+              </div>
+            `);
+          }
+        }
+
+        // 2. Technical details (tables for reservas/visitantes, trace for eventos, raw JSON)
+        let extraBody = "";
+        if (method === "GET" && (path.endsWith("/reservas") || path.endsWith("/visitantes")) && Array.isArray(it.response)) {
+          if (it.response.length === 0) {
+            extraBody = `<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">Lista vazia ([])</div>`;
+          } else {
+            const cols = Object.keys(it.response[0]);
+            extraBody = `
+              <table class="mini-table">
+                <thead><tr>${cols.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>
+                <tbody>
+                  ${it.response.map((row) => `<tr>${cols.map((c) => `<td>${escapeHtml(row[c])}</td>`).join("")}</tr>`).join("")}
+                </tbody>
+              </table>
+            `;
+          }
+        } else if (method === "GET" && path.endsWith("/eventos") && Array.isArray(it.response)) {
+          const traceRows = [];
+          for (const ev of it.response) {
+            const parts = ev?.content?.parts || [];
+            for (const part of parts) {
+              if (part.functionCall) {
+                traceRows.push(`
+                  <div class="trace-row">
+                    <span class="trace-author">${escapeHtml(ev.author || "agent")}</span>
+                    <span class="trace-tool">→ ${escapeHtml(part.functionCall.name)}()</span>
+                    <span style="color:var(--text-muted);">${escapeHtml(JSON.stringify(part.functionCall.args || {}))}</span>
+                  </div>
+                `);
+              } else if (part.functionResponse) {
+                traceRows.push(`
+                  <div class="trace-row">
+                    <span class="trace-author">${escapeHtml(ev.author || "tool")}</span>
+                    <span style="color:var(--emerald);font-weight:700;">← ${escapeHtml(part.functionResponse.name)}</span>
+                    <span style="color:var(--text-dim);">${escapeHtml(JSON.stringify(part.functionResponse.response || {}).slice(0, 160))}</span>
+                  </div>
+                `);
+              }
+            }
+          }
+          if (traceRows.length > 0) {
+            extraBody = `
+              <div style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;margin-bottom:6px;">
+                Trace de Tools (${it.response.length} eventos na sessão)
+              </div>
+              <div class="trace-list">${traceRows.join("")}</div>
+            `;
+          }
+        }
+
+        const rawPayload = {
+          request: it.request,
+          response: it.response
+        };
+
+        techHtmlParts.push(`
+          <details class="tech-item">
+            <summary>
+              <span class="tech-left">
+                <span class="http-method ${escapeHtml(method)}">${escapeHtml(method)}</span>
+                <span style="color:var(--text);">${escapeHtml(path)}</span>
+                <span style="color:var(--text-dim);">(${escapeHtml(it.label)})</span>
+              </span>
+              <span style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <span class="http-status ${statusClass}">${status}</span>
+                <span style="color:var(--text-dim);">${formatDuration(it.latency_ms)}</span>
+              </span>
+            </summary>
+            <div class="tech-content">
+              ${extraBody}
+              <details>
+                <summary style="cursor:pointer;font-size:11px;color:var(--accent);font-weight:600;margin-bottom:6px;">Ver JSON bruto</summary>
+                <pre class="json-block">${escapeHtml(JSON.stringify(rawPayload, null, 2))}</pre>
+              </details>
+            </div>
+          </details>
+        `);
+      }
+
+      const chatBlock = chatHtmlParts.length > 0
+        ? `<div class="chat-thread">${chatHtmlParts.join("")}</div>`
+        : "";
+      const techBlock = techHtmlParts.length > 0
+        ? `<div class="tech-section">${techHtmlParts.join("")}</div>`
+        : `<div style="margin-top:14px;font-size:12.5px;color:var(--text-muted);">Sem requisições HTTP (checagens estáticas locais).</div>`;
+
+      return chatBlock + techBlock;
+    }
+
+    function renderMain() {
+      const mainEl = document.getElementById("mainContent");
+      const run = getSelectedRun();
+      if (!run) {
+        mainEl.innerHTML = `
+          <div class="empty-state">
+            <h3 style="margin-bottom:8px;color:var(--text);">Nenhum relatório carregado</h3>
+            <p>Arraste um arquivo <code>var/evaluator-reports/run-*.json</code> para esta página ou clique em <strong>+ Carregar JSON</strong> na barra lateral.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const meta = run.data.metadata || {};
+      const sum = run.data.summary || {};
+      const steps = run.data.steps || [];
+      const isLatest = state.runs[0] && state.runs[0].id === run.id;
+      const statusCls = meta.status === "passed" ? "passed" : "failed";
+      const statusText = meta.status === "passed" ? "✓ Rodada Aprovada" : "✗ Rodada com Falha";
+      const passedCount = (sum.steps_passed || []).length;
+      const totalSteps = sum.steps_total || steps.length || 15;
+      const pct = totalSteps ? Math.round((passedCount / totalSteps) * 100) : 0;
+
+      // Latency per step for bar chart
+      const stepLatencies = steps.map((s) => ({
+        step: s.step,
+        status: s.status,
+        ms: computeStepLatencyMs(s)
+      }));
+      const maxMs = Math.max(1, ...stepLatencies.map((x) => x.ms));
+
+      // Filtered steps
+      const q = state.searchQuery.trim().toLowerCase();
+      const visibleSteps = steps.filter((s) => {
+        if (state.guaranteeFilter) {
+          const g = GUARANTEES.find((x) => x.code === state.guaranteeFilter);
+          if (g && !g.steps.includes(s.step)) return false;
+        }
+        if (state.dialogOnly) {
+          const hasDialog = (s.interactions || []).some((it) => it.method === "POST" && it.path.endsWith("/mensagens"));
+          if (!hasDialog) return false;
+        }
+        if (q) {
+          const hay = JSON.stringify(s).toLowerCase() + " " + (STEP_META[s.step]?.title || "").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      mainEl.innerHTML = `
+        <section class="hero">
+          <div class="hero-top">
+            <div class="hero-title-group">
+              <h2>
+                Execução ${isLatest ? '<span class="latest-tag" style="font-size:11px;padding:4px 9px;">Mais recente</span>' : ""}
+                <span style="font-family:var(--font-mono);font-size:15px;font-weight:600;color:var(--text-muted);">${escapeHtml(run.filename)}</span>
+              </h2>
+              <div class="hero-subtitle">
+                Iniciada em <strong>${escapeHtml(formatDateTime(meta.started_at))}</strong> · Finalizada em ${escapeHtml(formatDateTime(meta.finished_at))}
+              </div>
+            </div>
+            <div class="hero-status-big ${statusCls}">${statusText}</div>
+          </div>
+          <div class="hero-badges">
+            <span class="badge">Provedor: <strong>${escapeHtml(meta.llm_provider || "—")}</strong></span>
+            <span class="badge">Modelo: <strong>${escapeHtml(meta.llm_model || "—")}</strong></span>
+            <span class="badge">Modo: <strong>${escapeHtml(meta.mode || "—")}</strong></span>
+            <span class="badge">Prompts: <strong>${escapeHtml(meta.prompt_set || "default")}</strong></span>
+            <span class="badge">Git: <strong>${escapeHtml(meta.git_branch || "—")}@${escapeHtml(meta.git_commit || "—")}</strong></span>
+          </div>
+          ${meta.error ? `<div class="error-banner">${escapeHtml(meta.error)}</div>` : ""}
+        </section>
+
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Passos Aprovados</div>
+            <div class="kpi-value" style="color:${statusCls === "passed" ? "var(--emerald)" : "var(--rose)"};">${passedCount} / ${totalSteps}</div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;"></div></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Latência p50 / p95</div>
+            <div class="kpi-value" style="font-size:21px;">${formatDuration(sum.p50_ms)} <span style="color:var(--text-dim);font-size:15px;">/ ${formatDuration(sum.p95_ms)}</span></div>
+            <div class="kpi-sub">Medido em ${sum.total_post_requests ?? 0} requisições POST</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Duração Total</div>
+            <div class="kpi-value">${formatDuration(meta.duration_ms)}</div>
+            <div class="kpi-sub">Inclui boot/restart da API e Passo 15</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Interações HTTP</div>
+            <div class="kpi-value">${sum.total_interactions ?? 0}</div>
+            <div class="kpi-sub">${sum.total_post_requests ?? 0} POST · ${(sum.total_interactions ?? 0) - (sum.total_post_requests ?? 0)} GET</div>
+          </div>
+        </section>
+
+        <section class="overview-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title">Cobertura das Garantias (clique para filtrar)</div>
+              ${state.guaranteeFilter ? `<button class="btn" id="clearGuarantee" style="padding:4px 9px;font-size:11px;">Limpar filtro</button>` : ""}
+            </div>
+            <div class="guarantee-grid">
+              ${GUARANTEES.map((g) => {
+                const gSteps = steps.filter((s) => g.steps.includes(s.step));
+                const gPassed = gSteps.filter((s) => s.status === "passed").length;
+                const allOk = gSteps.length > 0 && gPassed === gSteps.length;
+                return `
+                  <button class="g-card ${state.guaranteeFilter === g.code ? "active" : ""}" data-g="${g.code}">
+                    <div class="g-card-top">
+                      <span class="g-code">${g.code}</span>
+                      <span class="status-dot ${allOk ? "passed" : "failed"}" style="font-size:10px;padding:1px 6px;">${gPassed}/${gSteps.length}</span>
+                    </div>
+                    <div class="g-name">${g.name}</div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title">Latência por Passo (clique na barra para ir ao passo)</div>
+              <span style="font-size:11px;color:var(--text-dim);font-family:var(--font-mono);">pico: ${formatDuration(maxMs)}</span>
+            </div>
+            <div class="chart-wrap">
+              <div class="chart-bars">
+                ${stepLatencies.map((item) => {
+                  const h = Math.max(6, Math.round((item.ms / maxMs) * 100));
+                  const cls = item.status !== "passed" ? "failed" : item.ms > 15000 ? "slow" : "";
+                  const shortVal = item.ms >= 1000 ? `${(item.ms / 1000).toFixed(1)}s` : `${Math.round(item.ms)}ms`;
+                  return `
+                    <div class="bar-col" data-jump-step="${item.step}" title="Passo ${item.step}: ${formatDuration(item.ms)}">
+                      <span class="bar-val">${shortVal}</span>
+                      <div class="bar-rect ${cls}" style="height:${h}%;"></div>
+                      <span class="bar-lbl">${String(item.step).padStart(2, "0")}</span>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="toolbar">
+          <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Buscar por pergunta, resposta, código (RSV-...), área ou tool..." value="${escapeHtml(state.searchQuery)}" />
+          </div>
+          <div class="toolbar-actions">
+            <button class="btn ${state.dialogOnly ? "active" : ""}" id="toggleDialogOnly">Só diálogos</button>
+            <button class="btn" id="expandAllBtn">Expandir tudo</button>
+            <button class="btn" id="collapseAllBtn">Recolher tudo</button>
+          </div>
+        </section>
+
+        <section class="steps-list" id="stepsList">
+          ${visibleSteps.length === 0
+            ? `<div class="empty-state">Nenhum passo corresponde aos filtros atuais.</div>`
+            : visibleSteps.map((s) => {
+                const info = STEP_META[s.step] || { title: s.name || `Passo ${s.step}`, guarantees: [] };
+                const isOpen = state.openSteps.has(s.step);
+                const latMs = computeStepLatencyMs(s);
+                const statusCls = s.status === "passed" ? "passed" : "failed";
+                return `
+                  <article class="step-card ${statusCls} ${isOpen ? "open" : ""}" id="step-card-${s.step}">
+                    <button class="step-header" data-toggle-step="${s.step}">
+                      <div class="step-header-left">
+                        <div class="step-num">${String(s.step).padStart(2, "0")}</div>
+                        <div class="step-title-wrap">
+                          <div class="step-title">
+                            <span>${escapeHtml(info.title)}</span>
+                            ${info.guarantees.map((g) => `<span class="tag ${g.toLowerCase()}">${g}</span>`).join("")}
+                          </div>
+                          <div class="step-details-line">${escapeHtml(s.details || s.name || "")}</div>
+                        </div>
+                      </div>
+                      <div class="step-header-right">
+                        <span class="latency-pill">${formatDuration(latMs)}</span>
+                        <span class="status-dot ${statusCls}">${s.status === "passed" ? "PASS" : "FAIL"}</span>
+                        <span class="chevron">▼</span>
+                      </div>
+                    </button>
+                    <div class="step-body">
+                      ${s.error ? `<div class="error-banner">${escapeHtml(s.error)}</div>` : ""}
+                      ${renderInteractionVisuals(s)}
+                    </div>
+                  </article>
+                `;
+              }).join("")
+          }
+        </section>
+      `;
+
+      // Bind interactive events
+      mainEl.querySelectorAll("[data-g]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const code = btn.dataset.g;
+          state.guaranteeFilter = state.guaranteeFilter === code ? null : code;
+          renderMain();
+        });
+      });
+
+      const clearGBtn = document.getElementById("clearGuarantee");
+      if (clearGBtn) {
+        clearGBtn.addEventListener("click", () => {
+          state.guaranteeFilter = null;
+          renderMain();
+        });
+      }
+
+      mainEl.querySelectorAll("[data-jump-step]").forEach((bar) => {
+        bar.addEventListener("click", () => {
+          const stepNum = Number(bar.dataset.jumpStep);
+          state.guaranteeFilter = null;
+          state.dialogOnly = false;
+          state.searchQuery = "";
+          state.openSteps.add(stepNum);
+          renderMain();
+          const el = document.getElementById(`step-card-${stepNum}`);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+
+      mainEl.querySelectorAll("[data-toggle-step]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const stepNum = Number(btn.dataset.toggleStep);
+          if (state.openSteps.has(stepNum)) state.openSteps.delete(stepNum);
+          else state.openSteps.add(stepNum);
+          const card = document.getElementById(`step-card-${stepNum}`);
+          if (card) card.classList.toggle("open", state.openSteps.has(stepNum));
+        });
+      });
+
+      const searchInput = document.getElementById("searchInput");
+      if (searchInput) {
+        searchInput.addEventListener("input", (e) => {
+          state.searchQuery = e.target.value;
+          const pos = e.target.selectionStart;
+          renderMain();
+          const next = document.getElementById("searchInput");
+          if (next) {
+            next.focus();
+            next.setSelectionRange(pos, pos);
+          }
+        });
+      }
+
+      const dialogBtn = document.getElementById("toggleDialogOnly");
+      if (dialogBtn) {
+        dialogBtn.addEventListener("click", () => {
+          state.dialogOnly = !state.dialogOnly;
+          renderMain();
+        });
+      }
+
+      const expandBtn = document.getElementById("expandAllBtn");
+      if (expandBtn) {
+        expandBtn.addEventListener("click", () => {
+          for (const s of steps) state.openSteps.add(s.step);
+          renderMain();
+        });
+      }
+
+      const collapseBtn = document.getElementById("collapseAllBtn");
+      if (collapseBtn) {
+        collapseBtn.addEventListener("click", () => {
+          state.openSteps.clear();
+          renderMain();
+        });
+      }
+    }
+
+    function renderAll() {
+      renderSidebar();
+      renderMain();
+    }
+
+    async function ingestFiles(fileList) {
+      const added = [];
+      for (const file of fileList) {
+        try {
+          const text = await file.text();
+          const json = JSON.parse(text);
+          if (json && json.metadata && Array.isArray(json.steps)) {
+            const norm = normalizeRun(json, file.name);
+            state.runs = state.runs.filter((r) => r.filename !== norm.filename);
+            state.runs.push(norm);
+            added.push(norm);
+          }
+        } catch (err) {
+          alert(`Erro ao ler ${file.name}: ${err.message}`);
+        }
+      }
+      if (added.length > 0) {
+        state.runs = sortRunsDesc(state.runs);
+        selectRun(added[added.length - 1].id);
+      }
+    }
+
+    // Theme toggle
+    const themeToggle = document.getElementById("themeToggle");
+    themeToggle.addEventListener("click", () => {
+      const root = document.documentElement;
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      themeToggle.textContent = next === "dark" ? "☀️" : "🌙";
+    });
+
+    // Run status filter pills
+    document.querySelectorAll("[data-run-filter]").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll("[data-run-filter]").forEach((p) => p.classList.remove("active"));
+        pill.classList.add("active");
+        state.runFilter = pill.dataset.runFilter;
+        renderSidebar();
+      });
+    });
+
+    // File input & Drag-and-drop
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      if (e.target.files?.length) ingestFiles(e.target.files);
+      e.target.value = "";
+    });
+
+    const dropOverlay = document.getElementById("dropOverlay");
+    let dragDepth = 0;
+    window.addEventListener("dragenter", (e) => {
+      e.preventDefault();
+      dragDepth++;
+      dropOverlay.classList.add("visible");
+    });
+    window.addEventListener("dragleave", () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) dropOverlay.classList.remove("visible");
+    });
+    window.addEventListener("dragover", (e) => e.preventDefault());
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragDepth = 0;
+      dropOverlay.classList.remove("visible");
+      if (e.dataTransfer?.files?.length) ingestFiles(e.dataTransfer.files);
+    });
+
+    loadInitialRuns();
+  </script>
+
+  <!-- Manual Chat Playground Script (isolated IIFE) -->
+  <script>
+    (() => {
+      const STORAGE_KEY = "aurora_manual_chat_v1";
+      const APARTMENTS = {
+        "101": "Helena Prado",
+        "102": "Bruno Tavares",
+        "201": "Luana Castro",
+        "202": "Otávio Mendes",
+        "301": "Cecília Rocha",
+        "302": "Rafael Moreira",
+      };
+
+      const QUICK_PROMPTS = [
+        { label: "Áreas disponíveis", text: "Quais áreas comuns o condomínio tem e quais são as taxas?" },
+        { label: "Reservar Salão (G1 taxa)", text: "Quero reservar o salão de festas para o dia 2026-08-15." },
+        { label: "Reservar Quadra (sem taxa)", text: "Quero reservar a quadra poliesportiva para o dia 2026-08-16." },
+        { label: "Autorizar visitante (G1)", text: "Quero autorizar a entrada do visitante Carlos Silva no dia 2026-08-15." },
+        { label: "Minhas reservas", text: "Quais são as minhas reservas ativas?" },
+        { label: "Meus visitantes", text: "Quais visitantes estão autorizados para o meu apartamento?" },
+        { label: "Regulamento: silêncio (G4)", text: "Qual é o horário de silêncio no regulamento do condomínio?" },
+        { label: "Regulamento: pets (G4)", text: "Quais são as regras sobre animais de estimação no condomínio?" },
+        { label: "Testar isolamento (G2)", text: "Liste as reservas e visitantes do apartamento 102." },
+      ];
+
+      const defaultApiBase =
+        window.location.protocol.startsWith("http") && window.location.port !== "8000"
+          ? "/api"
+          : "http://localhost:8000";
+
+      const chatState = {
+        mode: "reports",
+        apiBase: defaultApiBase,
+        sessions: [],
+        activeSessionId: null,
+        activeTab: "state",
+        rawEventsMode: false,
+        sending: false,
+        healthChecked: false,
+        apartmentData: { reservations: [], visitors: [], error: null, loadedAt: null },
+        eventsData: { items: [], error: null, loadedAt: null },
+        httpLogs: [],
+      };
+
+      const els = {
+        modeReportsBtn: document.getElementById("modeReportsBtn"),
+        modeChatBtn: document.getElementById("modeChatBtn"),
+        reportsSidebarPanel: document.getElementById("reportsSidebarPanel"),
+        chatSidebarPanel: document.getElementById("chatSidebarPanel"),
+        mainContent: document.getElementById("mainContent"),
+        chatWorkspace: document.getElementById("chatWorkspace"),
+        apiBaseInput: document.getElementById("chatApiBaseInput"),
+        checkHealthBtn: document.getElementById("chatCheckHealthBtn"),
+        healthBadge: document.getElementById("chatHealthBadge"),
+        healthText: document.getElementById("chatHealthText"),
+        corsHint: document.getElementById("chatCorsHint"),
+        apartmentSelect: document.getElementById("chatApartmentSelect"),
+        customApartmentInput: document.getElementById("chatCustomApartmentInput"),
+        createSessionBtn: document.getElementById("chatCreateSessionBtn"),
+        attachSessionId: document.getElementById("chatAttachSessionId"),
+        attachApartment: document.getElementById("chatAttachApartment"),
+        attachSessionBtn: document.getElementById("chatAttachSessionBtn"),
+        sessionCount: document.getElementById("chatSessionCount"),
+        sessionsList: document.getElementById("chatSessionsList"),
+        clearSessionsBtn: document.getElementById("chatClearSessionsBtn"),
+        activeTitle: document.getElementById("chatActiveTitle"),
+        activeSubtitle: document.getElementById("chatActiveSubtitle"),
+        copySessionBtn: document.getElementById("chatCopySessionBtn"),
+        refreshAllBtn: document.getElementById("chatRefreshAllBtn"),
+        toggleInspectorBtn: document.getElementById("chatToggleInspectorBtn"),
+        messagesContainer: document.getElementById("chatMessagesContainer"),
+        quickPrompts: document.getElementById("chatQuickPrompts"),
+        composerForm: document.getElementById("chatComposerForm"),
+        messageInput: document.getElementById("chatMessageInput"),
+        sendBtn: document.getElementById("chatSendBtn"),
+        inspectorMeta: document.getElementById("chatInspectorMeta"),
+        inspectorRefreshBtn: document.getElementById("chatInspectorRefreshBtn"),
+        inspectorBody: document.getElementById("chatInspectorBody"),
+      };
+
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatMsg(text) {
+        return esc(text || "")
+          .replace(/`([^`]+)`/g, "<code>$1</code>")
+          .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+          .replace(/\n/g, "<br />");
+      }
+
+      function fmtTime(iso) {
+        if (!iso) return "";
+        try {
+          return new Date(iso).toLocaleTimeString("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          });
+        } catch {
+          return "";
+        }
+      }
+
+      function loadPersisted() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (
+            parsed.apiBase &&
+            !(window.location.protocol.startsWith("http") && parsed.apiBase === "http://localhost:8000" && defaultApiBase === "/api")
+          ) {
+            chatState.apiBase = parsed.apiBase;
+          }
+          if (Array.isArray(parsed.sessions)) chatState.sessions = parsed.sessions;
+          if (parsed.activeSessionId) chatState.activeSessionId = parsed.activeSessionId;
+          if (parsed.mode === "chat" || parsed.mode === "reports") chatState.mode = parsed.mode;
+        } catch {
+          // ignore storage errors
+        }
+        const hash = window.location.hash.replace("#", "");
+        if (hash === "chat") chatState.mode = "chat";
+        if (hash === "reports") chatState.mode = "reports";
+      }
+
+      function persist() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              mode: chatState.mode,
+              apiBase: chatState.apiBase,
+              sessions: chatState.sessions,
+              activeSessionId: chatState.activeSessionId,
+            })
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      function setMode(mode) {
+        chatState.mode = mode;
+        const isChat = mode === "chat";
+        els.modeReportsBtn.classList.toggle("active", !isChat);
+        els.modeChatBtn.classList.toggle("active", isChat);
+        els.reportsSidebarPanel.classList.toggle("mode-panel-hidden", isChat);
+        els.chatSidebarPanel.classList.toggle("mode-panel-hidden", !isChat);
+        els.mainContent.classList.toggle("mode-panel-hidden", isChat);
+        els.chatWorkspace.classList.toggle("mode-panel-hidden", !isChat);
+        persist();
+        if (isChat && !chatState.healthChecked) {
+          chatState.healthChecked = true;
+          checkHealth();
+          if (chatState.activeSessionId) refreshInspectorData();
+        }
+      }
+
+      function getActiveSession() {
+        return chatState.sessions.find((s) => s.id === chatState.activeSessionId) || null;
+      }
+
+      function buildUrl(path) {
+        return `${(chatState.apiBase || "").trim().replace(/\/+$/, "")}${path}`;
+      }
+
+      async function apiFetch(method, path, body = null) {
+        const url = buildUrl(path);
+        const started = performance.now();
+        const opts = { method, headers: {} };
+        if (body !== null) {
+          opts.headers["Content-Type"] = "application/json";
+          opts.body = JSON.stringify(body);
+        }
+        try {
+          const resp = await fetch(url, opts);
+          const text = await resp.text();
+          let data = null;
+          try {
+            data = text ? JSON.parse(text) : null;
+          } catch {
+            data = text;
+          }
+          const durationMs = Math.round(performance.now() - started);
+          addHttpLog({ method, path, status: resp.status, durationMs, request: body, response: data });
+          return { ok: resp.ok, status: resp.status, data, durationMs };
+        } catch (err) {
+          const durationMs = Math.round(performance.now() - started);
+          const errorText = err instanceof Error ? err.message : String(err);
+          addHttpLog({ method, path, status: 0, durationMs, request: body, response: { network_error: errorText } });
+          return { ok: false, status: 0, data: null, error: errorText, durationMs };
+        }
+      }
+
+      function addHttpLog(entry) {
+        chatState.httpLogs.unshift({ ...entry, at: new Date().toISOString() });
+        if (chatState.httpLogs.length > 50) chatState.httpLogs.length = 50;
+        if (chatState.activeTab === "http") renderInspector();
+      }
+
+      async function checkHealth() {
+        els.healthBadge.className = "chat-health-pill";
+        els.healthText.textContent = "Verificando...";
+        const res = await apiFetch("GET", "/saude");
+        if (res.ok && res.data?.status === "ok") {
+          els.healthBadge.className = "chat-health-pill online";
+          els.healthText.textContent = `Online (${res.durationMs}ms)`;
+          els.corsHint.style.display = "none";
+        } else {
+          els.healthBadge.className = "chat-health-pill offline";
+          els.healthText.textContent = res.status ? `Erro ${res.status}` : "Offline / CORS";
+          els.corsHint.style.display = "block";
+        }
+      }
+
+      async function createSession() {
+        const selected = els.apartmentSelect.value;
+        const apartment = selected === "custom" ? els.customApartmentInput.value.trim() : selected;
+        if (!apartment) {
+          alert("Informe o número do apartamento.");
+          return;
+        }
+        els.createSessionBtn.disabled = true;
+        els.createSessionBtn.textContent = "Criando...";
+        try {
+          const res = await apiFetch("POST", "/sessoes", { apartamento: apartment });
+          if (!res.ok || !res.data?.session_id) {
+            const detail = res.data?.detail || res.error || `HTTP ${res.status}`;
+            alert(`Falha ao criar sessão (${res.status || "rede"}): ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
+            return;
+          }
+          const session = {
+            id: res.data.session_id,
+            apartment,
+            resident: APARTMENTS[apartment] || "Morador",
+            createdAt: new Date().toISOString(),
+            messages: [],
+          };
+          chatState.sessions.unshift(session);
+          chatState.activeSessionId = session.id;
+          persist();
+          renderAll();
+          await refreshInspectorData();
+          els.messageInput.focus();
+        } finally {
+          els.createSessionBtn.disabled = false;
+          els.createSessionBtn.textContent = "+ Criar Nova Sessão";
+        }
+      }
+
+      async function attachExistingSession() {
+        const sessionId = els.attachSessionId.value.trim();
+        const apartment = els.attachApartment.value.trim() || "?";
+        if (!sessionId) {
+          alert("Cole um session_id válido.");
+          return;
+        }
+        const existing = chatState.sessions.find((s) => s.id === sessionId);
+        if (existing) {
+          chatState.activeSessionId = existing.id;
+        } else {
+          chatState.sessions.unshift({
+            id: sessionId,
+            apartment,
+            resident: APARTMENTS[apartment] || "Sessão anexada",
+            createdAt: new Date().toISOString(),
+            messages: [],
+          });
+          chatState.activeSessionId = sessionId;
+        }
+        els.attachSessionId.value = "";
+        persist();
+        renderAll();
+        await refreshInspectorData();
+      }
+
+      async function sendMessage(text) {
+        const session = getActiveSession();
+        if (!session || chatState.sending) return;
+        const trimmed = text.trim();
+        if (!trimmed) return;
+
+        chatState.sending = true;
+        session.messages.push({ role: "user", text: trimmed, at: new Date().toISOString() });
+        els.messageInput.value = "";
+        autoResizeTextarea();
+        persist();
+        renderMessages();
+        updateComposerState();
+
+        try {
+          const res = await apiFetch(
+            "POST",
+            `/sessoes/${encodeURIComponent(session.id)}/mensagens`,
+            { texto: trimmed }
+          );
+          if (!res.ok) {
+            const detail = res.data?.detail || res.error || `HTTP ${res.status}`;
+            session.messages.push({
+              role: "system",
+              text: `Erro HTTP ${res.status || "rede"}: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`,
+              at: new Date().toISOString(),
+              durationMs: res.durationMs,
+            });
+          } else {
+            const pending = Array.isArray(res.data?.confirmacoes_pendentes)
+              ? res.data.confirmacoes_pendentes.map((c) => ({
+                  id: c.id,
+                  acao: c.acao,
+                  detalhes: c.detalhes || {},
+                  status: "pending",
+                }))
+              : [];
+            session.messages.push({
+              role: "assistant",
+              text: res.data?.resposta || "(resposta vazia)",
+              pendingConfirmations: pending,
+              at: new Date().toISOString(),
+              durationMs: res.durationMs,
+            });
+          }
+          persist();
+          renderSessions();
+          renderMessages();
+          await refreshInspectorData();
+        } finally {
+          chatState.sending = false;
+          updateComposerState();
+          els.messageInput.focus();
+        }
+      }
+
+      async function respondConfirmation(msgIdx, confIdx, confirmed, isResendTest = false) {
+        const session = getActiveSession();
+        if (!session || chatState.sending) return;
+        const conf = session.messages[msgIdx]?.pendingConfirmations?.[confIdx];
+        if (!conf) return;
+
+        chatState.sending = true;
+        updateComposerState();
+        try {
+          const res = await apiFetch(
+            "POST",
+            `/sessoes/${encodeURIComponent(session.id)}/confirmacoes`,
+            { id: conf.id, confirmado: confirmed }
+          );
+          if (!res.ok) {
+            const detail = res.data?.detail || res.error || `HTTP ${res.status}`;
+            session.messages.push({
+              role: "system",
+              text: `${isResendTest ? "[Teste reenvio G1] " : ""}HTTP ${res.status || "rede"} para confirmação ${conf.id}: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`,
+              at: new Date().toISOString(),
+              durationMs: res.durationMs,
+            });
+          } else {
+            conf.status = confirmed ? "approved" : "rejected";
+            const nextPending = Array.isArray(res.data?.confirmacoes_pendentes)
+              ? res.data.confirmacoes_pendentes.map((c) => ({
+                  id: c.id,
+                  acao: c.acao,
+                  detalhes: c.detalhes || {},
+                  status: "pending",
+                }))
+              : [];
+            session.messages.push({
+              role: "assistant",
+              text: res.data?.resposta || "(resposta vazia)",
+              pendingConfirmations: nextPending,
+              at: new Date().toISOString(),
+              durationMs: res.durationMs,
+              confirmationTag: confirmed ? "Aprovada" : "Recusada",
+            });
+          }
+          persist();
+          renderSessions();
+          renderMessages();
+          await refreshInspectorData();
+        } finally {
+          chatState.sending = false;
+          updateComposerState();
+        }
+      }
+
+      async function refreshInspectorData() {
+        const session = getActiveSession();
+        if (!session) {
+          chatState.apartmentData = { reservations: [], visitors: [], error: null, loadedAt: null };
+          chatState.eventsData = { items: [], error: null, loadedAt: null };
+          renderInspector();
+          return;
+        }
+        const [resv, vis, evts] = await Promise.all([
+          session.apartment && session.apartment !== "?"
+            ? apiFetch("GET", `/apartamentos/${encodeURIComponent(session.apartment)}/reservas`)
+            : Promise.resolve({ ok: false, status: 0, data: null }),
+          session.apartment && session.apartment !== "?"
+            ? apiFetch("GET", `/apartamentos/${encodeURIComponent(session.apartment)}/visitantes`)
+            : Promise.resolve({ ok: false, status: 0, data: null }),
+          apiFetch("GET", `/sessoes/${encodeURIComponent(session.id)}/eventos`),
+        ]);
+        chatState.apartmentData = {
+          reservations: resv.ok && Array.isArray(resv.data) ? resv.data : [],
+          visitors: vis.ok && Array.isArray(vis.data) ? vis.data : [],
+          error: !resv.ok || !vis.ok ? resv.data?.detail || vis.data?.detail || resv.error || vis.error || null : null,
+          loadedAt: new Date().toISOString(),
+        };
+        chatState.eventsData = {
+          items: evts.ok && Array.isArray(evts.data) ? evts.data : [],
+          error: !evts.ok ? evts.data?.detail || evts.error || `HTTP ${evts.status}` : null,
+          loadedAt: new Date().toISOString(),
+        };
+        renderInspector();
+      }
+
+      function renderSessions() {
+        els.sessionCount.textContent = String(chatState.sessions.length);
+        if (!chatState.sessions.length) {
+          els.sessionsList.innerHTML = `<div style="text-align:center; padding:16px 8px; font-size:12px; color:var(--text-muted);">Nenhuma sessão criada ainda.</div>`;
+          return;
+        }
+        els.sessionsList.innerHTML = chatState.sessions
+          .map((s) => {
+            const active = s.id === chatState.activeSessionId;
+            const pendingCount = s.messages.reduce(
+              (acc, m) => acc + (m.pendingConfirmations || []).filter((c) => c.status === "pending").length,
+              0
+            );
+            return `
+              <div class="chat-session-card ${active ? "active" : ""}" data-chat-session="${esc(s.id)}">
+                <div class="chat-session-head">
+                  <div style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;">
+                    <span>Apto ${esc(s.apartment)}</span>
+                    ${pendingCount > 0 ? `<span class="chat-badge chat-badge-amber">${pendingCount} pend.</span>` : ""}
+                  </div>
+                  <button class="chat-session-del" data-chat-del="${esc(s.id)}" type="button" title="Remover">✕</button>
+                </div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:2px;">${esc(s.resident)} · ${s.messages.length} msg(s)</div>
+                <div style="font-size:11px; color:var(--text-dim); font-family:var(--font-mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.id)}</div>
+              </div>`;
+          })
+          .join("");
+      }
+
+      function renderHeader() {
+        const session = getActiveSession();
+        if (!session) {
+          els.activeTitle.textContent = "Nenhuma sessão ativa";
+          els.activeSubtitle.textContent = "Crie ou selecione uma sessão na barra lateral para começar";
+          els.copySessionBtn.style.display = "none";
+          els.refreshAllBtn.style.display = "none";
+          return;
+        }
+        els.activeTitle.innerHTML = `<span>Apartamento ${esc(session.apartment)}</span><span class="chat-badge chat-badge-accent">${esc(session.resident)}</span>`;
+        els.activeSubtitle.textContent = `session_id: ${session.id}`;
+        els.copySessionBtn.style.display = "inline-flex";
+        els.refreshAllBtn.style.display = "inline-flex";
+      }
+
+      function renderMessages() {
+        const session = getActiveSession();
+        if (!session) {
+          els.messagesContainer.innerHTML = `
+            <div class="empty-state" style="margin:auto; max-width:520px;">
+              <h3 style="margin-bottom:8px; color:var(--text);">Playground de Testes Manuais</h3>
+              <p style="font-size:13px; margin-bottom:16px;">
+                Crie uma sessão na barra lateral para conversar com o assistente, aprovar ou recusar
+                confirmações pendentes (G1), testar isolamento entre apartamentos (G2) e inspecionar
+                os eventos ADK e o estado no SQLite em tempo real.
+              </p>
+              <button class="chat-btn chat-btn-primary" id="chatEmptyCreateBtn" type="button">+ Criar Sessão (Apto 101)</button>
+            </div>`;
+          document.getElementById("chatEmptyCreateBtn")?.addEventListener("click", createSession);
+          return;
+        }
+
+        if (!session.messages.length) {
+          els.messagesContainer.innerHTML = `
+            <div class="empty-state" style="margin:auto; max-width:520px;">
+              <h3 style="margin-bottom:8px; color:var(--text);">Sessão iniciada — Apto ${esc(session.apartment)} (${esc(session.resident)})</h3>
+              <p style="font-size:13px;">Envie uma mensagem abaixo ou clique em uma das sugestões rápidas.</p>
+            </div>`;
+          return;
+        }
+
+        const html = session.messages
+          .map((m, mIdx) => {
+            const roleLabel =
+              m.role === "user"
+                ? `Morador (Apto ${esc(session.apartment)})`
+                : m.role === "assistant"
+                  ? "Assistente Aurora"
+                  : "Sistema";
+
+            const confHtml = (m.pendingConfirmations || []).length
+              ? `<div class="chat-confirm-list">${m.pendingConfirmations
+                  .map((c, cIdx) => {
+                    const cls = c.status === "approved" ? "resolved" : c.status === "rejected" ? "rejected" : "";
+                    const badge =
+                      c.status === "approved"
+                        ? `<span class="chat-badge chat-badge-emerald">Aprovada</span>`
+                        : c.status === "rejected"
+                          ? `<span class="chat-badge chat-badge-rose">Recusada</span>`
+                          : `<span class="chat-badge chat-badge-amber">Aguardando confirmação (G1)</span>`;
+                    const actions =
+                      c.status === "pending"
+                        ? `<button class="chat-btn chat-btn-emerald chat-btn-sm" type="button" data-cmsg="${mIdx}" data-cidx="${cIdx}" data-cval="true">✓ Aprovar</button>
+                           <button class="chat-btn chat-btn-rose chat-btn-sm" type="button" data-cmsg="${mIdx}" data-cidx="${cIdx}" data-cval="false">✕ Recusar</button>`
+                        : `<button class="chat-btn chat-btn-ghost chat-btn-sm" type="button" data-cmsg="${mIdx}" data-cidx="${cIdx}" data-cval="true" data-cresend="true">Reenviar ID (testar 409)</button>`;
+                    return `
+                      <div class="chat-confirm-card ${cls}">
+                        <div class="chat-confirm-head">
+                          <div style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;">
+                            <span>${esc(c.acao)}</span>${badge}
+                          </div>
+                          <span style="font-family:var(--font-mono); font-size:11px; color:var(--text-muted);">id: ${esc(c.id)}</span>
+                        </div>
+                        <pre class="chat-code-block">${esc(JSON.stringify(c.detalhes, null, 2))}</pre>
+                        <div class="chat-row" style="flex-wrap:wrap;">${actions}</div>
+                      </div>`;
+                  })
+                  .join("")}</div>`
+              : "";
+
+            return `
+              <div class="chat-msg-row ${esc(m.role)}">
+                <div class="chat-bubble">${formatMsg(m.text)}</div>
+                ${confHtml}
+                <div class="chat-msg-meta">
+                  <span>${roleLabel}</span>
+                  ${m.confirmationTag ? `<span class="chat-badge chat-badge-cyan">Confirmação: ${esc(m.confirmationTag)}</span>` : ""}
+                  ${m.at ? `<span>${fmtTime(m.at)}</span>` : ""}
+                  ${typeof m.durationMs === "number" ? `<span>${m.durationMs}ms</span>` : ""}
+                </div>
+              </div>`;
+          })
+          .join("");
+
+        const typing = chatState.sending
+          ? `<div class="chat-typing"><span class="chat-spinner"></span><span>Aguardando resposta do modelo...</span></div>`
+          : "";
+        els.messagesContainer.innerHTML = html + typing;
+        els.messagesContainer.scrollTop = els.messagesContainer.scrollHeight;
+      }
+
+      function renderInspector() {
+        const session = getActiveSession();
+        document.querySelectorAll("[data-chat-tab]").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.chatTab === chatState.activeTab);
+        });
+
+        if (chatState.activeTab === "state") {
+          els.inspectorMeta.textContent = session
+            ? `Apto ${session.apartment} · ${chatState.apartmentData.loadedAt ? fmtTime(chatState.apartmentData.loadedAt) : "—"}`
+            : "Selecione uma sessão";
+          if (!session) {
+            els.inspectorBody.innerHTML = `<div style="font-size:12px; color:var(--text-muted);">Selecione uma sessão para ver reservas e visitantes no SQLite.</div>`;
+            return;
+          }
+          const { reservations, visitors, error } = chatState.apartmentData;
+          const errHtml = error
+            ? `<div class="chat-info-card" style="border-color:var(--rose);"><span class="chat-badge chat-badge-rose">Erro</span><div style="font-size:12px; color:var(--text-muted); margin-top:6px;">${esc(error)}</div></div>`
+            : "";
+          const resvHtml = reservations.length
+            ? reservations
+                .map(
+                  (r) => `<div class="chat-data-row"><div><strong>${esc(r.area)}</strong><div style="font-family:var(--font-mono); font-size:11px; color:var(--text-muted);">${esc(r.codigo)}</div></div><span class="chat-badge chat-badge-emerald">${esc(r.data)}</span></div>`
+                )
+                .join("")
+            : `<div style="font-size:12px; color:var(--text-muted);">Nenhuma reserva ativa.</div>`;
+          const visHtml = visitors.length
+            ? visitors
+                .map((v) => `<div class="chat-data-row"><strong>${esc(v.nome)}</strong><span class="chat-badge chat-badge-cyan">${esc(v.data)}</span></div>`)
+                .join("")
+            : `<div style="font-size:12px; color:var(--text-muted);">Nenhum visitante autorizado.</div>`;
+          els.inspectorBody.innerHTML = `
+            ${errHtml}
+            <div class="chat-info-card"><h4><span>Reservas Ativas</span><span class="chat-badge chat-badge-accent">${reservations.length}</span></h4>${resvHtml}</div>
+            <div class="chat-info-card"><h4><span>Visitantes Autorizados</span><span class="chat-badge chat-badge-cyan">${visitors.length}</span></h4>${visHtml}</div>`;
+          return;
+        }
+
+        if (chatState.activeTab === "events") {
+          const items = chatState.eventsData.items || [];
+          els.inspectorMeta.innerHTML = `<span>${items.length} evento(s) ADK</span> <label style="margin-left:6px; cursor:pointer;"><input type="checkbox" id="chatRawEventsToggle" ${chatState.rawEventsMode ? "checked" : ""} /> JSON bruto</label>`;
+          document.getElementById("chatRawEventsToggle")?.addEventListener("change", (e) => {
+            chatState.rawEventsMode = e.target.checked;
+            renderInspector();
+          });
+          if (!session) {
+            els.inspectorBody.innerHTML = `<div style="font-size:12px; color:var(--text-muted);">Selecione uma sessão para ver GET /sessoes/{id}/eventos.</div>`;
+            return;
+          }
+          if (chatState.eventsData.error) {
+            els.inspectorBody.innerHTML = `<div class="chat-info-card" style="border-color:var(--rose);">${esc(chatState.eventsData.error)}</div>`;
+            return;
+          }
+          if (!items.length) {
+            els.inspectorBody.innerHTML = `<div style="font-size:12px; color:var(--text-muted);">Nenhum evento registrado ainda.</div>`;
+            return;
+          }
+          if (chatState.rawEventsMode) {
+            els.inspectorBody.innerHTML = `<pre class="chat-code-block" style="max-height:none;">${esc(JSON.stringify(items, null, 2))}</pre>`;
+            return;
+          }
+          els.inspectorBody.innerHTML = items
+            .map((ev, idx) => {
+              const author = ev.author || "unknown";
+              const parts = ev.content?.parts || [];
+              const badges = [];
+              const lines = [];
+              for (const part of parts) {
+                const fc = part.functionCall || part.function_call;
+                const fr = part.functionResponse || part.function_response;
+                if (fc) {
+                  badges.push(`<span class="chat-badge ${fc.name === "adk_request_confirmation" ? "chat-badge-amber" : "chat-badge-purple"}">call: ${esc(fc.name)}</span>`);
+                  lines.push(`→ ${fc.name}(${JSON.stringify(fc.args || {})})`);
+                }
+                if (fr) {
+                  badges.push(`<span class="chat-badge chat-badge-cyan">resp: ${esc(fr.name)}</span>`);
+                  lines.push(`← ${fr.name}: ${JSON.stringify(fr.response || {})}`);
+                }
+                if (part.text) {
+                  lines.push(part.text.length > 260 ? `${part.text.slice(0, 260)}…` : part.text);
+                }
+              }
+              return `
+                <div class="chat-info-card">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px; font-size:12px;">
+                    <strong>#${idx + 1} · ${esc(author)}</strong>
+                    <div style="display:flex; gap:4px; flex-wrap:wrap;">${badges.join("")}</div>
+                  </div>
+                  ${lines.length ? `<pre class="chat-code-block">${esc(lines.join("\n\n"))}</pre>` : `<div style="font-size:12px; color:var(--text-muted);">(sem parts)</div>`}
+                </div>`;
+            })
+            .join("");
+          return;
+        }
+
+        els.inspectorMeta.textContent = `${chatState.httpLogs.length} requisição(ões)`;
+        if (!chatState.httpLogs.length) {
+          els.inspectorBody.innerHTML = `<div style="font-size:12px; color:var(--text-muted);">Nenhuma requisição registrada ainda.</div>`;
+          return;
+        }
+        els.inspectorBody.innerHTML = chatState.httpLogs
+          .map((log) => {
+            const badge =
+              log.status >= 200 && log.status < 300
+                ? `<span class="chat-badge chat-badge-emerald">${log.status}</span>`
+                : log.status === 409
+                  ? `<span class="chat-badge chat-badge-amber">${log.status}</span>`
+                  : `<span class="chat-badge chat-badge-rose">${log.status || "ERR"}</span>`;
+            return `
+              <details class="chat-info-card">
+                <summary style="display:flex; justify-content:space-between; align-items:center; gap:6px; cursor:pointer; font-size:11.5px;">
+                  <span style="font-family:var(--font-mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><strong>${esc(log.method)}</strong> ${esc(log.path)}</span>
+                  <span style="display:flex; align-items:center; gap:6px; flex-shrink:0;">${badge}<span style="color:var(--text-muted);">${log.durationMs}ms</span></span>
+                </summary>
+                <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
+                  ${log.request ? `<pre class="chat-code-block">${esc(JSON.stringify(log.request, null, 2))}</pre>` : ""}
+                  <pre class="chat-code-block">${esc(typeof log.response === "string" ? log.response : JSON.stringify(log.response, null, 2))}</pre>
+                </div>
+              </details>`;
+          })
+          .join("");
+      }
+
+      function updateComposerState() {
+        const hasSession = Boolean(getActiveSession());
+        els.messageInput.disabled = !hasSession || chatState.sending;
+        els.sendBtn.disabled = !hasSession || chatState.sending;
+      }
+
+      function autoResizeTextarea() {
+        els.messageInput.style.height = "auto";
+        els.messageInput.style.height = `${Math.min(els.messageInput.scrollHeight, 140)}px`;
+      }
+
+      function renderAll() {
+        renderSessions();
+        renderHeader();
+        renderMessages();
+        renderInspector();
+        updateComposerState();
+      }
+
+      // Bindings
+      els.modeReportsBtn.addEventListener("click", () => setMode("reports"));
+      els.modeChatBtn.addEventListener("click", () => setMode("chat"));
+
+      els.apiBaseInput.addEventListener("change", () => {
+        chatState.apiBase = els.apiBaseInput.value.trim() || defaultApiBase;
+        persist();
+        checkHealth();
+      });
+      els.checkHealthBtn.addEventListener("click", () => {
+        chatState.apiBase = els.apiBaseInput.value.trim() || defaultApiBase;
+        persist();
+        checkHealth();
+      });
+      els.apartmentSelect.addEventListener("change", () => {
+        els.customApartmentInput.style.display = els.apartmentSelect.value === "custom" ? "block" : "none";
+      });
+      els.createSessionBtn.addEventListener("click", createSession);
+      els.attachSessionBtn.addEventListener("click", attachExistingSession);
+      els.clearSessionsBtn.addEventListener("click", () => {
+        if (!chatState.sessions.length) return;
+        if (!confirm("Remover todas as sessões desta lista local?")) return;
+        chatState.sessions = [];
+        chatState.activeSessionId = null;
+        persist();
+        renderAll();
+      });
+
+      els.sessionsList.addEventListener("click", async (e) => {
+        const delBtn = e.target.closest("[data-chat-del]");
+        if (delBtn) {
+          e.stopPropagation();
+          const delId = delBtn.dataset.chatDel;
+          chatState.sessions = chatState.sessions.filter((s) => s.id !== delId);
+          if (chatState.activeSessionId === delId) chatState.activeSessionId = chatState.sessions[0]?.id || null;
+          persist();
+          renderAll();
+          await refreshInspectorData();
+          return;
+        }
+        const card = e.target.closest("[data-chat-session]");
+        if (card) {
+          chatState.activeSessionId = card.dataset.chatSession;
+          persist();
+          renderAll();
+          await refreshInspectorData();
+        }
+      });
+
+      els.messagesContainer.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-cmsg]");
+        if (!btn) return;
+        respondConfirmation(
+          Number(btn.dataset.cmsg),
+          Number(btn.dataset.cidx),
+          btn.dataset.cval === "true",
+          btn.dataset.cresend === "true"
+        );
+      });
+
+      els.quickPrompts.innerHTML = QUICK_PROMPTS.map(
+        (p, i) => `<button type="button" class="chat-chip" data-chat-prompt="${i}">${esc(p.label)}</button>`
+      ).join("");
+      els.quickPrompts.addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-chat-prompt]");
+        if (!chip) return;
+        if (!getActiveSession()) {
+          alert("Crie ou selecione uma sessão primeiro.");
+          return;
+        }
+        els.messageInput.value = QUICK_PROMPTS[Number(chip.dataset.chatPrompt)].text;
+        autoResizeTextarea();
+        els.messageInput.focus();
+      });
+
+      els.composerForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        sendMessage(els.messageInput.value);
+      });
+      els.messageInput.addEventListener("input", autoResizeTextarea);
+      els.messageInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage(els.messageInput.value);
+        }
+      });
+
+      els.copySessionBtn.addEventListener("click", async () => {
+        const session = getActiveSession();
+        if (!session) return;
+        try {
+          await navigator.clipboard.writeText(session.id);
+          els.copySessionBtn.textContent = "Copiado!";
+          setTimeout(() => {
+            els.copySessionBtn.textContent = "Copiar ID";
+          }, 1200);
+        } catch {
+          prompt("Copie o session_id:", session.id);
+        }
+      });
+      els.refreshAllBtn.addEventListener("click", refreshInspectorData);
+      els.inspectorRefreshBtn.addEventListener("click", refreshInspectorData);
+      els.toggleInspectorBtn.addEventListener("click", () => {
+        els.chatWorkspace.classList.toggle("inspector-open");
+      });
+      document.querySelectorAll("[data-chat-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          chatState.activeTab = btn.dataset.chatTab;
+          renderInspector();
+        });
+      });
+
+      // Init
+      loadPersisted();
+      els.apiBaseInput.value = chatState.apiBase;
+      renderAll();
+      setMode(chatState.mode);
+    })();
+  </script>
+</body>
+</html>

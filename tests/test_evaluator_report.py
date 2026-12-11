@@ -69,6 +69,11 @@ def test_build_and_write_report_is_step_centric_and_excludes_secrets(
     output_file = tmp_path / "nested" / "run.json"
     saved = evaluator.write_report(report, output_file)
     assert saved == output_file
+    assert (output_file.parent / "index.json").is_file()
+    assert (output_file.parent / "runs-data.js").is_file()
+    assert (output_file.parent / "index.html").is_file()
+    manifest = json.loads((output_file.parent / "index.json").read_text(encoding="utf-8"))
+    assert manifest["runs"][0]["filename"] == "run.json"
     raw = output_file.read_text(encoding="utf-8")
     assert "dummy-secret-api-key-must-never-be-logged" not in raw
 

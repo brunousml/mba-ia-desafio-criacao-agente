@@ -153,6 +153,23 @@ uv run python scripts/evaluator.py --variante
 uv run python scripts/evaluator.py --mode local
 ```
 
+### 6. Painel Web — Relatórios do Avaliador e Chat Manual
+
+O repositório inclui um painel web unificado ([`scripts/evaluator_viewer.html`](scripts/evaluator_viewer.html)) servido por [`scripts/chat_tester_server.py`](scripts/chat_tester_server.py) com proxy local `/api/*`, reunindo duas abas na mesma interface:
+
+- **📊 Relatórios**: visualiza e compara os relatórios JSON gerados pelo `scripts/evaluator.py` em `var/evaluator-reports/` (passos 1–15, métricas de latência, garantias G1–G5 e interações).
+- **💬 Chat Manual**: playground interativo para conversar com o assistente pela API HTTP (`POST /sessoes`, `/mensagens`, `/confirmacoes`), aprovar/recusar confirmações pendentes (**G1**), testar reenvio `409`, alternar entre apartamentos (**G2**), anexar `session_id` existente (**G3**) e inspecionar estado do apartamento, eventos ADK (**G4**) e logs HTTP em tempo real.
+
+```bash
+# Via Docker Compose (sobe a API + o painel com profile "panel")
+docker compose --profile panel up
+
+# Ou localmente (com a API já rodando em http://127.0.0.1:8000)
+python3 scripts/chat_tester_server.py
+```
+
+Acesse `http://127.0.0.1:8001` (ou `http://127.0.0.1:8001/#chat` para abrir direto no Chat Manual). A porta no host pode ser ajustada via `AURORA_PANEL_PORT`.
+
 ### Alvo futuro: Kubernetes
 
 A imagem segue o modelo twelve-factor (configuração por variáveis de ambiente, estado isolado em `/app/var`, logs em `stdout`, encerramento gracioso em `SIGTERM`), permitindo implantação futura em Kubernetes com **1 réplica** e um **PersistentVolumeClaim (PVC)** enquanto o armazenamento for SQLite. Detalhes em [docs/design/hld.md](docs/design/hld.md).

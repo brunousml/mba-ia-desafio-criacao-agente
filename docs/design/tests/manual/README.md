@@ -66,6 +66,21 @@ Para executar contra o **container do Docker Compose** (volume `aurora-var`, sem
 
 Esperado: `OK: all local CI validations passed.`
 
+## Painel Web (Relatórios + Chat Manual)
+
+Além dos arquivos `.http`, é possível interagir com o modelo pelo navegador e inspecionar os relatórios do `scripts/evaluator.py` na mesma interface ([`scripts/evaluator_viewer.html`](../../../../scripts/evaluator_viewer.html)):
+
+```bash
+# Com Docker Compose (sobe a API + painel na porta 8001)
+docker compose --profile panel up
+
+# Ou com a API já rodando localmente em http://127.0.0.1:8000
+python3 scripts/chat_tester_server.py
+```
+
+- **Relatórios**: `http://127.0.0.1:8001/#reports` (carrega automaticamente os JSONs de `var/evaluator-reports/`).
+- **Chat Manual**: `http://127.0.0.1:8001/#chat` (cria/anexa sessões por apartamento, aprova/recusa/reenvia confirmações G1 e exibe Estado do Apto, Eventos ADK e HTTP Log ao lado do chat).
+
 ## Registro da execução
 
 | Data | Quem | Commit | Onda 1 | Onda 2 | Observações |
