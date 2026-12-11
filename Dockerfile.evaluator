@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1
+# Development sidecar image for running scripts/evaluator.py from the panel UI.
+# Used exclusively with `docker compose --profile panel up` — never used in production.
+
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git \
+ && rm -rf /var/lib/apt/lists/* \
+ && git config --system --add safe.directory /app \
+ && mkdir -p /tmp/eval /tmp/pytest_cache /app/var/evaluator-reports
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_NO_SYNC=1 \
+    PATH=/opt/venv/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTEST_ADDOPTS="-o cache_dir=/tmp/pytest_cache" \
+    CONDOMINIUM_DB=/tmp/eval/condominium.db \
+    SESSIONS_DB=/tmp/eval/sessions.db
+
+WORKDIR /app
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-install-project
+COPY src/ src/
+RUN uv sync --frozen
+
+EXPOSE 8002
+CMD ["python", "/app/scripts/chat_tester_server.py", "--eval-only", "--host", "0.0.0.0", "--port", "8002", "--reports-dir", "/app/var/evaluator-reports"]

@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Local dev server + reverse proxy + evaluator runner for scripts/evaluator_viewer.html.
 
-Serves the unified Evaluator Reports & Manual Chat UI on http://127.0.0.1:8001,
-exposes saved report files from var/evaluator-reports/, proxies /api/* requests
-to the Residencial Aurora API (default http://127.0.0.1:8000), and exposes
-/eval/* endpoints so the HTML panel can run scripts/evaluator.py directly.
+Modes:
+  1. Standalone on host (default): serves evaluator_viewer.html, saved reports,
+     proxies /api/* to Aurora API, and runs scripts/evaluator.py locally via /eval/*.
+  2. Panel with sidecar (--eval-url http://evaluator:8002): serves the HTML and
+     proxies /api/* to Aurora API and /eval/* to the evaluator sidecar.
+  3. Evaluator sidecar (--eval-only): exposes only /saude and /eval/* endpoints
+     to execute scripts/evaluator.py in an isolated container.
 
 Usage:
     python3 scripts/chat_tester_server.py
     python3 scripts/chat_tester_server.py --port 8001 --api-url http://127.0.0.1:8000
+    python3 scripts/chat_tester_server.py --eval-only --host 0.0.0.0 --port 8002
 """
 
 from __future__ import annotations
@@ -94,13 +98,15 @@ class EvaluatorRunner:
             reason = "scripts/evaluator.py não encontrado."
         elif not writable:
             reason = (
-                "Diretório de relatórios está somente-leitura (ex.: container panel). "
-                "Rode `python3 scripts/chat_tester_server.py` no host para executar pelo navegador."
+                "Diretório de relatórios está somente-leitura. "
+                "Rode `docker compose --profile panel up` (com o sidecar evaluator) "
+                "ou `python3 scripts/chat_tester_server.py` no host."
             )
         elif not available_modes:
             reason = (
-                "uv/docker não disponíveis neste ambiente (ex.: container panel). "
-                "Rode `python3 scripts/chat_tester_server.py` no host para executar pelo navegador."
+                "uv/docker não disponíveis neste ambiente. "
+                "Rode `docker compose --profile panel up` (com o sidecar evaluator) "
+                "ou `python3 scripts/chat_tester_server.py` no host."
             )
 
         return {
@@ -180,6 +186,11 @@ class EvaluatorRunner:
 
             env = os.environ.copy()
             env["PYTHONUNBUFFERED"] = "1"
+            for db_var in ("CONDOMINIUM_DB", "SESSIONS_DB"):
+                db_path = env.get(db_var)
+                if db_path:
+                    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+
             self._process = subprocess.Popen(
                 cmd,
                 cwd=REPO_ROOT,
@@ -225,9 +236,12 @@ class EvaluatorRunner:
 def make_handler(
     api_base_url: str,
     reports_dir: Path,
-    eval_runner: EvaluatorRunner,
+    eval_runner: EvaluatorRunner | None,
+    eval_proxy_url: str | None = None,
+    eval_only: bool = False,
 ) -> type[BaseHTTPRequestHandler]:
     target_base = api_base_url.rstrip("/")
+    eval_target = eval_proxy_url.rstrip("/") if eval_proxy_url else None
     resolved_reports_dir = reports_dir.resolve()
 
     class UnifiedViewerHandler(BaseHTTPRequestHandler):
@@ -235,14 +249,27 @@ def make_handler(
             parsed = urllib.parse.urlsplit(self.path)
             path = parsed.path
 
+            if path == "/saude" and eval_only:
+                self._send_json(200, {"status": "ok"})
+                return
+            if path.startswith("/eval/"):
+                if eval_target:
+                    self._proxy_to(eval_target, path, "GET")
+                    return
+                if path == "/eval/status" and eval_runner is not None:
+                    self._send_json(200, eval_runner.status())
+                    return
+                self.send_error(404, "Not Found")
+                return
+            if eval_only:
+                self.send_error(404, "Not Found")
+                return
+
             if path in ("/", "/index.html", "/evaluator_viewer.html"):
                 self._serve_file(HTML_PATH, "text/html; charset=utf-8")
                 return
-            if path == "/eval/status":
-                self._send_json(200, eval_runner.status())
-                return
             if path.startswith("/api/"):
-                self._proxy_request("GET")
+                self._proxy_to(target_base, self.path[len("/api") :], "GET")
                 return
             if self._try_serve_report_asset(path):
                 return
@@ -252,15 +279,24 @@ def make_handler(
             parsed = urllib.parse.urlsplit(self.path)
             path = parsed.path
 
-            if path == "/eval/run":
-                self._handle_eval_run()
+            if path.startswith("/eval/"):
+                if eval_target:
+                    self._proxy_to(eval_target, path, "POST")
+                    return
+                if path == "/eval/run" and eval_runner is not None:
+                    self._handle_eval_run(eval_runner)
+                    return
+                if path == "/eval/stop" and eval_runner is not None:
+                    status_code, payload = eval_runner.stop()
+                    self._send_json(status_code, payload)
+                    return
+                self.send_error(404, "Not Found")
                 return
-            if path == "/eval/stop":
-                status_code, payload = eval_runner.stop()
-                self._send_json(status_code, payload)
+            if eval_only:
+                self.send_error(404, "Not Found")
                 return
             if path.startswith("/api/"):
-                self._proxy_request("POST")
+                self._proxy_to(target_base, self.path[len("/api") :], "POST")
                 return
             self.send_error(404, "Not Found")
 
@@ -271,7 +307,7 @@ def make_handler(
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.end_headers()
 
-        def _handle_eval_run(self) -> None:
+        def _handle_eval_run(self, runner: EvaluatorRunner) -> None:
             content_length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(content_length) if content_length > 0 else b"{}"
             try:
@@ -292,7 +328,7 @@ def make_handler(
             variante = bool(body.get("variante", False))
             step_15_only = bool(body.get("step_15_only", False))
 
-            status_code, payload = eval_runner.start(
+            status_code, payload = runner.start(
                 mode=mode,
                 until=until,
                 variante=variante,
@@ -348,9 +384,8 @@ def make_handler(
             self.end_headers()
             self.wfile.write(content)
 
-        def _proxy_request(self, method: str) -> None:
-            upstream_path = self.path[len("/api") :]
-            upstream_url = f"{target_base}{upstream_path}"
+        def _proxy_to(self, upstream_base: str, upstream_path: str, method: str) -> None:
+            upstream_url = f"{upstream_base}{upstream_path}"
             content_length = int(self.headers.get("Content-Length", "0"))
             body = self.rfile.read(content_length) if content_length > 0 else None
 
@@ -375,7 +410,7 @@ def make_handler(
                 self._write_proxy_response(exc.code, exc.headers.items(), resp_body)
             except urllib.error.URLError as exc:
                 payload = (
-                    f'{{"detail":"Proxy could not reach {target_base}: {exc.reason}"}}'
+                    f'{{"detail":"Proxy could not reach {upstream_base}: {exc.reason}"}}'
                 ).encode()
                 self._write_proxy_response(
                     502,
@@ -398,7 +433,8 @@ def make_handler(
             self.wfile.write(body)
 
         def log_message(self, format: str, *args: object) -> None:
-            print(f"[aurora-panel] {self.address_string()} - {format % args}")
+            prefix = "[aurora-evaluator]" if eval_only else "[aurora-panel]"
+            print(f"{prefix} {self.address_string()} - {format % args}")
 
     return UnifiedViewerHandler
 
@@ -415,6 +451,16 @@ def main() -> None:
         help="Target Aurora API base URL (default: http://127.0.0.1:8000)",
     )
     parser.add_argument(
+        "--eval-url",
+        default=None,
+        help="Optional evaluator sidecar URL to proxy /eval/* requests (e.g. http://evaluator:8002)",
+    )
+    parser.add_argument(
+        "--eval-only",
+        action="store_true",
+        help="Run only /saude and /eval/* endpoints (evaluator sidecar mode).",
+    )
+    parser.add_argument(
         "--reports-dir",
         type=Path,
         default=DEFAULT_REPORTS_DIR,
@@ -422,15 +468,28 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    eval_runner = EvaluatorRunner(args.reports_dir)
+    eval_runner = None if args.eval_url else EvaluatorRunner(args.reports_dir)
     server = ThreadingHTTPServer(
         (args.host, args.port),
-        make_handler(args.api_url, args.reports_dir, eval_runner),
+        make_handler(
+            args.api_url,
+            args.reports_dir,
+            eval_runner,
+            eval_proxy_url=args.eval_url,
+            eval_only=args.eval_only,
+        ),
     )
-    print(f"Painel Residencial Aurora (Relatórios + Chat): http://{args.host}:{args.port}")
-    print(f"Relatórios servidos de: {args.reports_dir}")
-    print(f"Proxy /api/* -> {args.api_url.rstrip('/')}")
-    print("Endpoints do runner: GET /eval/status, POST /eval/run, POST /eval/stop")
+    if args.eval_only:
+        print(f"Aurora Evaluator Sidecar: http://{args.host}:{args.port}")
+        print(f"Relatórios gravados em: {args.reports_dir}")
+    else:
+        print(f"Painel Residencial Aurora (Relatórios + Chat): http://{args.host}:{args.port}")
+        print(f"Relatórios servidos de: {args.reports_dir}")
+        print(f"Proxy /api/* -> {args.api_url.rstrip('/')}")
+        if args.eval_url:
+            print(f"Proxy /eval/* -> {args.eval_url.rstrip('/')}")
+        else:
+            print("Endpoints do runner local: GET /eval/status, POST /eval/run, POST /eval/stop")
     print("Pressione Ctrl+C para encerrar.")
     try:
         server.serve_forever()

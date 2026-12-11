@@ -16,11 +16,11 @@ O repositório entrega duas ferramentas integradas para validação fim a fim:
 
 ```mermaid
 flowchart LR
-    Browser["Navegador<br/>http://127.0.0.1:8001"] --> Panel["chat_tester_server.py<br/>(container panel ou local)"]
+    Browser["Navegador<br/>http://127.0.0.1:8001"] --> Panel["panel (chat_tester_server.py)<br/>somente-leitura, sem privilégios"]
     Panel -->|"GET /"| HTML["scripts/evaluator_viewer.html"]
     Panel -->|"GET /*.json, /runs-data.js"| Reports["var/evaluator-reports/"]
-    Panel -->|"Proxy /api/*"| API["Aurora API<br/>:8000"]
-    Eval["scripts/evaluator.py"] -->|"HTTP"| API
+    Panel -->|"Proxy /api/*"| API["api (aurora-api:local)<br/>:8000 · volume aurora-var"]
+    Panel -->|"Proxy /eval/*"| Eval["evaluator (sidecar)<br/>:8002 · API efêmera em /tmp/eval"]
     Eval -->|"grava JSON + índice"| Reports
 ```
 
@@ -103,19 +103,19 @@ A cada execução bem-sucedida ou com falhas, o `evaluator.py` atualiza automati
 
 ## 3. Subindo o Frontend de Testes (Painel Unificado)
 
-### Opção A — Docker Compose (recomendado)
+### Opção A — Docker Compose com sidecar `evaluator` (recomendado)
 
-O serviço `panel` está configurado sob o profile `panel` em [`docker-compose.yaml`](../docker-compose.yaml). Ele sobe junto com a `api`, aguarda o healthcheck da API e conecta o proxy interno direto em `http://api:8000`:
+O profile `panel` em [`docker-compose.yaml`](../docker-compose.yaml) sobe o serviço `panel` (somente-leitura, sem privilégios) acompanhado do sidecar `evaluator` ([`Dockerfile.evaluator`](../Dockerfile.evaluator)), além da `api`:
 
 ```bash
-docker compose --profile panel up
+docker compose --profile panel up --build
 ```
 
 - **Painel completo (aba Relatórios):** `http://127.0.0.1:8001`
 - **Abrir direto no Chat Manual:** `http://127.0.0.1:8001/#chat`
 - **Porta customizada no host:** `AURORA_PANEL_PORT=8090 docker compose --profile panel up`
 
-> O serviço `panel` usa volumes somente-leitura (`./scripts:/app/scripts:ro` e `./var/evaluator-reports:/app/reports:ro`) e não interfere no `docker compose up` padrão nem nos testes de container (`scripts/container-tests.sh`).
+> O sidecar `evaluator` executa `scripts/evaluator.py --mode local` dentro de si mesmo (com bancos temporários em `/tmp/eval/` e sem expor `/var/run/docker.sock`), rodando **todos os 15 passos** (incluindo o reinício real da API no Passo 13 e `pytest -m static` + `git` no Passo 15) sem derrubar a `api` usada pelo Chat Manual e sem alterar o `Dockerfile` de produção.
 
 ### Opção B — Servidor local (sem container para o painel)
 
@@ -149,7 +149,8 @@ No topo da barra lateral esquerda, alterne livremente entre os dois modos:
 
 - **Lista de execuções**: mostra todas as rodadas presentes em `var/evaluator-reports/`, ordenadas da mais recente para a mais antiga, com filtro por status (`Todas`, `Passaram`, `Falharam`).
 - **▶ Executar Evaluation direto do navegador**: abre um modal para escolher `--mode` (`docker` / `local`), `--until` (`1`–`15`), `--variante` e `--step-15-only`, acompanha o log em tempo real, permite interromper (**■ Parar**) e recarrega automaticamente o relatório recém-gerado na lista ao concluir.
-  - *Nota:* requer que o servidor do painel esteja rodando no host (`python3 scripts/chat_tester_server.py`), onde `uv`/`docker` e escrita em `var/evaluator-reports/` estão disponíveis. No container `panel` (ou via `file://`), o modal exibe o comando CLI pronto com botão **Copiar**.
+  - No **Docker Compose** (`docker compose --profile panel up`), o botão aciona automaticamente o sidecar `evaluator` em modo `local` (15 passos completos, sem precisar de `docker.sock`).
+  - No **host** (`python3 scripts/chat_tester_server.py`), habilita ambos os modos (`docker` e `local`). Em `file://`, o modal exibe o comando CLI pronto com botão **Copiar**.
 - **Importação ad-hoc**: botão **+ Carregar JSON** ou arrastar e soltar (drag-and-drop) qualquer relatório `.json` para comparar rodadas.
 - **Resumo e Garantias**: KPIs de aprovação, latência (`p50`/`p95`), duração total e matriz de cobertura das garantias **G1–G5** e checagens **C**.
 - **Detalhe por passo**: exibe prompt enviado, resposta do modelo, confirmações pendentes, chamadas de tools/eventos e payloads HTTP de cada interação.
