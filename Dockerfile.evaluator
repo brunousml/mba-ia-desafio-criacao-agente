@@ -10,7 +10,9 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends git \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory /app \
- && mkdir -p /tmp/eval /tmp/pytest_cache /app/var/evaluator-reports
+ && useradd --system --uid 1000 --create-home --home-dir /home/aurora --shell /usr/sbin/nologin aurora \
+ && mkdir -p /tmp/eval /tmp/pytest_cache /app/var/evaluator-reports \
+ && chown -R aurora:aurora /tmp/eval /tmp/pytest_cache /app/var/evaluator-reports
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -29,4 +31,5 @@ COPY src/ src/
 RUN uv sync --frozen
 
 EXPOSE 8002
+USER aurora
 CMD ["python", "/app/scripts/chat_tester_server.py", "--eval-only", "--host", "0.0.0.0", "--port", "8002", "--reports-dir", "/app/var/evaluator-reports"]
